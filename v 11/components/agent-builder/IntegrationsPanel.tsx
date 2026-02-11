@@ -1,0 +1,288 @@
+
+import React, { useState } from 'react';
+import { GoogleIcon } from '../icons/GoogleIcon';
+import { ShopifyIcon } from '../icons/ShopifyIcon';
+import { WooCommerceIcon } from '../icons/WooCommerceIcon';
+import { CalendarIcon } from '../icons/CalendarIcon';
+import { CheckCircleIcon } from '../icons/CheckCircleIcon';
+import { SlackIcon } from '../icons/SlackIcon';
+import { ClipboardListIcon } from '../icons/ClipboardListIcon';
+import { CloseIcon } from '../icons/CloseIcon';
+import { useConfig } from '../../context/ConfigContext';
+
+interface IntegrationsPanelProps {
+    showToast: (message: string) => void;
+}
+
+interface IntegrationField {
+    key: string;
+    label: string;
+    placeholder: string;
+    type: 'text' | 'password' | 'url';
+    required?: boolean;
+}
+
+interface IntegrationDefinition {
+    id: string;
+    name: string;
+    description: string;
+    category: 'Ecommerce' | 'Productivity' | 'Communication';
+    icon: React.FC<any>;
+    steps: string[];
+    fields: IntegrationField[];
+}
+
+const AVAILABLE_INTEGRATIONS: IntegrationDefinition[] = [
+    { 
+        id: 'google-sheets', 
+        name: 'Google Sheets', 
+        description: 'Instant row creation for every booking/lead.', 
+        category: 'Productivity', 
+        icon: ClipboardListIcon,
+        steps: [
+            "Use Zapier, Make.com, or Google Apps Script to create a Webhook.",
+            "Set the Webhook to accept POST requests.",
+            "Copy the Webhook URL provided by the automation platform.",
+            "Paste it below. The bot will send JSON data { name, email, date, time } to this URL."
+        ],
+        fields: [
+            { key: 'webhookUrl', label: 'Webhook URL (Optional for Simulation)', placeholder: 'https://hooks.zapier.com/hooks/catch/...', type: 'url', required: false }
+        ]
+    },
+    { 
+        id: 'google-calendar', 
+        name: 'Google Calendar', 
+        description: 'Sync bookings to your external calendar.', 
+        category: 'Productivity', 
+        icon: CalendarIcon,
+        steps: [
+            "Create a Webhook in Zapier/Make/n8n that connects to 'Google Calendar - Create Event'.",
+            "The Webhook should accept JSON: { title, start_time, end_time, description, email }.",
+            "Copy the Webhook URL.",
+            "Paste it below. The bot will trigger this URL when a booking is confirmed."
+        ],
+        fields: [
+            { key: 'webhookUrl', label: 'Booking Webhook URL (Optional for Simulation)', placeholder: 'https://hooks.zapier.com/...', type: 'url', required: false },
+            { key: 'calendarId', label: 'Calendar ID (Optional)', placeholder: 'primary', type: 'text', required: false }
+        ]
+    },
+    { 
+        id: 'shopify', 
+        name: 'Shopify', 
+        description: 'Connect products, orders, and inventory status.', 
+        category: 'Ecommerce', 
+        icon: ShopifyIcon,
+        steps: [
+            "Go to Shopify Admin > Settings > Apps and sales channels.",
+            "Click 'Develop apps' > 'Create an app'.",
+            "Configure Admin API scopes (read_products, read_orders).",
+            "Install the app and reveal the Admin API Access Token."
+        ],
+        fields: [
+            { key: 'shopUrl', label: 'Shop URL', placeholder: 'your-store.myshopify.com', type: 'url', required: true },
+            { key: 'accessToken', label: 'Admin API Access Token', placeholder: 'shpat_...', type: 'password', required: true }
+        ]
+    },
+    { 
+        id: 'woocommerce', 
+        name: 'WooCommerce', 
+        description: 'Sync your WordPress store products.', 
+        category: 'Ecommerce', 
+        icon: WooCommerceIcon,
+        steps: [
+            "Go to WordPress Admin > WooCommerce > Settings > Advanced > REST API.",
+            "Click 'Add key'.",
+            "Set Permissions to 'Read/Write'.",
+            "Generate API Key and copy the Consumer Key and Secret."
+        ],
+        fields: [
+            { key: 'storeUrl', label: 'Store URL', placeholder: 'https://your-site.com', type: 'url', required: true },
+            { key: 'consumerKey', label: 'Consumer Key', placeholder: 'ck_...', type: 'text', required: true },
+            { key: 'consumerSecret', label: 'Consumer Secret', placeholder: 'cs_...', type: 'password', required: true }
+        ]
+    },
+    { 
+        id: 'slack', 
+        name: 'Slack', 
+        description: 'Send notifications to your team channels.', 
+        category: 'Communication', 
+        icon: SlackIcon,
+        steps: [
+            "Go to api.slack.com/apps and create a new app.",
+            "Activate 'Incoming Webhooks'.",
+            "Click 'Add New Webhook to Workspace' and select a channel.",
+            "Copy the Webhook URL."
+        ],
+        fields: [
+            { key: 'webhookUrl', label: 'Webhook URL', placeholder: 'https://hooks.slack.com/services/...', type: 'url', required: true }
+        ]
+    },
+];
+
+const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast }) => {
+    const { config, setConfig } = useConfig();
+    const [selectedIntegration, setSelectedIntegration] = useState<IntegrationDefinition | null>(null);
+    const [formValues, setFormValues] = useState<Record<string, string>>({});
+
+    const handleIntegrationClick = (integration: IntegrationDefinition) => {
+        const isConnected = config.activeIntegrations.includes(integration.id);
+        
+        if (isConnected) {
+            // If already connected, disconnect
+            const newIntegrations = config.activeIntegrations.filter(i => i !== integration.id);
+            const newConfig = { ...config.integrationConfig };
+            delete newConfig[integration.id];
+            
+            setConfig(prev => ({ 
+                ...prev, 
+                activeIntegrations: newIntegrations,
+                integrationConfig: newConfig
+            }));
+            showToast(`${integration.name} Disconnected.`);
+        } else {
+            // Open setup modal, preload existing values if any
+            setFormValues(config.integrationConfig[integration.id] || {});
+            setSelectedIntegration(integration);
+        }
+    };
+
+    const handleConfirmConnection = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!selectedIntegration) return;
+
+        // Save integration settings securely in config
+        const newIntegrations = Array.from(new Set([...config.activeIntegrations, selectedIntegration.id]));
+        const newConfig = {
+            ...config.integrationConfig,
+            [selectedIntegration.id]: formValues
+        };
+
+        setConfig(prev => ({ 
+            ...prev, 
+            activeIntegrations: newIntegrations,
+            integrationConfig: newConfig
+        }));
+
+        showToast(`${selectedIntegration.name} Connected Successfully!`);
+        setSelectedIntegration(null);
+    };
+
+    const categories = Array.from(new Set(AVAILABLE_INTEGRATIONS.map(i => i.category)));
+
+    return (
+        <div className="w-full h-full overflow-y-auto p-4 md:p-8 bg-gray-100 dark:bg-gray-800">
+            <div className="max-w-5xl mx-auto">
+                <h2 className="text-2xl font-bold mb-2 text-gray-900 dark:text-white">Integrations</h2>
+                <p className="text-gray-600 dark:text-gray-400 mb-8">Supercharge your agent by connecting it to your favorite tools and platforms.</p>
+
+                <div className="space-y-8">
+                    {categories.map(category => (
+                        <div key={category}>
+                            <h3 className="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-4">{category}</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                {AVAILABLE_INTEGRATIONS.filter(i => i.category === category).map(integration => {
+                                    const Icon = integration.icon;
+                                    const isConnected = config.activeIntegrations.includes(integration.id);
+                                    
+                                    return (
+                                        <div key={integration.id} className={`bg-white dark:bg-gray-900 p-6 rounded-xl shadow-sm border transition-all duration-200 hover:shadow-md ${isConnected ? 'border-green-500 ring-1 ring-green-500/20' : 'border-gray-200 dark:border-gray-700'}`}>
+                                            <div className="flex justify-between items-start mb-4">
+                                                <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${isConnected ? 'bg-green-100 text-green-600 dark:bg-green-900/30' : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'}`}>
+                                                    <Icon className="w-6 h-6" />
+                                                </div>
+                                                {isConnected && <span className="bg-green-100 text-green-700 dark:bg-green-900/50 dark:text-green-400 text-[10px] px-2 py-1 rounded-full font-bold uppercase flex items-center gap-1"><CheckCircleIcon className="w-3 h-3" /> Active</span>}
+                                            </div>
+                                            <h4 className="font-bold text-gray-900 dark:text-white mb-1">{integration.name}</h4>
+                                            <p className="text-sm text-gray-500 dark:text-gray-400 mb-6 h-10 line-clamp-2">{integration.description}</p>
+                                            <button 
+                                                onClick={() => handleIntegrationClick(integration)}
+                                                className={`w-full py-2.5 rounded-xl text-sm font-bold tracking-wide transition-colors ${isConnected ? 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:text-red-500' : 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-lg shadow-indigo-500/20'}`}
+                                            >
+                                                {isConnected ? 'Disconnect' : 'Connect'}
+                                            </button>
+                                        </div>
+                                    )
+                                })}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </div>
+
+            {/* CONFIGURATION MODAL */}
+            {selectedIntegration && (
+                <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-300">
+                    <div className="bg-white dark:bg-[#0F1115] w-full max-w-lg rounded-3xl shadow-2xl border border-gray-100 dark:border-white/10 flex flex-col max-h-[90vh]">
+                        <div className="p-6 border-b border-gray-100 dark:border-white/5 flex justify-between items-center bg-gray-50/50 dark:bg-white/[0.02]">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 bg-white dark:bg-gray-800 rounded-xl flex items-center justify-center shadow-sm border border-gray-100 dark:border-white/5">
+                                    <selectedIntegration.icon className="w-5 h-5 text-gray-700 dark:text-gray-300" />
+                                </div>
+                                <div>
+                                    <h3 className="font-black text-lg text-gray-900 dark:text-white leading-tight">Connect {selectedIntegration.name}</h3>
+                                    <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">{selectedIntegration.category}</p>
+                                </div>
+                            </div>
+                            <button onClick={() => setSelectedIntegration(null)} className="p-2 hover:bg-gray-200 dark:hover:bg-white/10 rounded-full transition-colors">
+                                <CloseIcon className="w-5 h-5 text-gray-500" />
+                            </button>
+                        </div>
+                        
+                        <div className="p-8 overflow-y-auto custom-scrollbar">
+                            <div className="mb-8">
+                                <h4 className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span> Setup Instructions
+                                </h4>
+                                <ol className="space-y-4">
+                                    {selectedIntegration.steps.map((step, idx) => (
+                                        <li key={idx} className="flex gap-4 text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+                                            <span className="flex-shrink-0 w-6 h-6 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 text-xs font-bold flex items-center justify-center border border-gray-200 dark:border-gray-700">{idx + 1}</span>
+                                            <span className="pt-0.5">{step}</span>
+                                        </li>
+                                    ))}
+                                </ol>
+                            </div>
+
+                            <form id="integration-form" onSubmit={handleConfirmConnection} className="space-y-5">
+                                <h4 className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest mb-2 flex items-center gap-2">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span> Configuration
+                                </h4>
+                                {selectedIntegration.fields.map((field) => (
+                                    <div key={field.key}>
+                                        <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">{field.label}</label>
+                                        <input
+                                            type={field.type}
+                                            required={field.required !== false}
+                                            className="w-full bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-sm font-medium text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all placeholder:text-gray-400"
+                                            placeholder={field.placeholder}
+                                            value={formValues[field.key] || ''}
+                                            onChange={(e) => setFormValues(prev => ({ ...prev, [field.key]: e.target.value }))}
+                                        />
+                                    </div>
+                                ))}
+                            </form>
+                        </div>
+
+                        <div className="p-6 border-t border-gray-100 dark:border-white/5 bg-gray-50/50 dark:bg-white/[0.02] flex justify-end gap-3">
+                            <button 
+                                onClick={() => setSelectedIntegration(null)} 
+                                className="px-6 py-3 rounded-xl text-xs font-bold uppercase tracking-wider text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-white/5 transition-colors"
+                            >
+                                Cancel
+                            </button>
+                            <button 
+                                type="submit" 
+                                form="integration-form"
+                                className="px-8 py-3 rounded-xl text-xs font-bold uppercase tracking-wider bg-indigo-600 text-white hover:bg-indigo-700 shadow-xl shadow-indigo-500/20 transition-all active:scale-95"
+                            >
+                                Save & Connect
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
+
+export default IntegrationsPanel;
