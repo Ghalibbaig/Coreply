@@ -73,6 +73,12 @@ const PublicAgentChat: React.FC<PublicAgentChatProps> = ({ agentId }) => {
         }
     };
 
+    const handleGreetingVisibilityChange = (visible: boolean) => {
+        if (window.parent) {
+            window.parent.postMessage(visible ? 'greeting-expand' : 'greeting-collapse', '*');
+        }
+    };
+
     if (isLoading) {
         return (
             <div className="h-screen w-full flex flex-col items-center justify-center bg-transparent text-gray-500">
@@ -102,6 +108,7 @@ const PublicAgentChat: React.FC<PublicAgentChatProps> = ({ agentId }) => {
                         workspaceId={workspaceId} 
                         isMinimized={isMinimized} 
                         onMinimize={toggleMinimize} 
+                        onGreetingVisibilityChange={handleGreetingVisibilityChange}
                         viewMode="mobile"
                         channel="web"
                         isParentSidebarOpen={false}

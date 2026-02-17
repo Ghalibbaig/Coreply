@@ -1,14 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChatbotConfig } from '../types';
 import { CloseIcon } from './icons/CloseIcon';
 import { useConfig } from '../context/ConfigContext';
 
-const GreetingPreview: React.FC<{ onOpen: () => void; onGreetingButtonClick: (text: string) => void; }> = ({ onOpen, onGreetingButtonClick }) => {
+const GreetingPreview: React.FC<{ onOpen: () => void; onGreetingButtonClick: (text: string) => void; onGreetingVisibilityChange?: (visible: boolean) => void; }> = ({ onOpen, onGreetingButtonClick, onGreetingVisibilityChange }) => {
     const { config } = useConfig();
     const [isBubbleVisible, setIsBubbleVisible] = useState(true);
     
     const launcherSizeClass = config.useLargeLauncher ? 'w-16 h-16' : 'w-14 h-14';
     const bubblePositionClass = config.launcherPosition === 'Left' ? 'left-0' : 'right-0';
+
+    useEffect(() => {
+        onGreetingVisibilityChange?.(Boolean(config.showGreeting && isBubbleVisible));
+    }, [config.showGreeting, isBubbleVisible, onGreetingVisibilityChange]);
 
     if (!config.showGreeting && !isBubbleVisible) {
         return (

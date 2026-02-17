@@ -1,8 +1,16 @@
 
 (function() {
-    function init() {
-        const currentScript = document.currentScript;
-        if (!currentScript) return;
+    const scriptElement = document.currentScript ||
+        Array.from(document.getElementsByTagName('script')).find((script) => {
+            const src = script.getAttribute('src') || '';
+            return src.includes('/widget.js') || src.endsWith('widget.js');
+        });
+
+    function init(currentScript) {
+        if (!currentScript) {
+            console.error("CoReply Widget Error: Unable to detect embed script element.");
+            return;
+        }
 
         const agentId = currentScript.getAttribute('data-agent-id');
         
@@ -29,8 +37,8 @@
         container.style.bottom = '20px';
         container.style[position] = '20px';
         container.style.zIndex = '999999';
-        container.style.width = '80px'; // Initial button size
-        container.style.height = '80px';
+        container.style.width = '88px';
+        container.style.height = '88px';
         container.style.transition = 'width 0.3s ease, height 0.3s ease';
         container.style.overflow = 'visible'; 
         container.style.backgroundColor = 'transparent';
@@ -47,25 +55,43 @@
         container.appendChild(iframe);
         document.body.appendChild(container);
 
-        // Simple message handler to toggle state (expand/collapse)
+        const setCollapsed = () => {
+            container.style.width = '88px';
+            container.style.height = '88px';
+            container.style.maxHeight = 'unset';
+            container.style.maxWidth = 'unset';
+        };
+
+        const setGreeting = () => {
+            container.style.width = '320px';
+            container.style.height = '220px';
+            container.style.maxHeight = 'calc(100vh - 24px)';
+            container.style.maxWidth = 'calc(100vw - 24px)';
+        };
+
+        const setExpanded = () => {
+            container.style.width = '400px';
+            container.style.height = '700px';
+            container.style.maxHeight = '90vh';
+            container.style.maxWidth = '90vw';
+        };
+
+        // Message handler to toggle widget states
         window.addEventListener('message', function(event) {
             if (event.data === 'expand') {
-                container.style.width = '400px';
-                container.style.height = '700px';
-                container.style.maxHeight = '90vh';
-                container.style.maxWidth = '90vw';
+                setExpanded();
+            } else if (event.data === 'greeting-expand') {
+                setGreeting();
+            } else if (event.data === 'greeting-collapse') {
+                setCollapsed();
             } else if (event.data === 'collapse') {
-                container.style.width = '80px';
-                container.style.height = '80px';
+                setCollapsed();
             }
         });
 
         if (autoOpen) {
             setTimeout(() => {
-                container.style.width = '400px';
-                container.style.height = '700px';
-                container.style.maxHeight = '90vh';
-                container.style.maxWidth = '90vw';
+                setExpanded();
                 // Tell the iframe to open the chat window
                 iframe.contentWindow.postMessage('open', '*');
             }, delay * 1000);
@@ -73,8 +99,8 @@
     }
 
     if (document.readyState === 'complete') {
-        init();
+        init(scriptElement);
     } else {
-        window.addEventListener('load', init);
+        window.addEventListener('load', () => init(scriptElement));
     }
 })();

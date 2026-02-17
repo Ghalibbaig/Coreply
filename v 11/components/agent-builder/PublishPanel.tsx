@@ -34,16 +34,19 @@ const WebPublish: React.FC<{ agent: Agent, showToast: (message: string) => void 
         }
     }, []);
 
-    const embedCode = `<script 
-  src="${origin}/widget.js" 
-  data-agent-id="${agent.id}"
-  data-auto-open="${config.autoOpen}"
-  data-delay="${config.openDelay}"
-  data-position="${config.position}"
-  async
+        const effectiveOrigin = origin || (typeof window !== 'undefined' ? window.location.origin : '');
+        const widgetSrc = effectiveOrigin ? `${effectiveOrigin}/widget.js` : '/widget.js';
+
+        const embedCode = `<script
+    src="${widgetSrc}"
+    data-agent-id="${agent.id}"
+    data-auto-open="${config.autoOpen}"
+    data-delay="${config.openDelay}"
+    data-position="${config.position}"
+    defer
 ></script>`;
 
-    const directUrl = `${origin}/?chat=${agent.id}`;
+        const directUrl = `${effectiveOrigin}/?chat=${agent.id}`;
 
     return (
         <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">

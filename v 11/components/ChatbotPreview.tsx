@@ -64,7 +64,7 @@ const bookingTool: FunctionDeclaration = {
     }
 };
 
-const ChatbotPreview: React.FC<any> = ({ viewMode = 'mobile', agentId, workspaceId, onMinimize, isMinimized, mode = 'builder', onBookingClick }) => {
+const ChatbotPreview: React.FC<any> = ({ viewMode = 'mobile', agentId, workspaceId, onMinimize, isMinimized, mode = 'builder', onBookingClick, onGreetingVisibilityChange }) => {
     const { config } = useConfig();
     const [messages, setMessages] = useState<TranscriptEntry[]>([]);
     const [inputValue, setInputValue] = useState('');
@@ -375,7 +375,11 @@ const ChatbotPreview: React.FC<any> = ({ viewMode = 'mobile', agentId, workspace
         return (
             <div className="relative w-full h-full pointer-events-none">
                 <div style={{ position: 'absolute', bottom: '16px', [config.launcherPosition === 'Left' ? 'left' : 'right']: '16px' }} className="pointer-events-auto group">
-                    <GreetingPreview onOpen={() => onMinimize(false)} onGreetingButtonClick={(text) => { onMinimize(false); setTimeout(() => handleSendText(text), 500); }} />
+                    <GreetingPreview
+                        onOpen={() => onMinimize(false)}
+                        onGreetingButtonClick={(text) => { onMinimize(false); setTimeout(() => handleSendText(text), 500); }}
+                        onGreetingVisibilityChange={onGreetingVisibilityChange}
+                    />
                 </div>
             </div>
         );
