@@ -13,6 +13,19 @@ import { logAudit } from '../services/usageTracking.js';
 
 const router = Router();
 
+function getFrontendUrl(req: Request): string {
+  if (process.env.FRONTEND_URL) {
+    return process.env.FRONTEND_URL;
+  }
+
+  const origin = req.headers.origin;
+  if (origin && typeof origin === 'string') {
+    return origin;
+  }
+
+  return 'http://localhost:5173';
+}
+
 // Lazy import Stripe to avoid error if key not configured
 let stripe: any = null;
 if (process.env.STRIPE_SECRET_KEY) {
@@ -228,6 +241,7 @@ router.post(
       }
 
       // Create checkout session
+      const frontendUrl = getFrontendUrl(req);
       const session = await stripe.checkout.sessions.create({
         mode: 'subscription',
         payment_method_types: ['card'],
@@ -243,8 +257,8 @@ router.post(
           plan,
           user_id: req.user?.id,
         },
-        success_url: `${process.env.FRONTEND_URL}/billing/success?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${process.env.FRONTEND_URL}/billing/cancel`,
+        success_url: `${frontendUrl}/billing/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${frontendUrl}/billing/cancel`,
       });
 
       res.json({
@@ -269,9 +283,21 @@ router.post('/webhook', async (req: Request, res: Response) => {
       return res.status(503).json({ error: 'Billing not configured' });
     }
 
+    if (!process.env.STRIPE_WEBHOOK_SECRET) {
+      return res.status(503).json({ error: 'Stripe webhook secret not configured' });
+    }
+
     const signature = req.headers['stripe-signature'] as string;
+    if (!signature) {
+      return res.status(400).json({ error: 'Missing stripe-signature header' });
+    }
+
+    const rawBody = Buffer.isBuffer(req.body)
+      ? req.body
+      : Buffer.from(typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {}));
+
     const event = stripe.webhooks.constructEvent(
-      req.body,
+      rawBody,
       signature,
       process.env.STRIPE_WEBHOOK_SECRET
     );

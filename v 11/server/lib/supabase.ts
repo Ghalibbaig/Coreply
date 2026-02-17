@@ -7,9 +7,9 @@ export function getSupabase(): SupabaseClient {
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
 
-    console.log('[Supabase] Initializing client...');
-    console.log('[Supabase] URL:', supabaseUrl);
-    console.log('[Supabase] Key exists:', !!supabaseKey);
+    if (process.env.NODE_ENV === 'development') {
+      console.log('[Supabase] Initializing client');
+    }
 
     if (!supabaseUrl || !supabaseKey) {
       throw new Error(

@@ -32,12 +32,22 @@ const NODE_ENV = process.env.NODE_ENV || 'development';
 app.use(helmet());
 
 // CORS configuration
-const allowedOrigins = [
-  process.env.FRONTEND_URL || 'http://localhost:5173',
+const defaultOrigins = [
+  process.env.FRONTEND_URL,
   'http://localhost:5173',
   'https://coreply.my',
   'https://www.coreply.my'
-];
+].filter(Boolean) as string[];
+
+const envOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+const allowedOrigins = Array.from(new Set([
+  ...defaultOrigins,
+  ...envOrigins,
+]));
 
 app.use(cors({
   origin: (origin, callback) => {
@@ -54,6 +64,9 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
+
+// Stripe requires raw body for webhook signature verification
+app.use('/api/billing/webhook', express.raw({ type: 'application/json' }));
 
 // Body size limits
 app.use(express.json({ limit: '10mb' }));

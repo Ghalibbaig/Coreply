@@ -71,6 +71,7 @@ curl http://localhost:3001/health
 |------|---------|
 | [STATUS_REPORT.md](STATUS_REPORT.md) | Current status & achievements |
 | [IMPLEMENTATION_GUIDE.md](IMPLEMENTATION_GUIDE.md) | Complete setup guide |
+| [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md) | Production go-live checklist |
 | [PHASE_0_SUMMARY.md](PHASE_0_SUMMARY.md) | Phase 0 transformation |
 | [PHASE_1_IMPLEMENTATION.md](PHASE_1_IMPLEMENTATION.md) | Phase 1 features |
 | [PRODUCTION_ROADMAP.md](PRODUCTION_ROADMAP.md) | Complete 4-phase plan |
