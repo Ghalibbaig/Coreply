@@ -142,7 +142,7 @@ const WebDesigner: React.FC = () => {
                 </div>
             </AccordionSection>
 
-            <AccordionSection title="Lead Capture" icon={<Clipboard />} >
+            <AccordionSection title="Lead Capture" icon={<ClipboardCheckIcon className="w-5 h-5" />} >
                 <div className="space-y-6">
                     {/* content here */}
                 </div>
@@ -150,7 +150,7 @@ const WebDesigner: React.FC = () => {
 
             {showFullGallery && (
                 <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/80 backdrop-blur-sm p-6 animate-in fade-in duration-300">
-                    <div className="bg-white dark:bg-[#0B0C10] w-full max-w-2xl rounded-[40px] shadow-2xl border border-gray-100 dark:border-white/10 flex flex-col max-h-[80vh] overflow-hidden text-left">
+                    <div className="bg-white dark:bg-[#0B0C10] w-full max-w-[95vw] sm:max-w-2xl rounded-[40px] shadow-2xl border border-gray-100 dark:border-white/10 flex flex-col max-h-[80vh] overflow-hidden text-left">
                         <div className="p-8 border-b border-gray-100 dark:border-white/5 flex justify-between items-center bg-gray-50 dark:bg-white/[0.02]">
                             <h3 className="text-xl font-black text-gray-900 dark:text-white uppercase tracking-tight">Identity Gallery</h3>
                             <button onClick={() => setShowFullGallery(false)} className="p-2 hover:bg-gray-200 dark:hover:bg-white/10 rounded-full transition-colors"><CloseIcon className="w-6 h-6 text-gray-500" /></button>

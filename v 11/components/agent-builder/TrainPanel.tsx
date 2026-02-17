@@ -434,7 +434,7 @@ const TrainPanel: React.FC<TrainPanelProps> = ({ onSave }) => {
       {/* SCAN RESULTS MODAL */}
       {showScanResults && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-              <div className="bg-white dark:bg-gray-800 w-full max-w-2xl rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col max-h-[80vh]">
+              <div className="bg-white dark:bg-gray-800 w-full max-w-[95vw] sm:max-w-2xl rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col max-h-[80vh]">
                   <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
                       <h3 className="font-bold text-gray-900 dark:text-white">Scan Results ({scannedLinks.length})</h3>
                       <button onClick={() => setShowScanResults(false)}><CloseIcon className="w-5 h-5 text-gray-500" /></button>
@@ -474,7 +474,7 @@ const TrainPanel: React.FC<TrainPanelProps> = ({ onSave }) => {
 
       {viewingSource && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-              <div className="bg-white dark:bg-gray-800 w-full max-w-2xl rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col max-h-[80vh]">
+              <div className="bg-white dark:bg-gray-800 w-full max-w-[95vw] sm:max-w-2xl rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col max-h-[80vh]">
                   <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
                       <h3 className="font-bold text-gray-900 dark:text-white truncate max-w-md">Editing: {viewingSource.name}</h3>
                       <button onClick={() => setViewingSource(null)}><CloseIcon className="w-5 h-5 text-gray-500" /></button>

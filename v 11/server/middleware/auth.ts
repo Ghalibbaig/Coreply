@@ -1,0 +1,164 @@
+import { Request, Response, NextFunction } from 'express';
+import { getSupabase } from '../lib/supabase.js';
+
+// Extend Express Request to include auth data
+declare global {
+  namespace Express {
+    interface Request {
+      user?: {
+        id: string;
+        email: string;
+        workspace_id: string;
+      };
+      workspace_id?: string;
+      agent_id?: string;
+    }
+  }
+}
+
+/**
+ * Verify Supabase JWT token from Authorization header
+ */
+export async function verifyAuth(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  try {
+    const supabase = getSupabase();
+    const authHeader = req.headers.authorization;
+    
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({ error: 'Missing authorization token' });
+    }
+
+    const token = authHeader.slice(7); // Remove "Bearer "
+
+    // Verify token with Supabase
+    const { data, error } = await supabase.auth.getUser(token);
+
+    if (error || !data.user) {
+      return res.status(401).json({ error: 'Invalid or expired token' });
+    }
+
+    // Get one workspace membership for the authenticated user
+    const { data: userWorkspace, error: wsError } = await supabase
+      .from('workspace_members')
+      .select('workspace_id')
+      .eq('user_id', data.user.id)
+      .limit(1)
+      .maybeSingle();
+
+    if (wsError || !userWorkspace) {
+      return res.status(403).json({ error: 'User workspace not found' });
+    }
+
+    // Attach user and workspace to request
+    req.user = {
+      id: data.user.id,
+      email: data.user.email || '',
+      workspace_id: userWorkspace.workspace_id
+    };
+    req.workspace_id = userWorkspace.workspace_id;
+
+    next();
+  } catch (error: any) {
+    console.error('Auth middleware error:', error);
+    res.status(500).json({ error: 'Authentication failed' });
+  }
+}
+
+/**
+ * Extract workspace_id and agent_id from request body or query
+ */
+export function extractWorkspaceAndAgent(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  try {
+    const workspace_id = req.body.workspace_id || req.query.workspace_id;
+    const agent_id = req.body.agent_id || req.query.agent_id;
+
+    if (!workspace_id) {
+      return res.status(400).json({ error: 'Missing workspace_id' });
+    }
+
+    if (!agent_id) {
+      return res.status(400).json({ error: 'Missing agent_id' });
+    }
+
+    req.workspace_id = workspace_id as string;
+    req.agent_id = agent_id as string;
+
+    next();
+  } catch (error: any) {
+    console.error('Extract middleware error:', error);
+    res.status(500).json({ error: 'Request parsing failed' });
+  }
+}
+
+/**
+ * Verify user has access to workspace
+ */
+export async function verifyWorkspaceAccess(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  try {
+    const supabase = getSupabase();
+    if (!req.user || !req.workspace_id) {
+      return res.status(403).json({ error: 'Unauthorized' });
+    }
+
+    // Verify user belongs to this workspace
+    const { data, error } = await supabase
+      .from('workspace_members')
+      .select('role')
+      .eq('workspace_id', req.workspace_id)
+      .eq('user_id', req.user.id)
+      .single();
+
+    if (error || !data) {
+      return res.status(403).json({ error: 'No access to this workspace' });
+    }
+
+    next();
+  } catch (error: any) {
+    console.error('Workspace access check error:', error);
+    res.status(500).json({ error: 'Access verification failed' });
+  }
+}
+
+/**
+ * Verify agent belongs to workspace
+ */
+export async function verifyAgentOwnership(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  try {
+    const supabase = getSupabase();
+    if (!req.workspace_id || !req.agent_id) {
+      return res.status(400).json({ error: 'Missing workspace_id or agent_id' });
+    }
+
+    const { data, error } = await supabase
+      .from('agents')
+      .select('id')
+      .eq('id', req.agent_id)
+      .eq('workspace_id', req.workspace_id)
+      .single();
+
+    if (error || !data) {
+      return res.status(403).json({ error: 'Agent not found in workspace' });
+    }
+
+    next();
+  } catch (error: any) {
+    console.error('Agent ownership check error:', error);
+    res.status(500).json({ error: 'Agent verification failed' });
+  }
+}

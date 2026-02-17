@@ -11,10 +11,21 @@
     "test": "echo \"No tests yet\" && exit 0"
   },
   "dependencies": {
-    "@google/genai": "^1.29.0",
+    "@anthropic-ai/sdk": "^0.24.0",
+    "@google/generative-ai": "^0.12.0",
+    "@supabase/supabase-js": "^2.38.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.1.2",
+    "googleapis": "^118.0.0",
+    "groq-sdk": "^0.3.0",
+    "helmet": "^7.1.0",
+    "@mistralai/mistralai": "^0.2.0",
+    "openai": "^4.47.0",
+    "stripe": "^14.1.0",
+    "twilio": "^4.7.0",
+    "zod": "^3.22.4"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",

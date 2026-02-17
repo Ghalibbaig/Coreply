@@ -175,6 +175,12 @@ export interface AutomationRule {
     trigger: string;
     action: string;
     active: boolean;
+  triggerType?: string;
+  conditions?: Array<{ id: string; field: string; operator: string; value: string }>;
+  actions?: Array<{ id: string; type: string; config: Record<string, any> }>;
+  flowNodes?: any[];
+  flowEdges?: any[];
+  flowVersion?: string;
 }
 
 export interface BillingPlan {

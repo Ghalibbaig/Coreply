@@ -1,22 +1,29 @@
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
 import { supabase } from '../../lib/supabase';
 import Sidebar from './Sidebar';
-import WorkspacesScreen from './WorkspacesScreen';
-import WorkspaceDetailScreen from './WorkspaceDetailScreen';
-import AgentBuilderScreen from './AgentBuilderScreen';
 import { Toast } from '../Toast';
+import LoadingSpinner from '../LoadingSpinner';
 import { Agent, Workspace, User, ChatbotConfig, AgentTemplate } from '../../types';
-import AllAgentsScreen from './AllAgentsScreen';
-import UnifiedInboxScreen from './UnifiedInboxScreen';
 import ProfileScreen from './account/ProfileScreen';
 import SettingsScreen from './account/SettingsScreen';
-import CreateWorkspaceScreen from './CreateWorkspaceScreen';
 import { WorkspaceDataProvider } from '../../context/WorkspaceDataContext';
 import { CloseIcon } from '../icons/CloseIcon';
 import { TrashIcon } from '../icons/TrashIcon';
 import { AlertTriangleIcon } from '../icons/AlertTriangleIcon';
 import { DEFAULT_CONFIG } from '../../data/mock';
+import IntegrationQuickAccess from '../IntegrationQuickAccess';
+import OnboardingWizard, { OnboardingData } from '../OnboardingWizard';
+import NotificationCenter from '../NotificationCenter';
+import { useNotifications } from '../../hooks/useNotifications';
+
+// Code-split heavy screens
+const WorkspacesScreen = lazy(() => import('./WorkspacesScreen'));
+const WorkspaceDetailScreen = lazy(() => import('./WorkspaceDetailScreen'));
+const AgentBuilderScreen = lazy(() => import('./AgentBuilderScreen'));
+const AllAgentsScreen = lazy(() => import('./AllAgentsScreen'));
+const UnifiedInboxScreen = lazy(() => import('./UnifiedInboxScreen'));
+const CreateWorkspaceScreen = lazy(() => import('./CreateWorkspaceScreen'));
 
 export type MainView = 'workspaces' | 'inbox' | 'agents' | 'profile' | 'settings' | 'affiliate';
 
@@ -51,6 +58,8 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
     const [themeMode, setThemeMode] = useState<'light' | 'dark'>(() => (localStorage.getItem('themeMode') as 'light' | 'dark') || 'light');
     const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [showOnboarding, setShowOnboarding] = useState(false);
+    const { notifications, isOpen: isNotifOpen, setIsOpen: setNotifOpen, addNotification, markRead, clearAll, unreadCount } = useNotifications();
 
     const [editingWorkspace, setEditingWorkspace] = useState<Workspace | null>(null);
     const [editedWorkspaceName, setEditedWorkspaceName] = useState('');
@@ -89,6 +98,11 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                 channelsConnected: 0 
             }));
             setWorkspaces(formattedWorkspaces);
+            
+            // Show onboarding for first-time users with no workspaces
+            if (formattedWorkspaces.length === 0 && !localStorage.getItem('onboarding_completed')) {
+                setShowOnboarding(true);
+            }
         } catch (error: any) {
             console.error("Dashboard Sync Error:", error.message || error);
             showToast("Failed to load workspaces. Please check your connection.");
@@ -138,7 +152,12 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
             fetchDashboardData();
         } catch (e: any) {
             console.error("Create Workspace Failed:", e);
-            showToast(`Error: ${e.message || "Failed to create workspace"}`);
+            const msg = String(e?.message || 'Failed to create workspace');
+            if (msg.toLowerCase().includes('infinite recursion') && msg.toLowerCase().includes('workspace_members')) {
+                showToast("Database policy error detected. Run: supabase/fix_workspace_members_recursion.sql in Supabase SQL Editor.");
+            } else {
+                showToast(`Error: ${msg}`);
+            }
         } finally {
             setIsSubmitting(false);
         }
@@ -282,7 +301,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         setSelectedAgentId(null);
     };
 
-    const isFocusMode = workspaceScreen === 'detail' || workspaceScreen === 'builder';
+    const isFocusMode = workspaceScreen === 'detail' || workspaceScreen === 'builder' || mainView === 'inbox';
 
     const renderMainContent = () => {
         if (workspaceScreen === 'builder' && selectedAgentId && selectedWorkspaceId) {
@@ -362,16 +381,20 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                 user={dashboardUser} 
                 onLogout={onLogout} 
                 mode={isFocusMode ? 'header' : 'sidebar'}
+                unreadCount={unreadCount}
+                onNotificationsClick={() => setNotifOpen(true)}
              />
              <div className="flex-1 flex flex-col overflow-hidden relative">
                 <WorkspaceDataProvider workspaceId={selectedWorkspaceId}>
-                    {renderMainContent()}
+                    <Suspense fallback={<LoadingSpinner message="Loading workspace..." />}>
+                        {renderMainContent()}
+                    </Suspense>
                 </WorkspaceDataProvider>
              </div>
 
              {editingWorkspace && (
                  <div className="fixed inset-0 z-[999] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in">
-                     <div className="bg-white dark:bg-[#0F1115] rounded-[40px] shadow-[0_40px_100px_-20px_rgba(0,0,0,0.5)] w-full max-w-md p-10 border border-gray-100 dark:border-white/10 animate-in zoom-in-95 pointer-events-auto">
+                     <div className="bg-white dark:bg-[#0F1115] rounded-[40px] shadow-[0_40px_100px_-20px_rgba(0,0,0,0.5)] w-full max-w-[95vw] sm:max-w-md p-6 sm:p-10 border border-gray-100 dark:border-white/10 animate-in zoom-in-95 pointer-events-auto">
                          <div className="flex justify-between items-center mb-8">
                              <h2 className="text-2xl font-black text-gray-900 dark:text-white uppercase tracking-tight">Settings</h2>
                              <button onClick={() => setEditingWorkspace(null)} className="p-2 hover:bg-gray-100 dark:hover:bg-white/5 rounded-full transition-colors"><CloseIcon className="w-6 h-6 text-gray-500" /></button>
@@ -399,7 +422,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
 
              {agentToDelete && (
                 <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/95 backdrop-blur-2xl p-4 animate-in fade-in duration-300">
-                    <div className="bg-white dark:bg-[#0B0C10] w-full max-w-md rounded-[48px] shadow-[0_40px_100px_rgba(239,68,68,0.3)] border-2 border-red-500/40 p-10 relative overflow-hidden text-center animate-in zoom-in-95 duration-300">
+                    <div className="bg-white dark:bg-[#0B0C10] w-full max-w-[95vw] sm:max-w-md rounded-[48px] shadow-[0_40px_100px_rgba(239,68,68,0.3)] border-2 border-red-500/40 p-6 sm:p-10 relative overflow-hidden text-center animate-in zoom-in-95 duration-300">
                         {/* High Contrast Background Decoration */}
                         <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-b from-red-600/10 to-transparent pointer-events-none"></div>
                         
@@ -448,6 +471,36 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                         </div>
                     </div>
                 </div>
+             )}
+
+             {/* 🚀 Modern Quick Access Menu - Always Visible */}
+             <IntegrationQuickAccess />
+
+             {/* Notification Center Slide-in Panel */}
+             <NotificationCenter
+                isOpen={isNotifOpen}
+                onClose={() => setNotifOpen(false)}
+                notifications={notifications}
+                onMarkRead={markRead}
+                onClearAll={clearAll}
+             />
+
+             {/* Onboarding Wizard for New Users */}
+             {showOnboarding && (
+                <OnboardingWizard
+                    userName={dashboardUser.name}
+                    onComplete={(data: OnboardingData) => {
+                        localStorage.setItem('onboarding_completed', 'true');
+                        localStorage.setItem('onboarding_data', JSON.stringify(data));
+                        setShowOnboarding(false);
+                        setWorkspaceScreen('create');
+                        showToast('Welcome aboard! Create your first workspace.');
+                    }}
+                    onSkip={() => {
+                        localStorage.setItem('onboarding_completed', 'true');
+                        setShowOnboarding(false);
+                    }}
+                />
              )}
         </div>
     );

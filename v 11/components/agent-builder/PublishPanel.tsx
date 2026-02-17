@@ -114,9 +114,9 @@ const WebPublish: React.FC<{ agent: Agent, showToast: (message: string) => void 
                                 <CodeIcon className="w-4 h-4" /> Copy Snippet
                             </button>
                          </div>
-                        <div className="bg-luxury-950 rounded-[32px] p-8 relative group overflow-hidden border border-white/5 shadow-2xl">
+                        <div className="bg-luxury-950 rounded-[32px] p-4 sm:p-8 relative group overflow-hidden border border-white/5 shadow-2xl">
                             <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-indigo-600 via-purple-600 to-cyan-400"></div>
-                            <pre className="text-indigo-300 text-xs font-mono overflow-x-auto whitespace-pre-wrap leading-relaxed opacity-90 custom-scrollbar">
+                            <pre className="text-indigo-300 text-[10px] sm:text-xs font-mono overflow-x-auto leading-relaxed opacity-90 scrollbar-thin scrollbar-thumb-indigo-500/30 scrollbar-track-transparent">
                                 {embedCode}
                             </pre>
                         </div>

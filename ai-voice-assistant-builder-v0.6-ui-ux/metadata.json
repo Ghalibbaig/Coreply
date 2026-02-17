@@ -1,7 +1,0 @@
-{
-  "name": " AI Voice Assistant Builder v0.6 UI UX",
-  "description": "Create and customize your own AI-powered voice and text chatbot. Define its personality, choose a voice, style the chat window, and get a real-time preview of your assistant.",
-  "requestFramePermissions": [
-    "microphone"
-  ]
-}

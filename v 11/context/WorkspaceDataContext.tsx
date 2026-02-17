@@ -84,6 +84,19 @@ const formatLocalDate = (date: Date) => {
     return `${y}-${m}-${d}`;
 };
 
+const parseJsonArray = <T,>(value: unknown): T[] => {
+    if (Array.isArray(value)) return value as T[];
+    if (typeof value === 'string') {
+        try {
+            const parsed = JSON.parse(value);
+            return Array.isArray(parsed) ? parsed as T[] : [];
+        } catch {
+            return [];
+        }
+    }
+    return [];
+};
+
 export const WorkspaceDataProvider: React.FC<{ children: ReactNode; workspaceId: string | null }> = ({ children, workspaceId }) => {
     const [isLoading, setIsLoading] = useState(false);
     
@@ -132,7 +145,7 @@ export const WorkspaceDataProvider: React.FC<{ children: ReactNode; workspaceId:
 
             if (tasksResult.data) {
                 setTasks(tasksResult.data.map((t: any) => ({
-                    id: t.id, title: t.title, customer: t.customer, tag: t.tag, tag_color: t.tag_color,
+                    id: t.id, title: t.title, customer: t.customer, tag: t.tag, tagColor: t.tag_color,
                     status: t.status, priority: t.priority, dueDate: t.due_date
                 })));
             }
@@ -145,7 +158,17 @@ export const WorkspaceDataProvider: React.FC<{ children: ReactNode; workspaceId:
 
             if (autoResult.data) {
                 setAutomations(autoResult.data.map((a: any) => ({
-                    id: a.id, name: a.name, trigger: a.trigger_event, action: a.action_event, active: a.active
+                    id: a.id,
+                    name: a.name,
+                    trigger: a.trigger_event,
+                    action: a.action_event,
+                    active: a.active,
+                    triggerType: a.trigger_type || undefined,
+                    conditions: parseJsonArray(a.conditions),
+                    actions: parseJsonArray(a.actions),
+                    flowNodes: parseJsonArray(a.flow_nodes),
+                    flowEdges: parseJsonArray(a.flow_edges),
+                    flowVersion: a.flow_version || undefined,
                 })));
             }
         } catch (error) {
@@ -242,8 +265,62 @@ export const WorkspaceDataProvider: React.FC<{ children: ReactNode; workspaceId:
     const addForm = async (f: Form) => { if(!workspaceId) return; await supabase.from('forms').insert([{ workspace_id: workspaceId, name: f.name, status: f.status }]); await fetchData(); };
     const updateForm = async (f: Form) => { await supabase.from('forms').update({ name: f.name, status: f.status }).eq('id', f.id); await fetchData(); };
     const deleteForm = async (id: string) => { await supabase.from('forms').delete().eq('id', id); await fetchData(); };
-    const addAutomation = async (r: AutomationRule) => { if(!workspaceId) return; await supabase.from('automations').insert([{ workspace_id: workspaceId, name: r.name, trigger_event: r.trigger, action_event: r.action, active: r.active }]); await fetchData(); };
-    const updateAutomation = async (r: AutomationRule) => { await supabase.from('automations').update({ active: r.active }).eq('id', r.id); await fetchData(); };
+    const addAutomation = async (r: AutomationRule) => {
+        if(!workspaceId) return;
+
+        const basePayload = {
+            workspace_id: workspaceId,
+            name: r.name,
+            trigger_event: r.trigger,
+            action_event: r.action,
+            active: r.active
+        };
+
+        const richPayload = {
+            ...basePayload,
+            trigger_type: r.triggerType ?? null,
+            conditions: r.conditions ?? [],
+            actions: r.actions ?? [],
+            flow_nodes: r.flowNodes ?? [],
+            flow_edges: r.flowEdges ?? [],
+            flow_version: r.flowVersion ?? null,
+        };
+
+        const { error: richError } = await supabase.from('automations').insert([richPayload]);
+        if (richError) {
+            const { error: baseError } = await supabase.from('automations').insert([basePayload]);
+            if (baseError) console.error('Automation insert failed:', baseError.message);
+        }
+
+        await fetchData();
+    };
+
+    const updateAutomation = async (r: AutomationRule) => {
+        const baseUpdate = {
+            name: r.name,
+            trigger_event: r.trigger,
+            action_event: r.action,
+            active: r.active
+        };
+
+        const richUpdate = {
+            ...baseUpdate,
+            trigger_type: r.triggerType ?? null,
+            conditions: r.conditions ?? [],
+            actions: r.actions ?? [],
+            flow_nodes: r.flowNodes ?? [],
+            flow_edges: r.flowEdges ?? [],
+            flow_version: r.flowVersion ?? null,
+        };
+
+        const { error: richError } = await supabase.from('automations').update(richUpdate).eq('id', r.id);
+        if (richError) {
+            const { error: baseError } = await supabase.from('automations').update(baseUpdate).eq('id', r.id);
+            if (baseError) console.error('Automation update failed:', baseError.message);
+        }
+
+        await fetchData();
+    };
     const deleteAutomation = async (id: string) => { await supabase.from('automations').delete().eq('id', id); await fetchData(); };
 
     return (

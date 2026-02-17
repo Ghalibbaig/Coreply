@@ -1,16 +1,20 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { User } from './types';
 import { supabase } from './lib/supabase';
-import LandingPage from './components/LandingPage';
-import AuthScreen from './components/AuthScreen';
-import BillingScreen from './components/BillingScreen';
-import Dashboard from './components/dashboard/Dashboard';
-import AdminDashboard from './components/dashboard/AdminDashboard';
-import UpdatePasswordScreen from './components/UpdatePasswordScreen';
-import PublicAgentChat from './components/PublicAgentChat';
+import ErrorBoundary from './components/ErrorBoundary';
+import LoadingSpinner from './components/LoadingSpinner';
 import { Toast } from './components/Toast';
 import { AlertTriangleIcon } from './components/icons/AlertTriangleIcon';
+
+// Code-split heavy screens for faster initial load
+const LandingPage = lazy(() => import('./components/LandingPage'));
+const AuthScreen = lazy(() => import('./components/AuthScreen'));
+const BillingScreen = lazy(() => import('./components/BillingScreen'));
+const Dashboard = lazy(() => import('./components/dashboard/Dashboard'));
+const AdminDashboard = lazy(() => import('./components/dashboard/AdminDashboard'));
+const UpdatePasswordScreen = lazy(() => import('./components/UpdatePasswordScreen'));
+const PublicAgentChat = lazy(() => import('./components/PublicAgentChat'));
 
 const App: React.FC = () => {
     const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -159,9 +163,11 @@ const App: React.FC = () => {
     // If viewing public chat, bypass normal app rendering and ensure transparent background
     if (publicAgentId) {
         return (
-            <div className="h-screen w-screen bg-transparent font-sans text-gray-900 dark:text-gray-200">
-                <PublicAgentChat agentId={publicAgentId} />
-            </div>
+            <Suspense fallback={<LoadingSpinner message="Loading chat..." />}>
+                <div className="h-screen w-screen bg-transparent font-sans text-gray-900 dark:text-gray-200">
+                    <PublicAgentChat agentId={publicAgentId} />
+                </div>
+            </Suspense>
         );
     }
 
@@ -216,10 +222,17 @@ const App: React.FC = () => {
     };
 
     return (
-        <div className="h-screen w-screen bg-white dark:bg-[#020617] font-sans text-gray-900 dark:text-gray-200 transition-colors duration-300">
-            <Toast message={toastMessage} isVisible={isToastVisible} onClose={() => setIsToastVisible(false)} />
-            {renderContent()}
-        </div>
+        <ErrorBoundary>
+            <div className="h-screen w-screen bg-white dark:bg-[#020617] font-sans text-gray-900 dark:text-gray-200 transition-colors duration-300">
+                <a href="#main-content" className="skip-to-content">Skip to content</a>
+                <Toast message={toastMessage} isVisible={isToastVisible} onClose={() => setIsToastVisible(false)} />
+                <Suspense fallback={<LoadingSpinner message="Loading module..." />}>
+                    <main id="main-content" role="main" className="h-full">
+                        {renderContent()}
+                    </main>
+                </Suspense>
+            </div>
+        </ErrorBoundary>
     );
 };
 

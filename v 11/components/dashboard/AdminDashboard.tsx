@@ -162,7 +162,7 @@ const getPlanColor = (planId: string | null) => {
 }
 
 const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLoginAs, showToast }) => {
-    const [activeView, setActiveView] = useState<'dashboard' | 'users' | 'plans' | 'settings' | 'templates' | 'announcements' | 'logs' | 'support'>('dashboard');
+    const [activeView, setActiveView] = useState<'dashboard' | 'users' | 'plans' | 'settings' | 'templates' | 'announcements' | 'logs' | 'support' | 'gallery'>('dashboard');
     const [isCollapsed, setIsCollapsed] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     
@@ -173,6 +173,12 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
         totalRevenue: 0,
         mrr: 0
     });
+
+    // Gallery State
+    const [avatarGallery, setAvatarGallery] = useState<{id: string; url: string; name: string}[]>([]);
+    const [newAvatarUrl, setNewAvatarUrl] = useState('');
+    const [newAvatarName, setNewAvatarName] = useState('');
+    const [isAddingAvatar, setIsAddingAvatar] = useState(false);
     
     // Users State
     const [users, setUsers] = useState<User[]>([]);
@@ -323,6 +329,12 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                     status: t.status as any,
                     date: new Date(t.created_at || Date.now()).toLocaleDateString()
                 })).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
+            }
+
+            // Avatar Gallery
+            const { data: galleryData } = await supabase.from('avatar_gallery').select('*');
+            if (galleryData) {
+                setAvatarGallery(galleryData.map(g => ({ id: g.id, url: g.url, name: g.name })));
             }
 
         } catch (error) {
@@ -959,6 +971,73 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                         </div>
                     </div>
                 );
+            case 'gallery':
+                return (
+                    <div className="space-y-6 animate-in fade-in duration-300">
+                        <div className="flex justify-between items-center">
+                            <div>
+                                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Avatar Gallery</h2>
+                                <p className="text-gray-500 dark:text-gray-400 text-sm">Manage avatars available in the builder panel and for users.</p>
+                            </div>
+                            <button onClick={() => setIsAddingAvatar(true)} className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors text-sm font-medium shadow-lg">
+                                <PlusIcon className="w-4 h-4" /> Add Avatar
+                            </button>
+                        </div>
+
+                        {isAddingAvatar && (
+                            <div className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 space-y-4">
+                                <h3 className="font-bold text-gray-900 dark:text-white">Add New Avatar</h3>
+                                <input type="text" value={newAvatarName} onChange={e => setNewAvatarName(e.target.value)} placeholder="Avatar name (e.g., 'Business Woman')" className="w-full px-4 py-2.5 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+                                <input type="text" value={newAvatarUrl} onChange={e => setNewAvatarUrl(e.target.value)} placeholder="Image URL (paste full URL)" className="w-full px-4 py-2.5 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+                                {newAvatarUrl && (
+                                    <div className="flex items-center gap-4">
+                                        <img src={newAvatarUrl} alt="Preview" className="w-16 h-16 rounded-full object-cover border-2 border-indigo-500" onError={(e) => { (e.target as HTMLImageElement).src = 'https://api.dicebear.com/7.x/avataaars/svg?seed=fallback'; }} />
+                                        <span className="text-xs text-gray-500">Preview</span>
+                                    </div>
+                                )}
+                                <div className="flex gap-3">
+                                    <button onClick={async () => {
+                                        if (!newAvatarUrl.trim() || !newAvatarName.trim()) return;
+                                        const { error } = await supabase.from('avatar_gallery').insert({ url: newAvatarUrl, name: newAvatarName });
+                                        if (!error) {
+                                            setAvatarGallery(prev => [...prev, { id: Date.now().toString(), url: newAvatarUrl, name: newAvatarName }]);
+                                            setNewAvatarUrl('');
+                                            setNewAvatarName('');
+                                            setIsAddingAvatar(false);
+                                            showToast('Avatar added successfully!');
+                                        } else {
+                                            showToast('Failed to add avatar. Make sure avatar_gallery table exists.');
+                                        }
+                                    }} disabled={!newAvatarUrl.trim() || !newAvatarName.trim()} className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors text-sm font-medium disabled:opacity-40">Save Avatar</button>
+                                    <button onClick={() => { setIsAddingAvatar(false); setNewAvatarUrl(''); setNewAvatarName(''); }} className="text-gray-500 px-4 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-sm">Cancel</button>
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                            {avatarGallery.map(avatar => (
+                                <div key={avatar.id} className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-4 flex flex-col items-center gap-3 group hover:shadow-lg transition-all relative">
+                                    <img src={avatar.url} alt={avatar.name} className="w-20 h-20 rounded-full object-cover shadow-md" />
+                                    <span className="text-xs font-medium text-gray-700 dark:text-gray-300 text-center truncate w-full">{avatar.name}</span>
+                                    <button onClick={async () => {
+                                        await supabase.from('avatar_gallery').delete().eq('id', avatar.id);
+                                        setAvatarGallery(prev => prev.filter(a => a.id !== avatar.id));
+                                        showToast('Avatar removed');
+                                    }} className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 p-1.5 bg-red-50 dark:bg-red-900/30 text-red-500 rounded-full hover:bg-red-100 dark:hover:bg-red-900/50 transition-all">
+                                        <TrashIcon className="w-3.5 h-3.5" />
+                                    </button>
+                                </div>
+                            ))}
+                            {avatarGallery.length === 0 && !isAddingAvatar && (
+                                <div className="col-span-full text-center py-16 text-gray-400">
+                                    <div className="text-4xl mb-3">🖼️</div>
+                                    <p className="font-medium">No avatars yet</p>
+                                    <p className="text-sm">Add avatars that will appear in the builder panel for users.</p>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                );
             case 'dashboard':
             default:
                 return (
@@ -1035,7 +1114,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
         }
     };
     
-    const NavItem = ({ view, label, icon: Icon }: { view: 'dashboard' | 'users' | 'plans' | 'settings' | 'templates' | 'announcements' | 'logs' | 'support', label: string, icon: React.FC<any> }) => (
+    const NavItem = ({ view, label, icon: Icon }: { view: 'dashboard' | 'users' | 'plans' | 'settings' | 'templates' | 'announcements' | 'logs' | 'support' | 'gallery', label: string, icon: React.FC<any> }) => (
         <button 
             onClick={() => setActiveView(view)} 
             className={`
@@ -1087,6 +1166,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                     {isCollapsed && <div className="h-4"></div>}
 
                     <NavItem view="templates" label="Templates" icon={LayoutIcon} />
+                    <NavItem view="gallery" label="Avatar Gallery" icon={FileIcon} />
                     <NavItem view="announcements" label="Announcements" icon={MegaphoneIcon} />
                     <NavItem view="logs" label="Audit Logs" icon={ClipboardListIcon} />
                     <NavItem view="support" label="Support Tickets" icon={LifeBuoyIcon} />

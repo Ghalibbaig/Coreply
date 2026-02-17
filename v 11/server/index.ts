@@ -1,20 +1,35 @@
-import express, { Request, Response, NextFunction } from 'express';
-import cors from 'cors';
+// Load environment variables FIRST before any other imports
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import geminiRouter from './routes/gemini.js';
 
-// ES Module dirname equivalent
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const envPath = path.join(__dirname, '.env');
 
-// Load environment variables
-dotenv.config();
+dotenv.config({ path: envPath });
+
+import express, { Request, Response, NextFunction } from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import geminiRouter from './routes/gemini.js';
+import integrationsRouter from './routes/integrations.js';
+import billingRouter from './routes/billing.js';
+import llmRouter from './routes/llm.js';
+import channelsRouter from './routes/channels.js';
+import voiceRouter from './routes/voice.js';
+import webhooksRouter from './routes/webhooks.js';
+import { apiLimiter } from './middleware/rateLimiter.js';
+import { errorHandler } from './middleware/validation.js';
+
+// ES Module dirname equivalent
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 const NODE_ENV = process.env.NODE_ENV || 'development';
+
+// Security middleware
+app.use(helmet());
 
 // CORS configuration
 const allowedOrigins = [
@@ -40,9 +55,12 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
 
-// Middleware
+// Body size limits
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Trust proxy for rate limiting
+app.set('trust proxy', 1);
 
 // Request logging (development only)
 if (NODE_ENV === 'development') {
@@ -62,8 +80,16 @@ app.get('/health', (req: Request, res: Response) => {
   });
 });
 
-// API Routes
-app.use('/api/gemini', geminiRouter);
+// API Routes with rate limiting
+app.use('/api/gemini', apiLimiter, geminiRouter);
+app.use('/api/integrations', apiLimiter, integrationsRouter);
+app.use('/api/billing', apiLimiter, billingRouter);
+app.use('/api/llm', apiLimiter, llmRouter);
+app.use('/api/channels', apiLimiter, channelsRouter);
+app.use('/api/voice', apiLimiter, voiceRouter);
+
+// Webhook routes (no rate limiting for callbacks)
+app.use('/api/webhooks', webhooksRouter);
 
 // Serve frontend static files in production
 if (NODE_ENV === 'production') {
@@ -80,18 +106,13 @@ if (NODE_ENV === 'production') {
   });
 }
 
-// Error handling middleware
-app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
-  console.error('Error:', err.message);
-  res.status(500).json({ 
-    error: NODE_ENV === 'production' ? 'Internal server error' : err.message 
-  });
-});
-
-// 404 handler
+// 404 handler (before error handler)
 app.use((req: Request, res: Response) => {
   res.status(404).json({ error: 'Route not found' });
 });
+
+// Error handling middleware (MUST BE LAST)
+app.use(errorHandler);
 
 // Start server
 app.listen(PORT, () => {

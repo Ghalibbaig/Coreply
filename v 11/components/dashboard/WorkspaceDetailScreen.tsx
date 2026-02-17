@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Workspace } from '../../types';
 import { BotIcon } from '../icons/BotIcon';
 import { InboxIcon } from '../icons/InboxIcon';
@@ -11,6 +11,7 @@ import { ClipboardCheckIcon } from '../icons/ClipboardCheckIcon';
 import { ArrowLeftIcon } from '../icons/ArrowLeftIcon';
 import { PanelLeftCloseIcon } from '../icons/PanelLeftCloseIcon';
 import { PanelLeftOpenIcon } from '../icons/PanelLeftOpenIcon';
+import { BarChartIcon } from '../icons/BarChartIcon';
 
 import AgentsTab from './tabs/AgentsTab';
 import InboxTab from './tabs/InboxTab';
@@ -20,8 +21,10 @@ import FormsTab from './tabs/FormsTab';
 import TasksTab from './tabs/TasksTab';
 import ContactsTab from './tabs/ContactsTab';
 import AutomationsTab from './tabs/AutomationsTab';
+import AnalyticsTab from './tabs/AnalyticsTab';
 
-type TabName = 'agents' | 'inbox' | 'settings' | 'calendar' | 'forms' | 'tasks' | 'contacts' | 'automations';
+type TabName = 'agents' | 'inbox' | 'settings' | 'calendar' | 'forms' | 'tasks' | 'contacts' | 'automations' | 'analytics';
+type SettingsViewType = 'team' | 'channels' | 'llm' | 'voice';
 
 interface WorkspaceDetailScreenProps {
     workspace: Workspace;
@@ -39,9 +42,27 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
     workspace, onOpenAgent, onNewAgent, onBack, onDeleteAgent, onRenameAgent, showToast 
 }) => {
     const [activeTab, setActiveTab] = useState<TabName>('agents');
+    const [settingsView, setSettingsView] = useState<SettingsViewType>('team');
     const [preSelectedDate, setPreSelectedDate] = useState<Date | null>(null);
-    const [preSelectedConversationId, setPreSelectedConversationId] = useState<string | null>(null); // New state
+    const [preSelectedConversationId, setPreSelectedConversationId] = useState<string | null>(null);
     const [isCollapsed, setIsCollapsed] = useState(false);
+
+    // Deep-linking support for URL parameters
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        const tabParam = params.get('tab') as TabName;
+        const viewParam = params.get('view') as SettingsViewType;
+        
+        if (tabParam && ['agents', 'inbox', 'settings', 'calendar', 'forms', 'tasks', 'contacts', 'automations', 'analytics'].includes(tabParam)) {
+            setActiveTab(tabParam);
+        }
+        
+        if (viewParam && ['team', 'channels', 'llm', 'voice'].includes(viewParam)) {
+            setSettingsView(viewParam);
+            // Auto-navigate to settings if view is specified
+            setActiveTab('settings');
+        }
+    }, []);
 
     const navItems: { id: TabName; label: string; icon: React.FC<any> }[] = [
         { id: 'agents', label: 'Agents', icon: BotIcon },
@@ -51,6 +72,7 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
         { id: 'forms', label: 'Forms', icon: ClipboardCheckIcon },
         { id: 'tasks', label: 'Pipeline', icon: ListCheckIcon },
         { id: 'automations', label: 'Flows', icon: ZapIcon },
+        { id: 'analytics', label: 'Analytics', icon: BarChartIcon },
         { id: 'settings', label: 'Team', icon: SettingsIcon },
     ];
 
@@ -73,7 +95,8 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
             case 'calendar': return <CalendarTab initialDate={preSelectedDate || undefined} onDateReset={() => setPreSelectedDate(null)} />;
             case 'forms': return <FormsTab />;
             case 'tasks': return <TasksTab />;
-            case 'settings': return <SettingsTab showToast={showToast} workspaceId={workspace.id} />;
+            case 'analytics': return <AnalyticsTab workspaceId={workspace.id} />;
+            case 'settings': return <SettingsTab showToast={showToast} workspaceId={workspace.id} initialView={settingsView} onViewChange={setSettingsView} />;
             default: return null;
         }
     }

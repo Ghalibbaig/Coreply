@@ -332,7 +332,13 @@ const ChatbotPreview: React.FC<any> = ({ viewMode = 'mobile', agentId, workspace
         const widths = { 'Minimal': 330, 'Compact': 375, 'Full': 420 };
         const heights = { 'Minimal': 560, 'Compact': 640, 'Full': 740 };
         const scale = config.mobileSize === 'Small' ? 0.9 : config.mobileSize === 'Large' ? 1.1 : 1;
-        return { width: `${(widths[config.layout] || 375) * scale}px`, height: `${(heights[config.layout] || 640) * scale}px`, borderRadius: '32px' };
+        // Mobile-responsive: Use max-width on small screens
+        return { 
+            width: `min(${(widths[config.layout] || 375) * scale}px, 100%)`, 
+            maxWidth: '100vw',
+            height: `${(heights[config.layout] || 640) * scale}px`, 
+            borderRadius: '32px' 
+        };
     };
 
     if (isMinimized) {
@@ -340,7 +346,7 @@ const ChatbotPreview: React.FC<any> = ({ viewMode = 'mobile', agentId, workspace
             return (
                 <div className="relative w-full h-full pointer-events-none">
                     <div style={{ position: 'absolute', bottom: '24px', [config.launcherPosition === 'Left' ? 'left' : 'right']: '24px' }} className="pointer-events-auto">
-                        <div className="bg-[#6366F1] flex items-center gap-4 px-4 py-3 rounded-full shadow-2xl animate-in slide-in-from-bottom-4 duration-500 border border-white/20">
+                        <div className="bg-[#6366F1] flex items-center gap-2 sm:gap-4 px-3 sm:px-4 py-3 rounded-full shadow-2xl animate-in slide-in-from-bottom-4 duration-500 border border-white/20">
                             <div className="relative shrink-0">
                                 <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-white/50">
                                     <img src={config.avatarUrl} className="w-full h-full object-cover" alt="Avatar" />
@@ -358,8 +364,8 @@ const ChatbotPreview: React.FC<any> = ({ viewMode = 'mobile', agentId, workspace
                                 <span className="text-yellow-400 font-mono font-black text-sm tracking-widest">{formatDuration(callDuration)}</span>
                             </div>
                             <div className="flex items-center gap-1">
-                                <button onClick={() => onMinimize(false)} className="p-2 text-white/90 hover:text-white transition-colors"><MaximizeIcon className="w-5 h-5" /></button>
-                                <button onClick={stopChat} className="p-2 text-white/90 hover:text-white transition-colors"><CloseIcon className="w-5 h-5" /></button>
+                                <button onClick={() => onMinimize(false)} className="p-2.5 sm:p-2 text-white/90 hover:text-white transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"><MaximizeIcon className="w-5 h-5" /></button>
+                                <button onClick={stopChat} className="p-2.5 sm:p-2 text-white/90 hover:text-white transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"><CloseIcon className="w-5 h-5" /></button>
                             </div>
                         </div>
                     </div>
@@ -390,14 +396,14 @@ const ChatbotPreview: React.FC<any> = ({ viewMode = 'mobile', agentId, workspace
                 </div>
                 <div className="absolute top-3 right-3 flex items-center gap-1.5">
                     <div className="relative" ref={menuRef}>
-                        <button onClick={() => setIsHeaderMenuOpen(!isHeaderMenuOpen)} className={`w-8 h-8 flex items-center justify-center rounded-full bg-white text-gray-900 shadow-lg hover:scale-105 transition-all ${isHeaderMenuOpen ? 'ring-2 ring-indigo-500' : ''}`}><MenuVerticalIcon className="w-4 h-4" /></button>
+                        <button onClick={() => setIsHeaderMenuOpen(!isHeaderMenuOpen)} className={`min-w-[44px] min-h-[44px] w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full bg-white text-gray-900 shadow-lg hover:scale-105 transition-all ${isHeaderMenuOpen ? 'ring-2 ring-indigo-500' : ''}`}><MenuVerticalIcon className="w-4 h-4" /></button>
                         {isHeaderMenuOpen && (
                             <div className="absolute top-full right-0 mt-2 w-48 bg-white dark:bg-[#1A1D23] rounded-xl shadow-2xl border border-gray-100 dark:border-white/10 py-1 overflow-hidden animate-in fade-in zoom-in-95 origin-top-right">
                                 <button onClick={handleNewChat} className="w-full text-left px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 flex items-center gap-2 transition-colors"><PlusIcon className="w-4 h-4" /> New Chat</button>
                             </div>
                         )}
                     </div>
-                    <button onClick={() => onMinimize(true)} className="w-8 h-8 flex items-center justify-center rounded-full bg-white text-gray-900 shadow-lg hover:scale-105 transition-all"><CloseIcon className="w-4 h-4" /></button>
+                    <button onClick={() => onMinimize(true)} className="min-w-[44px] min-h-[44px] w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full bg-white text-gray-900 shadow-lg hover:scale-105 transition-all"><CloseIcon className="w-4 h-4" /></button>
                 </div>
             </div>
 
@@ -452,7 +458,7 @@ const ChatbotPreview: React.FC<any> = ({ viewMode = 'mobile', agentId, workspace
                             </div>
                             <div className="p-4 bg-white dark:bg-[#0B0C10] border-t border-gray-100 dark:border-white/5 flex items-center gap-2">
                                 <input value={inputValue} onChange={e => setInputValue(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSendText()} placeholder="Type here..." className="flex-1 bg-gray-100 dark:bg-white/5 rounded-xl px-4 py-2.5 text-sm outline-none dark:text-white" />
-                                <button onClick={() => handleSendText()} disabled={!inputValue.trim() || isTyping} className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center disabled:opacity-50" style={{ backgroundColor: config.headerColor }}><SendIcon className="w-4 h-4" /></button>
+                                <button onClick={() => handleSendText()} disabled={!inputValue.trim() || isTyping} className="min-w-[44px] min-h-[44px] w-12 h-12 sm:w-10 sm:h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center disabled:opacity-50" style={{ backgroundColor: config.headerColor }}><SendIcon className="w-4 h-4" /></button>
                             </div>
                         </>
                     ) : activeTab === 'voice' ? (
@@ -476,10 +482,10 @@ const ChatbotPreview: React.FC<any> = ({ viewMode = 'mobile', agentId, workspace
                                             <h3 className="text-3xl font-black text-gray-900 dark:text-white uppercase tracking-tighter">{config.assistantName}</h3>
                                         </div>
                                     </div>
-                                    <div className="shrink-0 p-6 flex items-center justify-center gap-4 bg-gray-50/50 dark:bg-white/[0.02] border-t border-gray-100 dark:border-white/5 z-30">
-                                        <button onClick={toggleMute} className={`p-3 rounded-full border shadow-lg ${isMuted ? 'bg-red-500 text-white' : 'bg-white text-indigo-600'}`}>{isMuted ? <MicOffIcon className="w-5 h-5" /> : <MicIcon className="w-5 h-5" />}</button>
-                                        <button onClick={() => setIsCCEnabled(!isCCEnabled)} className={`w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-colors ${isCCEnabled ? 'bg-indigo-600 text-white' : 'bg-white text-gray-400'}`}><CCIcon className="w-5 h-5" /></button>
-                                        <button onClick={stopChat} className="w-14 h-14 bg-red-500 text-white rounded-full flex items-center justify-center shadow-2xl border-4 border-white/20 active:scale-95"><PhoneOffIcon className="w-6 h-6" /></button>
+                                    <div className="shrink-0 p-4 sm:p-6 flex items-center justify-center gap-3 sm:gap-4 bg-gray-50/50 dark:bg-white/[0.02] border-t border-gray-100 dark:border-white/5 z-30">
+                                        <button onClick={toggleMute} className={`min-w-[48px] min-h-[48px] p-3 rounded-full border shadow-lg ${isMuted ? 'bg-red-500 text-white' : 'bg-white text-indigo-600'}`}>{isMuted ? <MicOffIcon className="w-5 h-5" /> : <MicIcon className="w-5 h-5" />}</button>
+                                        <button onClick={() => setIsCCEnabled(!isCCEnabled)} className={`min-w-[48px] min-h-[48px] w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-colors ${isCCEnabled ? 'bg-indigo-600 text-white' : 'bg-white text-gray-400'}`}><CCIcon className="w-5 h-5" /></button>
+                                        <button onClick={stopChat} className="min-w-[52px] min-h-[52px] w-14 h-14 bg-red-500 text-white rounded-full flex items-center justify-center shadow-2xl border-4 border-white/20 active:scale-95"><PhoneOffIcon className="w-6 h-6" /></button>
                                     </div>
                                 </div>
                             ) : (

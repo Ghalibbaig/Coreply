@@ -5,6 +5,11 @@ import { PlusIcon } from '../../icons/PlusIcon';
 import { TrashIcon } from '../../icons/TrashIcon';
 import { CloseIcon } from '../../icons/CloseIcon';
 import { supabase } from '../../../lib/supabase';
+import ChannelsConfigTab from '../settings/ChannelsConfigTab';
+import LLMConfigTab from '../settings/LLMConfigTab';
+import VoiceSettingsTab from '../settings/VoiceSettingsTab';
+
+type SettingsView = 'team' | 'channels' | 'llm' | 'voice';
 
 const getRoleColor = (role: 'Admin' | 'Editor' | 'Viewer' | 'Pending') => {
     switch (role) {
@@ -19,11 +24,14 @@ const getRoleColor = (role: 'Admin' | 'Editor' | 'Viewer' | 'Pending') => {
 interface SettingsTabProps {
     showToast: (message: string) => void;
     workspaceId?: string;
+    initialView?: 'team' | 'channels' | 'llm' | 'voice';
+    onViewChange?: (view: SettingsView) => void;
 }
 
-const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId }) => {
+const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initialView = 'team', onViewChange }) => {
     const [isLoading, setIsLoading] = useState(true);
     const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
+    const [activeView, setActiveView] = useState<SettingsView>(initialView as SettingsView);
     
     // Invite Modal State
     const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
@@ -91,6 +99,16 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId }) => 
     useEffect(() => {
         fetchData();
     }, [workspaceId]);
+
+    const handleViewChange = (view: SettingsView) => {
+        setActiveView(view);
+        onViewChange?.(view);
+        // Update URL for deep-linking
+        const params = new URLSearchParams(window.location.search);
+        params.set('tab', 'settings');
+        params.set('view', view);
+        window.history.replaceState({}, '', `${window.location.pathname}?${params}`);
+    };
 
     const handleInvite = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -199,7 +217,57 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId }) => 
 
     return (
         <div className="p-4 sm:p-6 lg:p-8 animate-in fade-in duration-300 relative h-full">
-            <div className="max-w-4xl mx-auto space-y-12">
+            {/* Settings Navigation Tabs */}
+            <div className="mb-8">
+                <div className="flex flex-wrap gap-2 mb-6 border-b border-gray-200 dark:border-gray-700">
+                    <button
+                        onClick={() => handleViewChange('team')}
+                        className={`px-4 py-3 font-medium text-sm whitespace-nowrap border-b-2 transition ${
+                            activeView === 'team'
+                                ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
+                                : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                        }`}
+                    >
+                        👥 Team
+                    </button>
+                    <button
+                        onClick={() => handleViewChange('channels')}
+                        className={`px-4 py-3 font-medium text-sm whitespace-nowrap border-b-2 transition ${
+                            activeView === 'channels'
+                                ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
+                                : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                        }`}
+                    >
+                        💬 Messaging
+                    </button>
+                    <button
+                        onClick={() => handleViewChange('llm')}
+                        className={`px-4 py-3 font-medium text-sm whitespace-nowrap border-b-2 transition ${
+                            activeView === 'llm'
+                                ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
+                                : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                        }`}
+                    >
+                        🧠 LLM Models
+                    </button>
+                    <button
+                        onClick={() => handleViewChange('voice')}
+                        className={`px-4 py-3 font-medium text-sm whitespace-nowrap border-b-2 transition ${
+                            activeView === 'voice'
+                                ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
+                                : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                        }`}
+                    >
+                        ☎️ Voice
+                    </button>
+                </div>
+            </div>
+
+            {/* Settings Content */}
+            <div className="max-w-4xl mx-auto">
+                {/* Team Management Tab */}
+                {activeView === 'team' && (
+                    <div className="space-y-12">
                 {/* Team Members */}
                 <div>
                     <div className="flex justify-between items-center mb-6">
@@ -276,6 +344,32 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId }) => 
                         </ul>
                     </div>
                 </div>
+            </div>
+                )}
+
+                {/* Messaging Channels Tab */}
+                {activeView === 'channels' && (
+                    <ChannelsConfigTab 
+                        workspaceId={workspaceId} 
+                        showToast={showToast}
+                    />
+                )}
+
+                {/* LLM Models Tab */}
+                {activeView === 'llm' && (
+                    <LLMConfigTab 
+                        workspaceId={workspaceId} 
+                        showToast={showToast}
+                    />
+                )}
+
+                {/* Voice Settings Tab */}
+                {activeView === 'voice' && (
+                    <VoiceSettingsTab 
+                        workspaceId={workspaceId} 
+                        showToast={showToast}
+                    />
+                )}
             </div>
 
             {/* Invite Modal */}

@@ -13,6 +13,7 @@ import { SyncIcon } from '../icons/SyncIcon';
 import { SearchIcon } from '../icons/SearchIcon';
 import { BotIcon } from '../icons/BotIcon';
 import { AgentCardSkeleton } from './skeletons/CardSkeleton';
+import EmptyState from '../EmptyState';
 import { MOCK_AGENT_TEMPLATES } from '../../data/mock';
 import { MessageSquareIcon } from '../icons/MessageSquareIcon';
 import { FileIcon } from '../icons/FileIcon';
@@ -48,29 +49,32 @@ const getStatusColor = (status: 'Live' | 'Draft' | 'Training') => {
 }
 
 const AgentCard: React.FC<{ agent: Agent & { workspaceName: string }, onOpen: () => void }> = ({ agent, onOpen }) => (
-    <div className="bg-white dark:bg-gray-800/50 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-5 flex flex-col hover:border-indigo-500 dark:hover:border-indigo-500 transition-colors group">
-        <div className="flex items-start justify-between mb-4">
+    <div className="group relative bg-white dark:bg-gradient-to-br dark:from-[#0F1115] dark:via-[#13151A] dark:to-[#0F1115] rounded-2xl shadow-sm border border-gray-200 dark:border-white/[0.08] p-5 sm:p-6 flex flex-col transition-all duration-500 hover:-translate-y-2 hover:border-indigo-500/40 hover:shadow-[0_20px_60px_rgba(99,102,241,0.15)] dark:hover:shadow-[0_20px_60px_rgba(99,102,241,0.25)] before:absolute before:inset-0 before:rounded-2xl before:bg-gradient-to-br before:from-white/[0.02] before:to-transparent before:opacity-0 hover:before:opacity-100 before:transition-opacity before:pointer-events-none">
+        <div className="flex items-start justify-between mb-4 relative z-10">
             <div className="flex items-center gap-3">
-                 <img src={agent.config.avatarUrl} alt={agent.name} className="w-10 h-10 rounded-full object-cover" />
+                 <div className="relative">
+                     <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/20 to-purple-500/20 rounded-full blur-md opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                     <img src={agent.config.avatarUrl} alt={agent.name} className="relative w-11 h-11 sm:w-12 sm:h-12 rounded-full object-cover ring-2 ring-white/10 group-hover:ring-indigo-500/30 transition-all" />
+                 </div>
                  <div>
-                    <h4 className="font-bold text-gray-900 dark:text-white">{agent.name}</h4>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">{agent.workspaceName}</p>
+                    <h4 className="font-bold text-sm sm:text-base text-gray-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{agent.name}</h4>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{agent.workspaceName}</p>
                  </div>
             </div>
-            <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ring-1 ring-inset ${getStatusColor(agent.status)}`}>{agent.status}</span>
+            <span className={`text-[10px] sm:text-xs font-semibold px-2.5 py-1 rounded-full ring-1 ring-inset ${getStatusColor(agent.status)}`}>{agent.status}</span>
         </div>
         <div className="flex-grow"></div>
-        <div className="flex items-center justify-between mt-5 pt-4 border-t border-gray-100 dark:border-gray-700/50">
+        <div className="flex items-center justify-between mt-5 pt-4 border-t border-gray-100 dark:border-white/[0.08] relative z-10">
             <div className="flex items-center gap-2">
-                <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Channels:</span>
+                <span className="text-[10px] sm:text-xs font-medium text-gray-500 dark:text-gray-400">Channels:</span>
                 <div className="flex -space-x-2">
                     {agent.channels.map(channel => {
                         const Icon = CHANNEL_ICONS[channel];
-                        return Icon ? <div key={channel} className="w-6 h-6 bg-gray-200 dark:bg-gray-700 rounded-full flex items-center justify-center ring-2 ring-white dark:ring-gray-800/50" title={channel}><Icon className="w-3.5 h-3.5 text-gray-600 dark:text-gray-300" /></div> : null
+                        return Icon ? <div key={channel} className="w-7 h-7 sm:w-8 sm:h-8 bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-800 rounded-full flex items-center justify-center ring-2 ring-white dark:ring-[#0F1115] group-hover:ring-indigo-500/20 transition-all" title={channel}><Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-600 dark:text-gray-300" /></div> : null
                     })}
                 </div>
             </div>
-            <button onClick={onOpen} className="flex items-center gap-1.5 text-sm font-semibold text-indigo-600 dark:text-indigo-400 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity">
+            <button onClick={onOpen} className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-indigo-600 dark:text-indigo-400 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-all hover:gap-2">
                 <EditIcon className="w-4 h-4" /> Edit
             </button>
         </div>
@@ -80,14 +84,17 @@ const AgentCard: React.FC<{ agent: Agent & { workspaceName: string }, onOpen: ()
 const CreateAgentCard: React.FC<{ onClick: () => void }> = ({ onClick }) => (
     <button 
         onClick={onClick}
-        className="group text-left p-6 bg-transparent rounded-xl border-2 border-dashed border-gray-300 dark:border-gray-600 hover:border-indigo-500 dark:hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/40 transition-all duration-300 flex flex-col h-full"
+        className="group relative text-left p-6 sm:p-8 bg-transparent dark:bg-gradient-to-br dark:from-white/[0.02] dark:to-transparent rounded-2xl border-2 border-dashed border-gray-300 dark:border-white/[0.12] hover:border-indigo-500 dark:hover:border-indigo-500/60 hover:bg-gradient-to-br hover:from-indigo-50 hover:to-purple-50/30 dark:hover:from-indigo-500/5 dark:hover:to-purple-500/5 transition-all duration-500 flex flex-col h-full hover:-translate-y-1 hover:shadow-[0_20px_60px_rgba(99,102,241,0.1)] dark:hover:shadow-[0_20px_60px_rgba(99,102,241,0.15)]"
     >
         <div className="flex-1">
-            <div className="w-12 h-12 bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 rounded-lg flex items-center justify-center mb-4 transition-colors group-hover:bg-indigo-100 dark:group-hover:bg-indigo-900/60 group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
-                <PlusIcon className="w-7 h-7" />
+            <div className="relative inline-flex mb-4">
+                <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/20 to-purple-500/20 rounded-2xl blur-lg opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                <div className="relative w-14 h-14 sm:w-16 sm:h-16 bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-800 text-gray-500 dark:text-gray-400 rounded-2xl flex items-center justify-center transition-all duration-500 group-hover:from-indigo-100 group-hover:to-purple-100 dark:group-hover:from-indigo-900/60 dark:group-hover:to-purple-900/60 group-hover:text-indigo-600 dark:group-hover:text-indigo-300 group-hover:scale-110">
+                    <PlusIcon className="w-7 h-7 sm:w-8 sm:h-8" />
+                </div>
             </div>
-            <h3 className="font-bold text-gray-800 dark:text-white mb-1">Create New Agent</h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Start from a blank canvas and build a custom agent.</p>
+            <h3 className="font-bold text-base sm:text-lg text-gray-800 dark:text-white mb-2 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">Create New Agent</h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">Start from a blank canvas and build a custom agent.</p>
         </div>
     </button>
 );
@@ -161,11 +168,11 @@ const AllAgentsScreen: React.FC<AllAgentsScreenProps> = ({ workspaces, onOpenAge
         }
 
         return (
-             <div className="text-center py-20 bg-white dark:bg-gray-800/30 rounded-2xl border-2 border-dashed border-gray-300 dark:border-gray-700 animate-in fade-in duration-300">
-                <BotIcon className="mx-auto w-12 h-12 text-gray-300 dark:text-gray-600" />
-                <h3 className="mt-4 text-lg font-semibold text-gray-800 dark:text-gray-200">No agents found for this filter</h3>
-                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Try adjusting your search or filter criteria.</p>
-            </div>
+            <EmptyState
+                icon={<BotIcon className="w-8 h-8 text-white" />}
+                title="No agents found for this filter"
+                description="Try adjusting your search or filter criteria."
+            />
         )
     };
 

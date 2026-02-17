@@ -1,139 +1,306 @@
 import { Router, Request, Response } from 'express';
-import { GoogleGenAI } from '@google/genai';
+import { getSupabase } from '../lib/supabase.js';
+import { logUsage, logAudit, getUsageStats } from '../services/usageTracking.js';
+import { 
+  verifyAuth, 
+  extractWorkspaceAndAgent, 
+  verifyWorkspaceAccess, 
+  verifyAgentOwnership 
+} from '../middleware/auth.js';
+import { geminiLimiter, checkPlanLimits, checkUsageQuota } from '../middleware/rateLimiter.js';
+import { UniversalLLMAdapter } from '../adapters/llmAdapter.js';
 
 const router = Router();
 
-// Validate API key exists
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-
-if (!GEMINI_API_KEY) {
-  console.error('❌ GEMINI_API_KEY not found in environment variables');
-  console.error('Please set GEMINI_API_KEY in your .env file');
+// Type definitions
+interface ChatMessage {
+  role: 'user' | 'assistant' | 'system';
+  content: string;
 }
 
-// Initialize Gemini AI client
-const genAI = GEMINI_API_KEY ? new GoogleGenAI({ apiKey: GEMINI_API_KEY }) : null;
 
 /**
  * POST /api/gemini/session
- * Create a live session for voice chat
+ * ✅ Workspace aware
+ * ✅ Agent aware
+ * ✅ Authenticated
+ * ✅ Usage logged
+ * ✅ Rate limited
+ * ✅ Plan gated
  * 
- * Body: {
- *   modelName: string,
- *   config: object
- * }
+ * Create a live session for voice/realtime chat
  */
-router.post('/session', async (req: Request, res: Response) => {
-  try {
-    if (!genAI) {
-      return res.status(500).json({ 
-        error: 'Gemini API not configured. Please set GEMINI_API_KEY.' 
+router.post(
+  '/session',
+  geminiLimiter,
+  verifyAuth,
+  extractWorkspaceAndAgent,
+  verifyWorkspaceAccess,
+  verifyAgentOwnership,
+  checkPlanLimits,
+  checkUsageQuota,
+  async (req: Request, res: Response) => {
+    try {
+      const supabase = getSupabase();
+      const { modelName, config = {} } = req.body;
+
+      // Create session record in DB
+      const { data: session, error: sessionError } = await supabase
+        .from('gemini_sessions')
+        .insert([
+          {
+            workspace_id: req.workspace_id,
+            agent_id: req.agent_id,
+            user_id: req.user?.id,
+            model: modelName,
+            config: config,
+            status: 'active',
+            created_at: new Date().toISOString(),
+          },
+        ])
+        .select()
+        .single();
+
+      if (sessionError || !session) {
+        await logUsage({
+          workspace_id: req.workspace_id || 'unknown',
+          user_id: req.user?.id || 'unknown',
+          agent_id: req.agent_id || 'unknown',
+          action: 'gemini_session',
+          status: 'failed',
+        });
+        return res.status(500).json({ error: 'Failed to create session' });
+      }
+
+      // Log successful session creation
+      await logUsage({
+        workspace_id: req.workspace_id!,
+        user_id: req.user!.id,
+        agent_id: req.agent_id!,
+        action: 'gemini_session',
+        status: 'success',
+      });
+
+      await logAudit({
+        workspace_id: req.workspace_id!,
+        user_id: req.user!.id,
+        action: 'CREATE_GEMINI_SESSION',
+        resource_type: 'gemini_session',
+        resource_id: session.id,
+        ip_address: req.ip,
+      });
+
+      res.json({
+        success: true,
+        session_id: session.id,
+        model: modelName,
+        config,
+        created_at: session.created_at,
+        quota_remaining: res.locals.quotaRemaining,
+      });
+    } catch (error: any) {
+      console.error('Gemini session error:', error);
+
+      await logUsage({
+        workspace_id: req.workspace_id || 'unknown',
+        user_id: req.user?.id || 'unknown',
+        agent_id: req.agent_id || 'unknown',
+        action: 'gemini_session',
+        status: 'failed',
+      });
+
+      res.status(500).json({
+        error: 'Failed to create session',
+        details: error.message,
       });
     }
-
-    const { modelName, config } = req.body;
-
-    if (!modelName) {
-      return res.status(400).json({ 
-        error: 'Missing required field: modelName' 
-      });
-    }
-
-    // Note: For WebSocket-based live sessions, this is a placeholder
-    // The actual implementation will depend on how Gemini Live API works
-    // For now, we're returning session configuration
-    
-    res.json({ 
-      success: true,
-      message: 'Gemini session endpoint ready',
-      modelName,
-      timestamp: new Date().toISOString()
-    });
-
-  } catch (error: any) {
-    console.error('Gemini session error:', error);
-    
-    // Handle rate limiting
-    if (error.message?.includes('429')) {
-      return res.status(429).json({ 
-        error: 'API quota exceeded. Please try again later.' 
-      });
-    }
-    
-    res.status(500).json({ 
-      error: 'Failed to create Gemini session',
-      details: error.message 
-    });
   }
-});
+);
 
 /**
  * POST /api/gemini/chat
- * Send a text message to Gemini
+ * ✅ Workspace aware
+ * ✅ Agent aware
+ * ✅ Authenticated
+ * ✅ Usage logged
+ * ✅ Rate limited
+ * ✅ Plan gated
  * 
- * Body: {
- *   message: string,
- *   conversationHistory?: array
- * }
+ * Send a text message using user's configured LLM (via UniversalLLMAdapter)
  */
-router.post('/chat', async (req: Request, res: Response) => {
-  try {
-    if (!genAI) {
-      return res.status(500).json({ 
-        error: 'Gemini API not configured. Please set GEMINI_API_KEY.' 
+router.post(
+  '/chat',
+  geminiLimiter,
+  verifyAuth,
+  extractWorkspaceAndAgent,
+  verifyWorkspaceAccess,
+  verifyAgentOwnership,
+  checkPlanLimits,
+  checkUsageQuota,
+  async (req: Request, res: Response) => {
+    try {
+      const supabase = getSupabase();
+      const { message, conversationHistory = [], session_id } = req.body;
+
+      if (!message || message.trim().length === 0) {
+        return res.status(400).json({ error: 'Message cannot be empty' });
+      }
+
+      // Get agent config for system prompt
+      const { data: agent, error: agentError } = await supabase
+        .from('agents')
+        .select('config')
+        .eq('id', req.agent_id)
+        .single();
+
+      if (agentError || !agent) {
+        return res.status(404).json({ error: 'Agent not found' });
+      }
+
+      const agentConfig = agent.config || {};
+      const systemPrompt = agentConfig.systemPrompt || 'You are a helpful assistant.';
+
+      // Call user's configured LLM via UniversalLLMAdapter
+      // This automatically routes to the user's chosen provider (OpenAI/Gemini/Claude/Groq/Mistral/OpenRouter)
+      const aiResponse = await UniversalLLMAdapter.chat(
+        req.workspace_id!,
+        [
+          ...conversationHistory.map((msg: ChatMessage) => ({
+            role: msg.role,
+            content: msg.content
+          })),
+          { role: 'user', content: message }
+        ] as ChatMessage[],
+        systemPrompt
+      );
+
+      const responseText = aiResponse.content;
+
+      // Save chat pair to gemini_messages (current schema)
+      if (session_id) {
+        const { error: msgError } = await supabase
+          .from('gemini_messages')
+          .insert([
+            {
+              session_id,
+              user_message: message,
+              assistant_message: responseText,
+              tokens_used: aiResponse.usage?.totalTokens,
+              created_at: new Date().toISOString(),
+            },
+          ]);
+
+        if (msgError) {
+          console.error('Failed to save gemini message pair:', msgError);
+        }
+      }
+
+      // Log usage
+      await logUsage({
+        workspace_id: req.workspace_id!,
+        user_id: req.user!.id,
+        agent_id: req.agent_id!,
+        action: 'gemini_chat',
+        status: 'success',
+        cost_credits: 1,
+        metadata: {
+          session_id,
+          provider: aiResponse.provider,
+          model: aiResponse.model,
+          message_length: message.length,
+          response_length: responseText.length,
+          tokens: aiResponse.usage?.totalTokens
+        },
+      });
+
+      res.json({
+        success: true,
+        response: responseText,
+        provider: aiResponse.provider,
+        model: aiResponse.model,
+        tokens_used: aiResponse.usage?.totalTokens,
+      });
+    } catch (error: any) {
+      console.error('LLM chat error:', error);
+
+      await logUsage({
+        workspace_id: req.workspace_id || 'unknown',
+        user_id: req.user?.id || 'unknown',
+        agent_id: req.agent_id || 'unknown',
+        action: 'gemini_chat',
+        status: 'failed',
+      });
+
+      res.status(500).json({
+        error: 'Failed to process message',
+        details: error.message,
       });
     }
-
-    const { message, conversationHistory = [] } = req.body;
-
-    if (!message) {
-      return res.status(400).json({ 
-        error: 'Missing required field: message' 
-      });
-    }
-
-    // Note: Placeholder for actual Gemini chat implementation
-    // You'll need to implement this based on your specific Gemini API usage
-    
-    res.json({ 
-      success: true,
-      response: 'Chat endpoint ready - implementation pending',
-      timestamp: new Date().toISOString()
-    });
-
-  } catch (error: any) {
-    console.error('Gemini chat error:', error);
-    
-    if (error.message?.includes('429')) {
-      return res.status(429).json({ 
-        error: 'API quota exceeded. Please try again later.' 
-      });
-    }
-    
-    res.status(500).json({ 
-      error: 'Failed to process chat message',
-      details: error.message 
-    });
   }
-});
+);
 
 /**
  * GET /api/gemini/status
- * Check if Gemini API is configured and accessible
+ * Check LLM configuration status and workspace usage
  */
-router.get('/status', async (req: Request, res: Response) => {
-  try {
-    const isConfigured = !!GEMINI_API_KEY && !!genAI;
-    
-    res.json({
-      configured: isConfigured,
-      ready: isConfigured,
-      timestamp: new Date().toISOString()
-    });
-  } catch (error: any) {
-    console.error('Status check error:', error);
-    res.status(500).json({ error: error.message });
+router.get(
+  '/status',
+  verifyAuth,
+  extractWorkspaceAndAgent,
+  async (req: Request, res: Response) => {
+    try {
+      const supabase = getSupabase();
+      // Check if workspace has LLM config
+      const { data: llmConfig } = await supabase
+        .from('workspace_llm_configs')
+        .select('*')
+        .eq('workspace_id', req.workspace_id)
+        .eq('is_active', true)
+        .limit(1)
+        .single();
+
+      const stats = await getUsageStats(req.workspace_id || 'unknown', 'month');
+
+      res.json({
+        configured: !!llmConfig,
+        provider: llmConfig?.provider || null,
+        workspace_id: req.workspace_id,
+        usage_stats: stats,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error: any) {
+      console.error('Status check error:', error);
+      res.status(500).json({ error: error.message });
+    }
   }
-});
+);
+
+/**
+ * GET /api/gemini/usage
+ * Get LLM usage statistics
+ */
+router.get(
+  '/usage',
+  verifyAuth,
+  async (req: Request, res: Response) => {
+    try {
+      if (!req.workspace_id) {
+        return res.status(403).json({ error: 'Workspace not found' });
+      }
+
+      const period = (req.query.period as 'day' | 'month' | 'year') || 'month';
+      const stats = await getUsageStats(req.workspace_id, period);
+
+      res.json({
+        workspace_id: req.workspace_id,
+        period,
+        ...stats,
+      });
+    } catch (error: any) {
+      console.error('Usage retrieval error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  }
+);
 
 export default router;

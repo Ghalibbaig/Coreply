@@ -212,7 +212,7 @@ const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast }) => {
             {/* CONFIGURATION MODAL */}
             {selectedIntegration && (
                 <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-300">
-                    <div className="bg-white dark:bg-[#0F1115] w-full max-w-lg rounded-3xl shadow-2xl border border-gray-100 dark:border-white/10 flex flex-col max-h-[90vh]">
+                    <div className="bg-white dark:bg-[#0F1115] w-full max-w-[95vw] sm:max-w-lg rounded-3xl shadow-2xl border border-gray-100 dark:border-white/10 flex flex-col max-h-[90vh]">
                         <div className="p-6 border-b border-gray-100 dark:border-white/5 flex justify-between items-center bg-gray-50/50 dark:bg-white/[0.02]">
                             <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 bg-white dark:bg-gray-800 rounded-xl flex items-center justify-center shadow-sm border border-gray-100 dark:border-white/5">
