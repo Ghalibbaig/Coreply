@@ -227,6 +227,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
     const statusMenuRef = useRef<HTMLDivElement>(null);
     const chatScrollRef = useRef<HTMLDivElement>(null);
     const quickReplyRef = useRef<HTMLDivElement>(null);
+    const relatedConversationIdsRef = useRef<string[]>([]);
 
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState('All');
@@ -427,30 +428,62 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
 
     useEffect(() => {
         if (!selectedConversationId) return;
+
+        let active = true;
+
         const fetchMessages = async () => {
-            const { data: msgs } = await supabase.from('inbox_messages').select('*').eq('conversation_id', selectedConversationId).order('created_at', { ascending: true });
-            if (msgs) {
-                setConversations(prev => prev.map(c => c.id === selectedConversationId ? { ...c, messages: msgs.map((m: any) => ({ id: m.id, role: m.role, text: m.content, type: m.type, timestamp: m.created_at })) } : c));
-                setTimeout(() => { if(chatScrollRef.current) chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight; }, 100);
-            }
-        };
-        fetchMessages();
-        const messageSub = supabase.channel(`message-watch-${selectedConversationId}`)
-            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'inbox_messages', filter: `conversation_id=eq.${selectedConversationId}` }, 
-                async (payload) => {
-                    const newMsg = payload.new;
-                    setConversations(prev => prev.map(c => {
-                        if (c.id === selectedConversationId) {
-                            if(c.messages.some(m => m.id === newMsg.id)) return c;
-                            return { ...c, messages: [...c.messages, { id: newMsg.id, role: newMsg.role, text: newMsg.content, type: newMsg.type, timestamp: newMsg.created_at }] };
-                        }
-                        return c;
-                    }));
-                    setTimeout(() => { if(chatScrollRef.current) chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight; }, 100);
+            const selected = selectedConversation;
+            if (!selected) return;
+
+            const relatedIds = await findRelatedConversationIds(selected);
+            relatedConversationIdsRef.current = relatedIds;
+
+            const { data: msgs } = await supabase
+                .from('inbox_messages')
+                .select('*')
+                .in('conversation_id', relatedIds)
+                .order('created_at', { ascending: true });
+
+            if (!active || !msgs) return;
+
+            setConversations(prev => prev.map(c => c.id === selectedConversationId
+                ? {
+                    ...c,
+                    messages: msgs.map((m: any) => ({
+                        id: m.id,
+                        role: m.role,
+                        text: m.content,
+                        type: m.type,
+                        timestamp: m.created_at,
+                    })),
                 }
-            ).subscribe();
-        return () => { supabase.removeChannel(messageSub); };
-    }, [selectedConversationId]);
+                : c
+            ));
+
+            setTimeout(() => {
+                if (chatScrollRef.current) chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+            }, 100);
+        };
+
+        fetchMessages();
+
+        const messageSub = supabase
+            .channel(`message-watch-${selectedConversationId}`)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'inbox_messages' }, async (payload: any) => {
+                const conversationId = payload?.new?.conversation_id || payload?.old?.conversation_id;
+                if (!conversationId) return;
+
+                if (relatedConversationIdsRef.current.includes(conversationId)) {
+                    await fetchMessages();
+                }
+            })
+            .subscribe();
+
+        return () => {
+            active = false;
+            supabase.removeChannel(messageSub);
+        };
+    }, [selectedConversationId, selectedConversation?.email, selectedConversation?.contactName]);
 
     const handleSendMessage = async (textOverride?: string) => {
         const textToUse = textOverride || messageInput;
@@ -590,16 +623,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
             return matchesSearch && matchesStatus && matchesPriority && matchesChannel && matchesAgent;
         });
 
-        const seenIdentities = new Set();
-        const uniqueList = [];
-        for (const convo of list) {
-            const identityKey = convo.email?.toLowerCase() || convo.id;
-            if (!seenIdentities.has(identityKey)) {
-                seenIdentities.add(identityKey);
-                uniqueList.push(convo);
-            }
-        }
-        return uniqueList;
+        return list;
     }, [conversations, searchQuery, statusFilter, priorityFilter, channelFilter, agentFilter, agents]);
 
     return (
