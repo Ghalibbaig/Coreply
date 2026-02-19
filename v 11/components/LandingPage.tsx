@@ -1,6 +1,12 @@
 
 import React, { useState, useEffect } from 'react';
 import { User } from '../types';
+import { MonitorIcon } from './icons/MonitorIcon';
+import { WhatsAppIcon } from './icons/WhatsAppIcon';
+import { FacebookIcon } from './icons/FacebookIcon';
+import { InstagramIcon } from './icons/InstagramIcon';
+import { VoiceIcon } from './icons/VoiceIcon';
+import { TikTokIcon } from './icons/TikTokIcon';
 
 interface LandingPageProps {
     onNavigateToAuth: () => void;
@@ -29,8 +35,69 @@ const TESTIMONIALS = [
   { name: 'Aisha Patel', role: 'Operations Manager', company: 'ScaleUp', text: 'The voice AI agent handles 60% of our calls now. Our team focuses on complex issues.' },
 ];
 
+const CHANNELS = [
+    {
+        id: 'web',
+        name: 'Website',
+        color: 'from-indigo-500/30 to-cyan-500/30',
+        text: 'Instant website support with branded widget + guided greetings.',
+        sample: 'Hey! I can help you choose the right plan in less than 2 minutes.',
+        Icon: MonitorIcon,
+    },
+    {
+        id: 'whatsapp',
+        name: 'WhatsApp',
+        color: 'from-green-500/30 to-emerald-500/30',
+        text: 'Run WhatsApp conversations with real-time automation + handoff.',
+        sample: 'Hi 👋 Your order is confirmed. Want delivery updates here?',
+        Icon: WhatsAppIcon,
+    },
+    {
+        id: 'facebook',
+        name: 'Messenger',
+        color: 'from-blue-500/30 to-indigo-500/30',
+        text: 'Connect Pages, reply faster, and manage support in one inbox.',
+        sample: 'Thanks for reaching out. I can check pricing and availability for you.',
+        Icon: FacebookIcon,
+    },
+    {
+        id: 'instagram',
+        name: 'Instagram',
+        color: 'from-pink-500/30 to-orange-500/30',
+        text: 'Convert DMs into leads with auto replies and quick actions.',
+        sample: 'Love this product? I can share size guide + checkout link now.',
+        Icon: InstagramIcon,
+    },
+    {
+        id: 'voice',
+        name: 'Voice Agent',
+        color: 'from-fuchsia-500/30 to-violet-500/30',
+        text: 'AI voice calls with human-like replies and escalation support.',
+        sample: 'Hello, this is your assistant. How can I help you today?',
+        Icon: VoiceIcon,
+    },
+    {
+        id: 'tiktok',
+        name: 'TikTok',
+        color: 'from-slate-500/30 to-zinc-500/30',
+        text: 'Handle social responses from creator campaigns and inquiries.',
+        sample: 'Got your message! I can send collab pricing and timeline details.',
+        Icon: TikTokIcon,
+    },
+];
+
+const TEMPLATE_CARDS = [
+    { title: 'Customer Support Agent', desc: 'Resolve FAQs, ticket triage, and status updates across channels.' },
+    { title: 'Appointment Booking Agent', desc: 'Capture details, schedule meetings, and sync to calendar instantly.' },
+    { title: 'Lead Qualification Agent', desc: 'Collect requirements, score intent, and route high-intent leads.' },
+    { title: 'E-commerce Assistant', desc: 'Handle product queries, shipping info, and order support 24/7.' },
+];
+
 const LandingPage: React.FC<LandingPageProps> = ({ onNavigateToAuth }) => {
     const [activeTestimonial, setActiveTestimonial] = useState(0);
+    const [activeChannel, setActiveChannel] = useState(CHANNELS[0].id);
+
+    const selectedChannel = CHANNELS.find(channel => channel.id === activeChannel) || CHANNELS[0];
 
     useEffect(() => {
         const interval = setInterval(() => {
@@ -137,6 +204,64 @@ const LandingPage: React.FC<LandingPageProps> = ({ onNavigateToAuth }) => {
                 </div>
             </section>
 
+            {/* Channel Showcase */}
+            <section className="relative z-10 px-6 sm:px-10 py-16 sm:py-24 max-w-7xl mx-auto">
+                <div className="text-center mb-12 sm:mb-16">
+                    <h2 className="text-3xl sm:text-4xl font-extrabold text-white mb-4">One agent, every major channel</h2>
+                    <p className="text-gray-400 max-w-2xl mx-auto">Tap a channel capsule to preview how your chatbot experience adapts per platform.</p>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-8 items-start">
+                    <div className="bg-white/[0.03] border border-white/[0.08] rounded-3xl p-4 space-y-3 backdrop-blur-xl">
+                        {CHANNELS.map(({ id, name, Icon, color }) => {
+                            const isActive = activeChannel === id;
+                            return (
+                                <button
+                                    key={id}
+                                    onClick={() => setActiveChannel(id)}
+                                    className={`w-full flex items-center gap-3 p-3 rounded-2xl border transition-all ${
+                                        isActive
+                                            ? `bg-gradient-to-r ${color} border-white/20 shadow-[0_12px_40px_rgba(99,102,241,0.25)]`
+                                            : 'bg-white/[0.02] border-white/5 hover:bg-white/[0.05]'
+                                    }`}
+                                >
+                                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${isActive ? 'bg-white/20 text-white' : 'bg-white/10 text-gray-300'}`}>
+                                        <Icon className="w-5 h-5" />
+                                    </div>
+                                    <span className={`text-xs font-black uppercase tracking-wider ${isActive ? 'text-white' : 'text-gray-300'}`}>{name}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    <div className="bg-white/[0.03] border border-white/[0.08] rounded-3xl p-6 sm:p-8">
+                        <div className="flex items-center gap-3 mb-4">
+                            <div className={`w-12 h-12 rounded-2xl bg-gradient-to-r ${selectedChannel.color} flex items-center justify-center text-white`}>
+                                <selectedChannel.Icon className="w-6 h-6" />
+                            </div>
+                            <div>
+                                <h3 className="text-xl font-extrabold text-white">{selectedChannel.name} Preview</h3>
+                                <p className="text-sm text-gray-400">{selectedChannel.text}</p>
+                            </div>
+                        </div>
+
+                        <div className="rounded-2xl border border-white/10 bg-[#0b1224] p-5 sm:p-6 shadow-inner">
+                            <div className="flex items-start gap-3 mb-3">
+                                <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-[10px] font-black">AI</div>
+                                <div className="bg-white/[0.06] rounded-2xl rounded-tl-sm px-4 py-3 text-sm text-gray-200 max-w-[520px]">
+                                    {selectedChannel.sample}
+                                </div>
+                            </div>
+                            <div className="flex justify-end">
+                                <div className="bg-indigo-600 rounded-2xl rounded-tr-sm px-4 py-3 text-sm text-white max-w-[480px]">
+                                    Perfect — please continue.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
             {/* How it Works */}
             <section className="relative z-10 px-6 sm:px-10 py-16 sm:py-24 max-w-5xl mx-auto">
                 <div className="text-center mb-12 sm:mb-16">
@@ -153,6 +278,22 @@ const LandingPage: React.FC<LandingPageProps> = ({ onNavigateToAuth }) => {
                             <div className="text-6xl font-black text-white/[0.03] group-hover:text-indigo-500/10 transition-colors mb-4">{item.step}</div>
                             <h3 className="text-lg font-bold text-white mb-2">{item.title}</h3>
                             <p className="text-sm text-gray-400 leading-relaxed">{item.desc}</p>
+                        </div>
+                    ))}
+                </div>
+            </section>
+
+            {/* Templates */}
+            <section className="relative z-10 px-6 sm:px-10 py-16 sm:py-24 max-w-7xl mx-auto">
+                <div className="text-center mb-12">
+                    <h2 className="text-3xl sm:text-4xl font-extrabold text-white mb-4">Start from proven templates</h2>
+                    <p className="text-gray-400 max-w-xl mx-auto">Launch faster with prebuilt agent blueprints and customize in minutes.</p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+                    {TEMPLATE_CARDS.map((template) => (
+                        <div key={template.title} className="bg-white/[0.03] border border-white/[0.08] rounded-3xl p-6 hover:border-indigo-400/30 transition-all">
+                            <h3 className="text-white font-bold text-lg mb-2">{template.title}</h3>
+                            <p className="text-sm text-gray-400">{template.desc}</p>
                         </div>
                     ))}
                 </div>
