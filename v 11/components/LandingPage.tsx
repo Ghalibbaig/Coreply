@@ -87,10 +87,30 @@ const CHANNELS = [
 ];
 
 const TEMPLATE_CARDS = [
-    { title: 'Customer Support Agent', desc: 'Resolve FAQs, ticket triage, and status updates across channels.' },
-    { title: 'Appointment Booking Agent', desc: 'Capture details, schedule meetings, and sync to calendar instantly.' },
-    { title: 'Lead Qualification Agent', desc: 'Collect requirements, score intent, and route high-intent leads.' },
-    { title: 'E-commerce Assistant', desc: 'Handle product queries, shipping info, and order support 24/7.' },
+    { 
+        title: 'Customer Support Agent', 
+        desc: 'Resolve FAQs, ticket triage, and status updates across channels.',
+        icon: '💬',
+        color: 'from-blue-500/20 to-cyan-500/20'
+    },
+    { 
+        title: 'Appointment Booking Agent', 
+        desc: 'Capture details, schedule meetings, and sync to calendar instantly.',
+        icon: '📅',
+        color: 'from-green-500/20 to-emerald-500/20'
+    },
+    { 
+        title: 'Lead Qualification Agent', 
+        desc: 'Collect requirements, score intent, and route high-intent leads.',
+        icon: '🎯',
+        color: 'from-purple-500/20 to-indigo-500/20'
+    },
+    { 
+        title: 'E-commerce Assistant', 
+        desc: 'Handle product queries, shipping info, and order support 24/7.',
+        icon: '🛍️',
+        color: 'from-orange-500/20 to-pink-500/20'
+    },
 ];
 
 const LandingPage: React.FC<LandingPageProps> = ({ onNavigateToAuth }) => {
@@ -154,7 +174,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onNavigateToAuth }) => {
                     across WhatsApp, Instagram, Facebook, and more — with your own LLM keys.
                 </p>
                 
-                <div className="flex flex-col sm:flex-row items-center gap-4 w-full max-w-md mb-16">
+                <div className="flex flex-col sm:flex-row items-center gap-4 w-full max-w-md mb-12">
                     <button 
                         onClick={onNavigateToAuth}
                         className="group relative w-full sm:w-auto bg-white text-gray-900 font-bold px-8 py-4 rounded-2xl overflow-hidden transition-all transform hover:scale-[1.02] shadow-[0_20px_60px_rgba(255,255,255,0.15)] hover:shadow-[0_25px_80px_rgba(255,255,255,0.25)] flex items-center justify-center gap-2"
@@ -169,6 +189,79 @@ const LandingPage: React.FC<LandingPageProps> = ({ onNavigateToAuth }) => {
                     >
                         Watch Demo
                     </button>
+                </div>
+
+                {/* Hero Mockup */}
+                <div className="w-full max-w-6xl mb-16 px-4">
+                    <div className="relative bg-gradient-to-br from-indigo-500/10 to-purple-500/10 rounded-3xl border border-white/10 p-4 sm:p-6 backdrop-blur-xl overflow-hidden shadow-2xl">
+                        {/* Browser Chrome */}
+                        <div className="flex items-center gap-2 mb-4 pb-3 border-b border-white/10">
+                            <div className="flex gap-1.5">
+                                <div className="w-3 h-3 rounded-full bg-red-500/80"></div>
+                                <div className="w-3 h-3 rounded-full bg-yellow-500/80"></div>
+                                <div className="w-3 h-3 rounded-full bg-green-500/80"></div>
+                            </div>
+                            <div className="flex-1 bg-white/5 rounded-lg px-3 py-1.5 text-xs text-gray-400 ml-3">
+                                app.coreply.ai/dashboard
+                            </div>
+                        </div>
+                        {/* Dashboard Mockup */}
+                        <div className="rounded-2xl overflow-hidden bg-[#0a0e1a] border border-white/5">
+                            {/* Sidebar + Main Content */}
+                            <div className="flex">
+                                {/* Sidebar */}
+                                <div className="w-16 sm:w-20 bg-[#050814] border-r border-white/5 p-3 space-y-3">
+                                    <div className="w-full aspect-square bg-indigo-600/20 rounded-xl"></div>
+                                    <div className="w-full aspect-square bg-white/5 rounded-xl"></div>
+                                    <div className="w-full aspect-square bg-white/5 rounded-xl"></div>
+                                    <div className="w-full aspect-square bg-white/5 rounded-xl"></div>
+                                </div>
+                                {/* Main Area */}
+                                <div className="flex-1 p-4 sm:p-6">
+                                    {/* Header */}
+                                    <div className="flex items-center justify-between mb-6">
+                                        <div className="h-6 w-32 bg-white/10 rounded-lg"></div>
+                                        <div className="h-8 w-24 bg-indigo-600/30 rounded-lg"></div>
+                                    </div>
+                                    {/* Stats Cards */}
+                                    <div className="grid grid-cols-3 gap-3 mb-6">
+                                        <div className="bg-white/[0.03] border border-white/5 rounded-xl p-4">
+                                            <div className="h-3 w-16 bg-white/10 rounded mb-2"></div>
+                                            <div className="h-6 w-20 bg-indigo-500/30 rounded"></div>
+                                        </div>
+                                        <div className="bg-white/[0.03] border border-white/5 rounded-xl p-4">
+                                            <div className="h-3 w-16 bg-white/10 rounded mb-2"></div>
+                                            <div className="h-6 w-20 bg-green-500/30 rounded"></div>
+                                        </div>
+                                        <div className="bg-white/[0.03] border border-white/5 rounded-xl p-4">
+                                            <div className="h-3 w-16 bg-white/10 rounded mb-2"></div>
+                                            <div className="h-6 w-20 bg-purple-500/30 rounded"></div>
+                                        </div>
+                                    </div>
+                                    {/* Chat Preview */}
+                                    <div className="bg-white/[0.03] border border-white/5 rounded-2xl p-4 space-y-3">
+                                        <div className="flex items-center gap-3 mb-4">
+                                            <div className="w-8 h-8 rounded-full bg-indigo-600"></div>
+                                            <div className="h-4 w-24 bg-white/10 rounded"></div>
+                                        </div>
+                                        <div className="flex gap-2">
+                                            <div className="w-8 h-8 rounded-full bg-indigo-600/30"></div>
+                                            <div className="bg-white/5 rounded-2xl rounded-tl-sm px-4 py-3 max-w-[70%]">
+                                                <div className="h-3 w-32 bg-white/20 rounded mb-1.5"></div>
+                                                <div className="h-3 w-24 bg-white/10 rounded"></div>
+                                            </div>
+                                        </div>
+                                        <div className="flex gap-2 justify-end">
+                                            <div className="bg-indigo-600/40 rounded-2xl rounded-tr-sm px-4 py-3 max-w-[70%]">
+                                                <div className="h-3 w-28 bg-white/30 rounded"></div>
+                                            </div>
+                                            <div className="w-8 h-8 rounded-full bg-purple-600/30"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 {/* Stats */}
@@ -235,7 +328,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onNavigateToAuth }) => {
                     </div>
 
                     <div className="bg-white/[0.03] border border-white/[0.08] rounded-3xl p-6 sm:p-8">
-                        <div className="flex items-center gap-3 mb-4">
+                        <div className="flex items-center gap-3 mb-6">
                             <div className={`w-12 h-12 rounded-2xl bg-gradient-to-r ${selectedChannel.color} flex items-center justify-center text-white`}>
                                 <selectedChannel.Icon className="w-6 h-6" />
                             </div>
@@ -245,18 +338,65 @@ const LandingPage: React.FC<LandingPageProps> = ({ onNavigateToAuth }) => {
                             </div>
                         </div>
 
-                        <div className="rounded-2xl border border-white/10 bg-[#0b1224] p-5 sm:p-6 shadow-inner">
-                            <div className="flex items-start gap-3 mb-3">
-                                <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-[10px] font-black">AI</div>
-                                <div className="bg-white/[0.06] rounded-2xl rounded-tl-sm px-4 py-3 text-sm text-gray-200 max-w-[520px]">
-                                    {selectedChannel.sample}
+                        {/* Channel-specific mockup */}
+                        <div className="rounded-2xl border border-white/10 bg-[#0b1224] overflow-hidden shadow-2xl">
+                            {/* Mobile-style header for social channels */}
+                            {['whatsapp', 'facebook', 'instagram'].includes(selectedChannel.id) && (
+                                <div className="bg-[#050814] border-b border-white/5 px-4 py-3 flex items-center gap-3">
+                                    <div className="w-8 h-8 rounded-full bg-indigo-600"></div>
+                                    <div>
+                                        <div className="text-sm font-bold text-white">Your Business</div>
+                                        <div className="text-xs text-green-400 flex items-center gap-1">
+                                            <div className="w-1.5 h-1.5 rounded-full bg-green-400"></div>
+                                            Online
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                            
+                            {/* Chat messages area */}
+                            <div className="p-5 sm:p-6 space-y-4">
+                                {/* AI Message */}
+                                <div className="flex items-start gap-3">
+                                    <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-[10px] font-black shrink-0">AI</div>
+                                    <div className="bg-white/[0.06] rounded-2xl rounded-tl-sm px-4 py-3 text-sm text-gray-200 max-w-[85%]">
+                                        {selectedChannel.sample}
+                                    </div>
+                                </div>
+                                
+                                {/* User Reply */}
+                                <div className="flex justify-end">
+                                    <div className="bg-indigo-600 rounded-2xl rounded-tr-sm px-4 py-3 text-sm text-white max-w-[85%]">
+                                        Perfect — please continue.
+                                    </div>
+                                </div>
+                                
+                                {/* Typing indicator */}
+                                <div className="flex items-start gap-3">
+                                    <div className="w-8 h-8 rounded-full bg-indigo-600/30 flex items-center justify-center shrink-0">
+                                        <div className="w-1.5 h-1.5 rounded-full bg-white/50"></div>
+                                    </div>
+                                    <div className="bg-white/[0.04] rounded-2xl px-4 py-3 flex gap-1">
+                                        <div className="w-2 h-2 rounded-full bg-white/40 animate-bounce"></div>
+                                        <div className="w-2 h-2 rounded-full bg-white/40 animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+                                        <div className="w-2 h-2 rounded-full bg-white/40 animate-bounce" style={{ animationDelay: '0.4s' }}></div>
+                                    </div>
                                 </div>
                             </div>
-                            <div className="flex justify-end">
-                                <div className="bg-indigo-600 rounded-2xl rounded-tr-sm px-4 py-3 text-sm text-white max-w-[480px]">
-                                    Perfect — please continue.
+                            
+                            {/* Input area for web/voice channels */}
+                            {['web', 'voice'].includes(selectedChannel.id) && (
+                                <div className="bg-[#050814] border-t border-white/5 px-4 py-3 flex items-center gap-3">
+                                    <div className="flex-1 bg-white/5 rounded-xl px-4 py-2 text-sm text-gray-400">
+                                        Type your message...
+                                    </div>
+                                    <div className="w-9 h-9 bg-indigo-600 rounded-xl flex items-center justify-center">
+                                        <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                                        </svg>
+                                    </div>
                                 </div>
-                            </div>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -270,14 +410,36 @@ const LandingPage: React.FC<LandingPageProps> = ({ onNavigateToAuth }) => {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                     {[
-                        { step: '01', title: 'Create Your Agent', desc: 'Choose a template or start from scratch. Configure personality, knowledge base, and tone.' },
-                        { step: '02', title: 'Connect Channels', desc: 'Add WhatsApp, Instagram, Facebook, or embed on your website with one click.' },
-                        { step: '03', title: 'Deploy & Monitor', desc: 'Go live instantly. Monitor conversations, train from feedback, and optimize.' },
+                        { 
+                            step: '01', 
+                            title: 'Create Your Agent', 
+                            desc: 'Choose a template or start from scratch. Configure personality, knowledge base, and tone.',
+                            icon: '🤖'
+                        },
+                        { 
+                            step: '02', 
+                            title: 'Connect Channels', 
+                            desc: 'Add WhatsApp, Instagram, Facebook, or embed on your website with one click.',
+                            icon: '🔗'
+                        },
+                        { 
+                            step: '03', 
+                            title: 'Deploy & Monitor', 
+                            desc: 'Go live instantly. Monitor conversations, train from feedback, and optimize.',
+                            icon: '🚀'
+                        },
                     ].map((item, i) => (
-                        <div key={i} className="relative text-center group">
-                            <div className="text-6xl font-black text-white/[0.03] group-hover:text-indigo-500/10 transition-colors mb-4">{item.step}</div>
-                            <h3 className="text-lg font-bold text-white mb-2">{item.title}</h3>
-                            <p className="text-sm text-gray-400 leading-relaxed">{item.desc}</p>
+                        <div key={i} className="relative group">
+                            {/* Step Mockup Visual */}
+                            <div className="bg-white/[0.03] border border-white/[0.08] rounded-3xl p-6 mb-6 aspect-[4/3] flex items-center justify-center group-hover:border-indigo-500/30 transition-all overflow-hidden">
+                                <div className="text-7xl opacity-30 group-hover:opacity-50 transition-opacity">{item.icon}</div>
+                                <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/5 to-purple-500/5 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                            </div>
+                            <div className="text-center">
+                                <div className="text-sm font-black text-indigo-400 mb-2">{item.step}</div>
+                                <h3 className="text-lg font-bold text-white mb-2">{item.title}</h3>
+                                <p className="text-sm text-gray-400 leading-relaxed">{item.desc}</p>
+                            </div>
                         </div>
                     ))}
                 </div>
@@ -291,9 +453,17 @@ const LandingPage: React.FC<LandingPageProps> = ({ onNavigateToAuth }) => {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
                     {TEMPLATE_CARDS.map((template) => (
-                        <div key={template.title} className="bg-white/[0.03] border border-white/[0.08] rounded-3xl p-6 hover:border-indigo-400/30 transition-all">
-                            <h3 className="text-white font-bold text-lg mb-2">{template.title}</h3>
-                            <p className="text-sm text-gray-400">{template.desc}</p>
+                        <div key={template.title} className="group bg-white/[0.03] border border-white/[0.08] rounded-3xl overflow-hidden hover:border-indigo-400/30 transition-all">
+                            {/* Template Preview Mockup */}
+                            <div className={`relative bg-gradient-to-br ${template.color} p-8 flex items-center justify-center aspect-[16/9] border-b border-white/5`}>
+                                <div className="text-6xl group-hover:scale-110 transition-transform">{template.icon}</div>
+                                <div className="absolute inset-0 bg-gradient-to-t from-[#020617] to-transparent opacity-50"></div>
+                            </div>
+                            {/* Template Info */}
+                            <div className="p-6">
+                                <h3 className="text-white font-bold text-lg mb-2">{template.title}</h3>
+                                <p className="text-sm text-gray-400">{template.desc}</p>
+                            </div>
                         </div>
                     ))}
                 </div>
