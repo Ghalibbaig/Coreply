@@ -330,7 +330,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
     const [crmNotes, setCrmNotes] = useState<{id: string; text: string; created_at: string}[]>([]);
 
     const [listWidth, setListWidth] = useState(380);
-    const [isFilterRailOpen, setIsFilterRailOpen] = useState(true);
+    const [isSearchOpen, setIsSearchOpen] = useState(false);
     const [showFilterPicker, setShowFilterPicker] = useState(false);
     const [enabledFilterValues, setEnabledFilterValues] = useState<string[]>(() =>
         SOCIAL_HANDLE_FILTERS.filter(item => item.isDefault).map(item => item.value)
@@ -1054,58 +1054,50 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                 </div>
             )}
             <div className="flex flex-1 min-h-0 overflow-hidden">
-            <div className={`flex relative shrink-0 transition-all duration-300 ${isFilterRailOpen ? 'w-[84px]' : 'w-10'} ${selectedConversation && isMobile ? 'hidden' : 'flex'}`}>
-                <div className={`h-full m-2 rounded-[20px] border border-gray-200/80 dark:border-white/10 bg-gray-100/90 dark:bg-luxury-900/85 backdrop-blur-xl shadow-[0_12px_30px_rgba(15,23,42,0.16)] transition-all duration-300 overflow-hidden ${isFilterRailOpen ? 'w-[66px] p-2.5' : 'w-0 p-0 border-transparent bg-transparent shadow-none'}`}>
-                    <div className="flex h-full flex-col items-center gap-2">
-                        {visibleSocialFilters.map(({ label, value, Icon, activeClass, inactiveClass }) => (
-                            <button
-                                key={value}
-                                onClick={() => setChannelFilter(value)}
-                                className={`w-11 h-11 rounded-[12px] flex items-center justify-center transition-all ${channelFilter === value ? activeClass : `${inactiveClass} bg-white dark:bg-white/95 dark:text-gray-700 border-transparent`}`}
-                                title={label}
-                            >
-                                <Icon className="w-[18px] h-[18px]" />
-                            </button>
-                        ))}
-                        <div className="w-8 border-t border-gray-300/80 dark:border-white/20 my-1" />
+            <aside style={{ width: selectedConversation ? (isMobile ? '100%' : `${listWidth}px`) : '100%' }} className={`${selectedConversation ? 'hidden md:flex' : 'flex'} flex-col border-r border-gray-200 dark:border-white/5 bg-gradient-to-b from-gray-50/80 to-white/50 dark:from-luxury-900/50 dark:to-luxury-950/30 shrink-0 transition-[width] duration-75 backdrop-blur-sm`}>
+                <div className="px-3 pt-3 pb-2 border-b border-gray-200 dark:border-white/5 space-y-2">
+                    {showWorkspaceIdentity && activeWorkspace ? (
+                        <div className="flex items-center gap-2 mb-1">
+                            <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 shadow relative overflow-hidden">
+                                <div className="absolute inset-0 opacity-20" style={{ backgroundColor: activeWorkspace.color || '#6366f1' }}></div>
+                                <span className="font-black text-sm" style={{ color: activeWorkspace.color || '#6366f1' }}>{activeWorkspace.name[0]}</span>
+                            </div>
+                            <h2 className="text-xs font-black text-gray-900 dark:text-white truncate uppercase tracking-tight">{activeWorkspace.name}</h2>
+                        </div>
+                    ) : title ? <h2 className="text-sm font-bold tracking-tight mb-1">{title}</h2> : null}
+                    {/* Social channel filter row */}
+                    <div className="flex items-center gap-1.5">
+                        <div className="flex-1 flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-0.5">
+                            {visibleSocialFilters.map(({ label, value, Icon, activeClass, inactiveClass }) => (
+                                <button
+                                    key={value}
+                                    onClick={() => setChannelFilter(value)}
+                                    className={`shrink-0 w-8 h-8 rounded-xl flex items-center justify-center transition-all ${channelFilter === value ? activeClass : `${inactiveClass}`}`}
+                                    title={label}
+                                >
+                                    <Icon className="w-[16px] h-[16px]" />
+                                </button>
+                            ))}
+                        </div>
                         <button
                             onClick={() => setShowFilterPicker(true)}
-                            className="w-11 h-11 rounded-[12px] flex items-center justify-center transition-all bg-white dark:bg-white/95 text-gray-500 dark:text-gray-700 border border-dashed border-gray-300 dark:border-gray-300 hover:border-indigo-300 dark:hover:border-indigo-400"
-                            title="Add/Remove Social Icons"
+                            className="shrink-0 w-8 h-8 rounded-xl flex items-center justify-center bg-white dark:bg-white/5 text-gray-400 border border-dashed border-gray-300 dark:border-white/10 hover:border-indigo-400 transition-all"
+                            title="Add/Remove Channels"
                         >
-                            <PlusIcon className="w-[18px] h-[18px]" />
+                            <PlusIcon className="w-3.5 h-3.5" />
                         </button>
                     </div>
-                </div>
-
-                <button
-                    onClick={() => setIsFilterRailOpen(prev => !prev)}
-                    className="absolute -right-0.5 top-1/2 -translate-y-1/2 w-8 h-14 rounded-r-[18px] rounded-l-[10px] border border-gray-500/25 dark:border-white/10 bg-gray-700 dark:bg-luxury-800 text-gray-100 dark:text-gray-300 shadow-lg flex items-center justify-center"
-                    title={isFilterRailOpen ? 'Close Filters' : 'Open Filters'}
-                >
-                    {isFilterRailOpen ? <PanelLeftCloseIcon className="w-4 h-4" /> : <PanelLeftOpenIcon className="w-4 h-4" />}
-                </button>
-            </div>
-
-            <aside style={{ width: selectedConversation ? (isMobile ? '100%' : `${listWidth}px`) : '100%' }} className={`${selectedConversation ? 'hidden md:flex' : 'flex'} flex-col border-r border-gray-200 dark:border-white/5 bg-gradient-to-b from-gray-50/80 to-white/50 dark:from-luxury-900/50 dark:to-luxury-950/30 shrink-0 transition-[width] duration-75 backdrop-blur-sm`}>
-                <div className="p-6 border-b border-gray-200 dark:border-white/5 space-y-6">
-                    {showWorkspaceIdentity && activeWorkspace ? (
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-lg relative overflow-hidden">
-                                <div className="absolute inset-0 opacity-20" style={{ backgroundColor: activeWorkspace.color || '#6366f1' }}></div>
-                                <span className="font-black text-lg" style={{ color: activeWorkspace.color || '#6366f1' }}>{activeWorkspace.name[0]}</span>
-                            </div>
-                            <div className="min-w-0">
-                                <h2 className="text-sm font-black text-gray-900 dark:text-white truncate uppercase tracking-tight">{activeWorkspace.name}</h2>
-                                <p className="text-[9px] text-indigo-500 font-black uppercase tracking-widest">Leads</p>
-                            </div>
+                    {/* Search — icon only on mobile, full on desktop */}
+                    <div className="flex items-center gap-2">
+                        <div className={`relative group flex-1 transition-all duration-200 ${isSearchOpen ? 'flex' : 'hidden sm:flex'}`}>
+                            <SearchIcon className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 group-focus-within:text-indigo-500 transition-colors" />
+                            <input type="text" placeholder="Search leads..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} autoFocus={isSearchOpen} onBlur={() => { if (!searchQuery) setIsSearchOpen(false); }} className="w-full bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-xl pl-9 pr-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all dark:text-white" />
                         </div>
-                    ) : title ? <h2 className="text-lg sm:text-xl font-bold tracking-tight">{title}</h2> : null}
-                    <div className="relative group">
-                        <SearchIcon className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2 group-focus-within:text-indigo-500 transition-colors" />
-                        <input type="text" placeholder="Search leads..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="w-full bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-2xl pl-11 pr-4 py-3 text-xs font-bold outline-none focus:ring-4 focus:ring-indigo-500/10 transition-all dark:text-white" />
+                        <button onClick={() => setIsSearchOpen(prev => !prev)} className={`sm:hidden shrink-0 w-8 h-8 rounded-xl flex items-center justify-center transition-all ${isSearchOpen ? 'hidden' : 'flex'} bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 text-gray-500`}>
+                            <SearchIcon className="w-4 h-4" />
+                        </button>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-1.5">
                         <FilterMenu label="Status" icon={TagIcon} options={['New', 'Open', 'Pending', 'Resolved', 'Closed']} value={statusFilter} onChange={setStatusFilter} />
                         <FilterMenu label="Priority" icon={FilterIcon} options={['High', 'Medium', 'Low']} value={priorityFilter} onChange={setPriorityFilter} />
                         <FilterMenu label="Agent" icon={BotIcon} options={agents.map(a => a.name)} value={agentFilter} onChange={setAgentFilter} />
