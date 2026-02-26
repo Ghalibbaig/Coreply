@@ -1400,16 +1400,13 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
 
             {selectedConversation && isCrmOpen && (
                 <aside className={`${isCrmOpen ? 'fixed inset-0 z-[100] lg:relative lg:inset-auto lg:z-auto' : 'hidden'} lg:flex w-full lg:w-[280px] xl:w-[300px] flex-col border-l border-gray-200 dark:border-white/10 bg-white dark:bg-[#0F1115] shrink-0 overflow-y-auto custom-scrollbar animate-in slide-in-from-right duration-300`}>
-                    <div className="flex items-center justify-between px-3 py-2 border-b border-gray-100 dark:border-white/5 bg-white dark:bg-[#0F1115] sticky top-0 z-10">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400">Contact Info</span>
-                        <div className="flex items-center gap-1.5">
+                    <div className="p-3 xl:p-4 text-center flex flex-col items-center border-b border-gray-100 dark:border-white/5">
+                        <div className="w-full flex items-center justify-end gap-1.5 mb-2">
                             {!isEditingCrm && (
-                                <button onClick={() => { setEditCrmName(selectedConversation.contactName); setEditCrmEmail(selectedConversation.email || ''); setEditCrmPhone(hydratedProfile?.phone || selectedConversation.phone || ''); setEditCrmLocation(hydratedProfile?.location || selectedConversation.location || ''); setIsEditingCrm(true); }} className="flex items-center gap-1 px-2 py-1 rounded-md bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-[9px] font-black uppercase tracking-wide hover:shadow transition-all"><EditIcon className="w-3 h-3" /> Edit Info</button>
+                                <button onClick={() => { setEditCrmName(selectedConversation.contactName); setEditCrmEmail(selectedConversation.email || ''); setEditCrmPhone(hydratedProfile?.phone || selectedConversation.phone || ''); setEditCrmLocation(hydratedProfile?.location || selectedConversation.location || ''); setIsEditingCrm(true); }} className="flex items-center gap-1 px-2 py-1 rounded-md bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-[9px] font-black uppercase tracking-wide hover:shadow transition-all"><EditIcon className="w-3 h-3" /> Edit</button>
                             )}
                             <button onClick={() => setIsCrmOpen(false)} className="lg:hidden p-1.5 rounded-md text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5"><CloseIcon className="w-4 h-4" /></button>
                         </div>
-                    </div>
-                    <div className="p-3 xl:p-4 text-center flex flex-col items-center border-b border-gray-100 dark:border-white/5">
                         <div className="relative mb-2">
                             <img src={selectedConversation.contactAvatar} className="w-12 xl:w-14 h-12 xl:h-14 rounded-full object-cover shadow ring-2 ring-indigo-500/10" alt="" />
                         </div>
@@ -1460,7 +1457,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                             </>
                         )}
                     </div>
-                    <div className="flex bg-gray-50 dark:bg-white/5 p-1 rounded-t-xl border-b border-gray-100 dark:border-white/5 sticky top-10 z-10">
+                    <div className="flex bg-gray-50 dark:bg-white/5 p-1 rounded-t-xl border-b border-gray-100 dark:border-white/5 sticky top-0 z-10">
                         <button onClick={() => setActiveContactTab('history')} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all flex items-center justify-center gap-1.5 ${activeContactTab === 'history' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}><MessageSquareIcon className="w-3 h-3" /> <span className="hidden xl:inline">History</span></button>
                         <button onClick={() => setActiveContactTab('bookings')} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all flex items-center justify-center gap-1.5 ${activeContactTab === 'bookings' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}><CalendarIcon className="w-3 h-3" /> <span className="hidden xl:inline">Bookings</span></button>
                         <button onClick={() => setActiveContactTab('notes')} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all flex items-center justify-center gap-1.5 ${activeContactTab === 'notes' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}><NoteIcon className="w-3 h-3" /> <span className="hidden xl:inline">Notes</span></button>

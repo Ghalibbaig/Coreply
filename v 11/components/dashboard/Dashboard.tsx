@@ -407,8 +407,6 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         setSelectedAgentId(null);
     };
 
-    const isFocusMode = workspaceScreen === 'detail' || workspaceScreen === 'builder' || mainView === 'inbox';
-
     const renderMainContent = () => {
         if (workspaceScreen === 'builder' && selectedAgentId && selectedWorkspaceId) {
             const agent = workspaces.find(w => w.id === selectedWorkspaceId)?.agents?.find(a => a.id === selectedAgentId);
@@ -483,7 +481,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         : null;
 
     return (
-        <div className={`fixed inset-0 bg-white dark:bg-[#020617] flex overflow-hidden text-gray-900 dark:text-gray-100 transition-colors duration-300 ${isFocusMode ? 'flex-col' : 'flex-row'}`}>
+        <div className="fixed inset-0 bg-white dark:bg-[#020617] flex flex-row overflow-hidden text-gray-900 dark:text-gray-100 transition-colors duration-300">
              <Toast message={toastMessage} isVisible={isToastVisible} onClose={() => setIsToastVisible(false)} />
              <Sidebar 
                 activeView={mainView} 
@@ -493,7 +491,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                 showToast={showToast} 
                 user={dashboardUser} 
                 onLogout={onLogout} 
-                mode={isFocusMode ? 'header' : 'sidebar'}
+                mode="sidebar"
                 unreadCount={unreadCount}
                 inboxUnreadCount={inboxUnreadCount}
                 onNotificationsClick={() => setNotifOpen(true)}
@@ -506,7 +504,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                     setWorkspaceScreen('detail');
                 }}
              />
-                 <div className={`flex-1 flex flex-col overflow-hidden relative ${isFocusMode ? 'pb-16' : ''}`}>
+                 <div className="flex-1 flex flex-col overflow-hidden relative">
                 <WorkspaceDataProvider workspaceId={selectedWorkspaceId}>
                     <Suspense fallback={<LoadingSpinner message="Loading workspace..." />}>
                         <ErrorBoundary>
