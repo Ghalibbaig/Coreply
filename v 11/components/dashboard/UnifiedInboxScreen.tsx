@@ -33,20 +33,65 @@ import { AlertTriangleIcon } from '../icons/AlertTriangleIcon';
 import { ClockIcon } from '../icons/ClockIcon';
 import { MessageSquareIcon } from '../icons/MessageSquareIcon';
 import { BotIcon } from '../icons/BotIcon';
+import { PhoneOutgoingIcon } from '../icons/PhoneOutgoingIcon';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { GoogleGenAI } from '@google/genai';
+import MobileDrawerHeader from './common/MobileDrawerHeader';
 
-const CHANNEL_ICONS: Record<AgentChannel, React.FC<any>> = {
+const CHANNEL_ICONS: Record<string, React.FC<any>> = {
     web: MonitorIcon,
+    website: MonitorIcon,
     whatsapp: WhatsAppIcon,
     facebook: FacebookIcon,
+    messenger: FacebookIcon,
     instagram: InstagramIcon,
-    voice: VoiceIcon,
+    facebook_comment: FacebookIcon,
+    facebook_comments: FacebookIcon,
+    instagram_comment: InstagramIcon,
+    instagram_comments: InstagramIcon,
+    voice: PhoneOutgoingIcon,
+    call: PhoneOutgoingIcon,
     tiktok: TikTokIcon,
+    telegram: SendIcon,
     chat: MonitorIcon,
     email: InboxIcon,
+    sms: MessageSquareIcon,
     flows: SparklesIcon,
     integrations: SparklesIcon
 };
+
+const CHANNEL_ICON_BADGE_CLASSES: Record<string, string> = {
+    web: 'bg-violet-50 text-violet-600 border border-violet-100 dark:bg-violet-900/20 dark:text-violet-300 dark:border-violet-500/20',
+    website: 'bg-violet-50 text-violet-600 border border-violet-100 dark:bg-violet-900/20 dark:text-violet-300 dark:border-violet-500/20',
+    whatsapp: 'bg-emerald-50 text-emerald-600 border border-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-300 dark:border-emerald-500/20',
+    facebook: 'bg-blue-50 text-blue-600 border border-blue-100 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-500/20',
+    messenger: 'bg-blue-50 text-blue-600 border border-blue-100 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-500/20',
+    facebook_comment: 'bg-blue-50 text-blue-600 border border-blue-100 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-500/20',
+    facebook_comments: 'bg-blue-50 text-blue-600 border border-blue-100 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-500/20',
+    instagram: 'bg-fuchsia-50 text-fuchsia-600 border border-fuchsia-100 dark:bg-fuchsia-900/20 dark:text-fuchsia-300 dark:border-fuchsia-500/20',
+    instagram_comment: 'bg-fuchsia-50 text-fuchsia-600 border border-fuchsia-100 dark:bg-fuchsia-900/20 dark:text-fuchsia-300 dark:border-fuchsia-500/20',
+    instagram_comments: 'bg-fuchsia-50 text-fuchsia-600 border border-fuchsia-100 dark:bg-fuchsia-900/20 dark:text-fuchsia-300 dark:border-fuchsia-500/20',
+    tiktok: 'bg-gray-100 text-gray-800 border border-gray-200 dark:bg-white/10 dark:text-white dark:border-white/15',
+    telegram: 'bg-sky-50 text-sky-600 border border-sky-100 dark:bg-sky-900/20 dark:text-sky-300 dark:border-sky-500/20',
+    voice: 'bg-amber-50 text-amber-600 border border-amber-100 dark:bg-amber-900/20 dark:text-amber-300 dark:border-amber-500/20',
+    call: 'bg-amber-50 text-amber-600 border border-amber-100 dark:bg-amber-900/20 dark:text-amber-300 dark:border-amber-500/20',
+    email: 'bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800/50 dark:text-slate-300 dark:border-slate-600/40',
+    sms: 'bg-indigo-50 text-indigo-600 border border-indigo-100 dark:bg-indigo-900/20 dark:text-indigo-300 dark:border-indigo-500/20',
+};
+
+const SOCIAL_HANDLE_FILTERS: Array<{ label: string; value: string; Icon: React.FC<any>; activeClass: string; inactiveClass: string; isDefault?: boolean }> = [
+    { label: 'All', value: 'All', Icon: InboxIcon, activeClass: 'bg-indigo-600 text-white shadow-lg', inactiveClass: 'bg-white/80 dark:bg-white/[0.03] text-gray-500 dark:text-gray-300 border border-gray-200 dark:border-white/10', isDefault: true },
+    { label: 'Website', value: 'web', Icon: MonitorIcon, activeClass: 'bg-violet-600 text-white shadow-lg shadow-violet-500/30', inactiveClass: 'bg-white/80 dark:bg-white/[0.03] text-violet-600 dark:text-violet-300 border border-violet-200 dark:border-violet-500/20', isDefault: true },
+    { label: 'WhatsApp', value: 'whatsapp', Icon: WhatsAppIcon, activeClass: 'bg-[#25D366] text-white shadow-lg shadow-green-500/30', inactiveClass: 'bg-white/80 dark:bg-white/[0.03] text-[#25D366] border border-green-200 dark:border-green-500/20', isDefault: true },
+    { label: 'Facebook', value: 'facebook', Icon: FacebookIcon, activeClass: 'bg-[#1877F2] text-white shadow-lg shadow-blue-500/30', inactiveClass: 'bg-white/80 dark:bg-white/[0.03] text-[#1877F2] border border-blue-200 dark:border-blue-500/20', isDefault: true },
+    { label: 'Instagram', value: 'instagram', Icon: InstagramIcon, activeClass: 'bg-gradient-to-r from-[#fdf497] via-[#fd5949] via-[#d6249f] to-[#285AEB] text-white shadow-lg shadow-pink-500/30', inactiveClass: 'bg-white/80 dark:bg-white/[0.03] text-[#d6249f] border border-pink-200 dark:border-pink-500/20', isDefault: true },
+    { label: 'TikTok', value: 'tiktok', Icon: TikTokIcon, activeClass: 'bg-black text-white shadow-lg shadow-black/30', inactiveClass: 'bg-white/80 dark:bg-white/[0.03] text-black dark:text-white border border-gray-300 dark:border-white/20' },
+    { label: 'Telegram', value: 'telegram', Icon: SendIcon, activeClass: 'bg-[#229ED9] text-white shadow-lg shadow-sky-500/30', inactiveClass: 'bg-white/80 dark:bg-white/[0.03] text-[#229ED9] border border-sky-200 dark:border-sky-500/20' },
+    { label: 'FB Comments', value: 'facebook_comments', Icon: FacebookIcon, activeClass: 'bg-blue-600 text-white shadow-lg shadow-blue-500/30', inactiveClass: 'bg-white/80 dark:bg-white/[0.03] text-blue-600 dark:text-blue-300 border border-blue-200 dark:border-blue-500/20' },
+    { label: 'IG Comments', value: 'instagram_comments', Icon: InstagramIcon, activeClass: 'bg-fuchsia-600 text-white shadow-lg shadow-fuchsia-500/30', inactiveClass: 'bg-white/80 dark:bg-white/[0.03] text-fuchsia-600 dark:text-fuchsia-300 border border-fuchsia-200 dark:border-fuchsia-500/20' },
+    { label: 'Comments', value: 'comments', Icon: MessageSquareIcon, activeClass: 'bg-indigo-500 text-white shadow-lg shadow-indigo-500/30', inactiveClass: 'bg-white/80 dark:bg-white/[0.03] text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/20' },
+];
 
 const InboxChatMessage: React.FC<{ 
     message: InboxMessage; 
@@ -185,6 +230,8 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
     const [inputMode, setInputMode] = useState<'reply' | 'note'>('reply');
     const [isCrmOpen, setIsCrmOpen] = useState(true);
     const [isLoading, setIsLoading] = useState(true);
+    const [isMessagesLoading, setIsMessagesLoading] = useState(false);
+    const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
     
     const [recentBookings, setRecentBookings] = useState<any[]>([]);
     const [isStatusMenuOpen, setIsStatusMenuOpen] = useState(false);
@@ -196,7 +243,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
     
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     const [contactHistory, setContactHistory] = useState<any[]>([]);
-    const [activeContactTab, setActiveContactTab] = useState<'history' | 'bookings' | 'notes'>('history');
+    const [activeContactTab, setActiveContactTab] = useState<'history' | 'bookings' | 'notes' | 'timeline'>('history');
 
     // AI & Filter Features
     const [agents, setAgents] = useState<Agent[]>([]);
@@ -211,6 +258,62 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
 
     const [hydratedProfile, setHydratedProfile] = useState<Partial<Contact> | null>(null);
 
+    // ── Offline Message Queueing ──────────────────────────────────────────────
+    const [isOnline, setIsOnline] = useState<boolean>(() => navigator.onLine);
+    const [offlineQueue, setOfflineQueue] = useState<Array<{
+        id: string; convId: string; content: string; type: string; channel?: string;
+        recipientId?: string; agentId?: string; timestamp: string;
+    }>>(() => {
+        try { return JSON.parse(localStorage.getItem('inbox_offline_queue') || '[]'); } catch { return []; }
+    });
+
+    // Flush offline queue when we come back online
+    const flushOfflineQueue = useCallback(async (queue: typeof offlineQueue) => {
+        if (!queue.length) return;
+        const remaining: typeof offlineQueue = [];
+        for (const item of queue) {
+            try {
+                await supabase.from('inbox_messages').insert({
+                    conversation_id: item.convId, role: 'agent', content: item.content, type: item.type
+                });
+                // Attempt provider delivery if needed
+                if (item.channel && item.recipientId && item.agentId) {
+                    const { data: { session } } = await supabase.auth.getSession();
+                    if (session?.access_token) {
+                        await fetch(`/api/integrations/${item.channel}/send`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+                            body: JSON.stringify({ agentId: item.agentId, recipientId: item.recipientId, message: item.content }),
+                        }).catch(() => null);
+                    }
+                }
+            } catch {
+                remaining.push(item);
+            }
+        }
+        setOfflineQueue(remaining);
+        localStorage.setItem('inbox_offline_queue', JSON.stringify(remaining));
+        if (remaining.length < queue.length) {
+            // update optimistic messages from "pending" → sent
+            setConversations(prev => prev.map(c => ({
+                ...c,
+                messages: c.messages.map(m => m.id.startsWith('offline-')
+                    ? { ...m, pending: false } : m)
+            })));
+        }
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+    useEffect(() => {
+        const handleOnline  = () => { setIsOnline(true);  flushOfflineQueue(offlineQueue); };
+        const handleOffline = () => setIsOnline(false);
+        window.addEventListener('online',  handleOnline);
+        window.addEventListener('offline', handleOffline);
+        return () => {
+            window.removeEventListener('online',  handleOnline);
+            window.removeEventListener('offline', handleOffline);
+        };
+    }, [offlineQueue, flushOfflineQueue]);
+
     // Team Members for Assignment
     const [teamMembers, setTeamMembers] = useState<{id: string; name: string; email: string; avatar: string; role: string}[]>([]);
 
@@ -221,20 +324,49 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
     const [editCrmPhone, setEditCrmPhone] = useState('');
     const [editCrmLocation, setEditCrmLocation] = useState('');
     const [crmNoteInput, setCrmNoteInput] = useState('');
+    const [crmActionSheet, setCrmActionSheet] = useState<{ type: 'phone' | 'email'; value: string } | null>(null);
+    const [crmActionFeedback, setCrmActionFeedback] = useState<string | null>(null);
     const [crmNotes, setCrmNotes] = useState<{id: string; text: string; created_at: string}[]>([]);
 
     const [listWidth, setListWidth] = useState(380);
+    const [isFilterRailOpen, setIsFilterRailOpen] = useState(true);
+    const [showFilterPicker, setShowFilterPicker] = useState(false);
+    const [enabledFilterValues, setEnabledFilterValues] = useState<string[]>(() =>
+        SOCIAL_HANDLE_FILTERS.filter(item => item.isDefault).map(item => item.value)
+    );
     const statusMenuRef = useRef<HTMLDivElement>(null);
     const chatScrollRef = useRef<HTMLDivElement>(null);
     const quickReplyRef = useRef<HTMLDivElement>(null);
     const relatedConversationIdsRef = useRef<string[]>([]);
+    const crmFeedbackTimeoutRef = useRef<number | null>(null);
+    // Pagination
+    const MESSAGE_PAGE_SIZE = 50;
+    const [hasOlderMessages, setHasOlderMessages] = useState(false);
+    const [isLoadingOlder, setIsLoadingOlder] = useState(false);
+    const [messageOffset, setMessageOffset] = useState(0);
 
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState('All');
     const [priorityFilter, setPriorityFilter] = useState('All');
     const [channelFilter, setChannelFilter] = useState('All');
+    const queryClient = useQueryClient();
+    const workspaceIds = useMemo(() => workspaces.map(w => w.id), [workspaces]);
+    const workspaceIdsKey = useMemo(() => [...workspaceIds].sort().join('_'), [workspaceIds]);
 
     const activeWorkspace = workspaces.length > 0 ? workspaces[0] : null;
+    const visibleSocialFilters = SOCIAL_HANDLE_FILTERS.filter(item => item.value === 'All' || enabledFilterValues.includes(item.value));
+    const pickerSocialFilters = SOCIAL_HANDLE_FILTERS.filter(item => item.value !== 'All');
+
+    const toggleSocialFilterVisibility = (value: string) => {
+        const isEnabled = enabledFilterValues.includes(value);
+        if (isEnabled) {
+            const next = enabledFilterValues.filter(v => v !== value);
+            setEnabledFilterValues(next);
+            if (channelFilter === value) setChannelFilter('All');
+            return;
+        }
+        setEnabledFilterValues(prev => [...prev, value]);
+    };
 
     useEffect(() => {
         const handleClick = (e: MouseEvent) => {
@@ -246,6 +378,12 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
         };
         document.addEventListener('mousedown', handleClick);
         return () => document.removeEventListener('mousedown', handleClick);
+    }, []);
+
+    useEffect(() => {
+        const onResize = () => setIsMobile(window.innerWidth < 768);
+        window.addEventListener('resize', onResize);
+        return () => window.removeEventListener('resize', onResize);
     }, []);
 
     const fetchAgents = useCallback(async () => {
@@ -288,51 +426,61 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
         fetchCannedResponses();
     }, [fetchAgents, fetchTeamMembers, fetchCannedResponses]);
 
-    const fetchConversations = useCallback(async () => {
-        try {
-            const workspaceIds = workspaces.map(w => w.id);
-            if (workspaceIds.length === 0) { setConversations([]); setIsLoading(false); return; }
-
+    const conversationsQuery = useQuery<InboxConversation[]>({
+        queryKey: ['inbox-conversations', workspaceIdsKey],
+        enabled: workspaceIds.length > 0,
+        queryFn: async () => {
             const { data, error } = await supabase
                 .from('inbox_conversations')
                 .select('*')
                 .in('workspace_id', workspaceIds)
-                .order('updated_at', { ascending: false }); 
-            
+                .order('updated_at', { ascending: false });
+
             if (error) throw error;
 
-            setConversations((data || []).map((c: any) => ({
-                id: c.id, 
-                contactName: c.contact_name || 'Visitor', 
+            return (data || []).map((c: any) => ({
+                id: c.id,
+                contactName: c.contact_name || 'Visitor',
                 contactAvatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${c.contact_name}`,
-                lastMessagePreview: c.last_message_preview || 'New conversation', 
-                lastMessageTimestamp: new Date(c.updated_at || c.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}), 
-                unread: c.unread || false, 
-                channel: c.channel || 'web', 
-                agentId: c.agent_id, 
-                status: c.status || 'New', 
-                priority: c.priority || 'Medium', 
-                phone: c.phone || 'Unknown', 
-                email: c.email || 'Unknown', 
-                location: c.location || 'Unknown', 
+                lastMessagePreview: c.last_message_preview || 'New conversation',
+                lastMessageTimestamp: new Date(c.updated_at || c.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                unread: c.unread || false,
+                channel: c.channel || 'web',
+                agentId: c.agent_id,
+                status: c.status || 'New',
+                priority: c.priority || 'Medium',
+                phone: c.phone || 'Unknown',
+                email: c.email || 'Unknown',
+                location: c.location || 'Unknown',
                 tags: c.tags || ['NEW LEAD'],
                 notes: c.notes || '',
                 assigneeId: c.assignee_id || 'Unassigned',
-                ai_enabled: c.ai_enabled !== false, 
+                ai_enabled: c.ai_enabled !== false,
                 messages: []
-            })));
-            setIsLoading(false);
-        } catch (err) { console.error(err); setIsLoading(false); }
-    }, [workspaces]);
+            }));
+        },
+        staleTime: 30000,
+    });
 
     useEffect(() => {
-        fetchConversations();
+        if (workspaceIds.length === 0) {
+            setConversations([]);
+            setIsLoading(false);
+            return;
+        }
+        setIsLoading(conversationsQuery.isLoading);
+        if (conversationsQuery.data) {
+            setConversations(conversationsQuery.data);
+        }
+    }, [workspaceIds.length, conversationsQuery.data, conversationsQuery.isLoading]);
+
+    useEffect(() => {
         const channel = supabase.channel('inbox-realtime-monitor')
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'inbox_conversations' }, () => fetchConversations())
-            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'inbox_messages' }, () => fetchConversations())
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'inbox_conversations' }, () => queryClient.invalidateQueries({ queryKey: ['inbox-conversations', workspaceIdsKey] }))
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'inbox_messages' }, () => queryClient.invalidateQueries({ queryKey: ['inbox-conversations', workspaceIdsKey] }))
             .subscribe();
         return () => { supabase.removeChannel(channel); };
-    }, [workspaces, fetchConversations]);
+    }, [workspaceIdsKey, queryClient]);
 
     useEffect(() => {
         if (initialConversationId && conversations.length > 0) {
@@ -343,6 +491,26 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
 
 
     const selectedConversation = conversations.find(c => c.id === selectedConversationId);
+
+    // Virtual list for chat messages
+    const chatMessages = selectedConversation?.messages ?? [];
+    const msgVirtualizer = useVirtualizer({
+        count: chatMessages.length,
+        getScrollElement: () => chatScrollRef.current,
+        estimateSize: () => 88,     // average message row height
+        overscan: 8,
+    });
+
+    // Mark conversation as read when opened
+    useEffect(() => {
+        if (!selectedConversationId) return;
+        const convo = conversations.find(c => c.id === selectedConversationId);
+        if (!convo?.unread) return;
+        // Clear unread flag in DB so the realtime badge count decrements
+        supabase.from('inbox_conversations').update({ unread: false }).eq('id', selectedConversationId);
+        // Optimistic local update
+        setConversations(prev => prev.map(c => c.id === selectedConversationId ? { ...c, unread: false } : c));
+    }, [selectedConversationId]);
 
     // AUTO-GENERATE AI SUGGESTIONS on conversation open
     useEffect(() => {
@@ -430,39 +598,64 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
         if (!selectedConversationId) return;
 
         let active = true;
+        // Reset pagination on conversation change
+        setHasOlderMessages(false);
+        setMessageOffset(0);
 
-        const fetchMessages = async () => {
+        const fetchMessages = async (appendOlder = false, offset = 0) => {
             const selected = selectedConversation;
             if (!selected) return;
+            if (!appendOlder) setIsMessagesLoading(true);
 
             const relatedIds = await findRelatedConversationIds(selected);
             relatedConversationIdsRef.current = relatedIds;
 
+            // Fetch total count to determine if there are older messages
+            const { count: totalCount } = await supabase
+                .from('inbox_messages')
+                .select('*', { count: 'exact', head: true })
+                .in('conversation_id', relatedIds);
+
+            // Fetch newest MESSAGE_PAGE_SIZE messages (reverse order then re-reverse)
+            const from = Math.max(0, (totalCount ?? 0) - MESSAGE_PAGE_SIZE - offset);
+            const to = Math.max(0, (totalCount ?? 0) - 1 - offset);
             const { data: msgs } = await supabase
                 .from('inbox_messages')
                 .select('*')
                 .in('conversation_id', relatedIds)
-                .order('created_at', { ascending: true });
+                .order('created_at', { ascending: true })
+                .range(from, to);
 
             if (!active || !msgs) return;
+
+            setHasOlderMessages(from > 0);
+
+            const formatted = msgs.map((m: any) => ({
+                id: m.id,
+                role: m.role,
+                text: m.content,
+                type: m.type,
+                timestamp: m.created_at,
+            }));
 
             setConversations(prev => prev.map(c => c.id === selectedConversationId
                 ? {
                     ...c,
-                    messages: msgs.map((m: any) => ({
-                        id: m.id,
-                        role: m.role,
-                        text: m.content,
-                        type: m.type,
-                        timestamp: m.created_at,
-                    })),
+                    messages: appendOlder
+                        ? [...formatted, ...c.messages.filter(em =>
+                            !formatted.some(fm => fm.id === em.id) && !em.id.startsWith('offline-')
+                          )]
+                        : formatted,
                 }
                 : c
             ));
 
-            setTimeout(() => {
-                if (chatScrollRef.current) chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
-            }, 100);
+            if (!appendOlder) {
+                setTimeout(() => {
+                    if (chatScrollRef.current) chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+                }, 100);
+            }
+            setIsMessagesLoading(false);
         };
 
         fetchMessages();
@@ -483,7 +676,59 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
             active = false;
             supabase.removeChannel(messageSub);
         };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selectedConversationId, selectedConversation?.email, selectedConversation?.contactName]);
+
+    const loadOlderMessages = useCallback(async () => {
+        if (isLoadingOlder || !hasOlderMessages || !selectedConversation) return;
+        setIsLoadingOlder(true);
+        const newOffset = (selectedConversation.messages?.filter(m => !m.id.startsWith('offline-')).length ?? 0);
+        const relatedIds = relatedConversationIdsRef.current;
+        const { count: totalCount } = await supabase
+            .from('inbox_messages')
+            .select('*', { count: 'exact', head: true })
+            .in('conversation_id', relatedIds);
+        const from = Math.max(0, (totalCount ?? 0) - MESSAGE_PAGE_SIZE - newOffset);
+        const to = Math.max(0, (totalCount ?? 0) - 1 - newOffset);
+        const { data: msgs } = await supabase
+            .from('inbox_messages')
+            .select('*')
+            .in('conversation_id', relatedIds)
+            .order('created_at', { ascending: true })
+            .range(from, to);
+        if (msgs) {
+            const formatted = msgs.map((m: any) => ({ id: m.id, role: m.role, text: m.content, type: m.type, timestamp: m.created_at }));
+            setHasOlderMessages(from > 0);
+            setMessageOffset(newOffset + MESSAGE_PAGE_SIZE);
+            setConversations(prev => prev.map(c => c.id === selectedConversationId
+                ? { ...c, messages: [...formatted, ...c.messages.filter(em => !formatted.some(fm => fm.id === em.id))] }
+                : c
+            ));
+            // Preserve scroll position when prepending
+            if (chatScrollRef.current) {
+                const prevHeight = chatScrollRef.current.scrollHeight;
+                requestAnimationFrame(() => {
+                    if (chatScrollRef.current) {
+                        chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight - prevHeight;
+                    }
+                });
+            }
+        }
+        setIsLoadingOlder(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isLoadingOlder, hasOlderMessages, selectedConversation, selectedConversationId]);
+
+    useEffect(() => {
+        if (!selectedConversationId) setIsMessagesLoading(false);
+    }, [selectedConversationId]);
+
+    useEffect(() => {
+        return () => {
+            if (crmFeedbackTimeoutRef.current) {
+                window.clearTimeout(crmFeedbackTimeoutRef.current);
+            }
+        };
+    }, []);
 
     const handleSendMessage = async (textOverride?: string) => {
         const textToUse = textOverride || messageInput;
@@ -491,6 +736,37 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
         const content = textToUse;
         const type = inputMode === 'note' ? 'note' : 'text';
         if (!textOverride) setMessageInput(''); 
+
+        const convo = conversations.find(c => c.id === selectedConversationId);
+        const channel = convo?.channel?.toLowerCase() || '';
+        const PROVIDER_SEND_CHANNELS = ['whatsapp', 'facebook', 'instagram', 'messenger'];
+        const providerKey = channel === 'messenger' ? 'facebook' : channel;
+        const recipientId = convo?.phone && convo?.phone !== 'Unknown' ? convo?.phone : convo?.email;
+
+        // ── If offline → queue the message ──────────────────────────────────
+        if (!isOnline) {
+            const queuedItem = {
+                id: `offline-${Date.now()}`,
+                convId: selectedConversationId,
+                content,
+                type,
+                channel: PROVIDER_SEND_CHANNELS.includes(channel) ? providerKey : undefined,
+                recipientId: recipientId || undefined,
+                agentId: convo?.agentId || undefined,
+                timestamp: new Date().toISOString(),
+            };
+            const newQueue = [...offlineQueue, queuedItem];
+            setOfflineQueue(newQueue);
+            localStorage.setItem('inbox_offline_queue', JSON.stringify(newQueue));
+            // Optimistic UI: show message as pending
+            setConversations(prev => prev.map(c =>
+                c.id === selectedConversationId
+                    ? { ...c, messages: [...c.messages, { id: queuedItem.id, role: 'agent', text: content, type, timestamp: queuedItem.timestamp, pending: true }] }
+                    : c
+            ));
+            setTimeout(() => { if (chatScrollRef.current) chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight; }, 50);
+            return;
+        }
         
         const tempId = `temp-${Date.now()}`;
         setConversations(prev => prev.map(c => {
@@ -506,12 +782,36 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
 
         await supabase.from('inbox_messages').insert({ conversation_id: selectedConversationId, role: 'agent', content, type });
         if (type === 'note') {
-            const convo = conversations.find(c => c.id === selectedConversationId);
             const updatedNotes = (convo?.notes || '') + (convo?.notes ? '\n' : '') + content;
             await supabase.from('inbox_conversations').update({ notes: updatedNotes }).eq('id', selectedConversationId);
             setConversations(prev => prev.map(c => c.id === selectedConversationId ? { ...c, notes: updatedNotes } : c));
         } else {
             await supabase.from('inbox_conversations').update({ last_message_preview: content, unread: false }).eq('id', selectedConversationId);
+
+            // Deliver reply via provider API for social channels
+            if (convo && PROVIDER_SEND_CHANNELS.includes(channel)) {
+                try {
+                    const { data: { session } } = await supabase.auth.getSession();
+                    const token = session?.access_token;
+                    if (token && recipientId && convo.agentId) {
+                        await fetch(`/api/integrations/${providerKey}/send`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Authorization': `Bearer ${token}`,
+                            },
+                            body: JSON.stringify({
+                                workspace_id: activeWorkspace?.id,
+                                agent_id: convo.agentId,
+                                recipientId,
+                                message: content,
+                            }),
+                        });
+                    }
+                } catch (err) {
+                    console.error('Failed to send via provider:', err);
+                }
+            }
         }
         setAiReplySuggestions([]);
     };
@@ -605,6 +905,104 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
         setCrmNoteInput('');
     };
 
+    const appendCrmActivityLog = async (activity: string) => {
+        if (!selectedConversation) return;
+        const note = `[Activity] ${activity}`;
+        await supabase.from('inbox_messages').insert({
+            conversation_id: selectedConversation.id,
+            role: 'agent',
+            content: note,
+            type: 'note'
+        });
+
+        const currentNotes = conversations.find(c => c.id === selectedConversation.id)?.notes || '';
+        const updatedNotes = currentNotes ? `${currentNotes}\n${note}` : note;
+        await supabase.from('inbox_conversations').update({ notes: updatedNotes }).eq('id', selectedConversation.id);
+        setConversations(prev => prev.map(c => c.id === selectedConversation.id ? { ...c, notes: updatedNotes } : c));
+    };
+
+    const showCrmActionFeedback = (message: string) => {
+        setCrmActionFeedback(message);
+        if (crmFeedbackTimeoutRef.current) {
+            window.clearTimeout(crmFeedbackTimeoutRef.current);
+        }
+        crmFeedbackTimeoutRef.current = window.setTimeout(() => {
+            setCrmActionFeedback(null);
+            crmFeedbackTimeoutRef.current = null;
+        }, 2200);
+    };
+
+    const handleCrmPhoneAction = async (action: 'call' | 'copy') => {
+        if (!crmActionSheet || crmActionSheet.type !== 'phone') return;
+        const rawPhone = crmActionSheet.value;
+        const normalizedPhone = rawPhone.replace(/[^\d+]/g, '');
+        const canCall = normalizedPhone.replace(/\D/g, '').length >= 6;
+        const canCopy = rawPhone.trim().length > 0;
+
+        if (!canCopy) {
+            setCrmActionSheet(null);
+            return;
+        }
+
+        if (action === 'call') {
+            if (!canCall) {
+                showCrmActionFeedback('Invalid phone number');
+                return;
+            }
+            showCrmActionFeedback('Opening dialer...');
+            window.location.href = `tel:${normalizedPhone}`;
+            await appendCrmActivityLog(`Started call to ${rawPhone}`);
+        }
+
+        if (action === 'copy') {
+            try {
+                await navigator.clipboard.writeText(rawPhone);
+                showCrmActionFeedback('Phone number copied');
+                await appendCrmActivityLog(`Copied phone number ${rawPhone}`);
+            } catch {
+                showCrmActionFeedback('Unable to copy phone number');
+                await appendCrmActivityLog(`Attempted to copy phone number ${rawPhone}`);
+            }
+        }
+
+        setCrmActionSheet(null);
+    };
+
+    const handleCrmEmailAction = async (action: 'compose' | 'copy') => {
+        if (!crmActionSheet || crmActionSheet.type !== 'email') return;
+        const email = crmActionSheet.value.trim();
+        const canCompose = /^\S+@\S+\.\S+$/.test(email);
+        const canCopy = email.length > 0;
+
+        if (!canCopy) {
+            setCrmActionSheet(null);
+            return;
+        }
+
+        if (action === 'compose') {
+            if (!canCompose) {
+                showCrmActionFeedback('Invalid email address');
+                return;
+            }
+            showCrmActionFeedback('Opening email composer...');
+            window.location.href = `mailto:${email}`;
+            await appendCrmActivityLog(`Opened email composer for ${email}`);
+        }
+
+        if (action === 'copy') {
+            try {
+                await navigator.clipboard.writeText(email);
+                showCrmActionFeedback('Email copied');
+                await appendCrmActivityLog(`Copied email ${email}`);
+            } catch {
+                showCrmActionFeedback('Unable to copy email');
+                await appendCrmActivityLog(`Attempted to copy email ${email}`);
+            }
+        }
+
+        setCrmActionSheet(null);
+    };
+
     const updateTicketStatus = async (newStatus: TicketStatus) => {
         if (!selectedConversationId) return;
         setConversations(prev => prev.map(c => c.id === selectedConversationId ? { ...c, status: newStatus } : c));
@@ -618,7 +1016,21 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
             const matchesSearch = c.contactName.toLowerCase().includes(searchQuery.toLowerCase()) || c.lastMessagePreview.toLowerCase().includes(searchQuery.toLowerCase());
             const matchesStatus = statusFilter === 'All' || c.status === statusFilter;
             const matchesPriority = priorityFilter === 'All' || c.priority === priorityFilter;
-            const matchesChannel = channelFilter === 'All' || c.channel.toLowerCase() === channelFilter.toLowerCase();
+            const channelValue = (c.channel || '').toLowerCase();
+            const isCommentThread = channelValue.includes('comment') || c.tags?.some(tag => tag.toLowerCase().includes('comment'));
+            const isFacebookComment = channelValue === 'facebook_comment' || channelValue === 'facebook_comments';
+            const isInstagramComment = channelValue === 'instagram_comment' || channelValue === 'instagram_comments';
+            const normalizedChannel = channelValue === 'website' ? 'web' : channelValue;
+
+            const matchesChannel = channelFilter === 'All'
+                ? true
+                : channelFilter === 'comments'
+                    ? isCommentThread
+                    : channelFilter === 'facebook_comments'
+                        ? isFacebookComment
+                        : channelFilter === 'instagram_comments'
+                            ? isInstagramComment
+                            : normalizedChannel === channelFilter.toLowerCase();
             const matchesAgent = agentFilter === 'All' || c.agentId === agents.find(a => a.name === agentFilter)?.id;
             return matchesSearch && matchesStatus && matchesPriority && matchesChannel && matchesAgent;
         });
@@ -627,8 +1039,54 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
     }, [conversations, searchQuery, statusFilter, priorityFilter, channelFilter, agentFilter, agents]);
 
     return (
-        <div className="flex h-full bg-white dark:bg-luxury-950 text-gray-900 dark:text-gray-200 overflow-hidden relative">
-            <aside style={{ width: selectedConversation ? (window.innerWidth < 768 ? '100%' : `${listWidth}px`) : '100%' }} className={`${selectedConversation ? 'hidden md:flex' : 'flex'} flex-col border-r border-gray-200 dark:border-white/5 bg-gradient-to-b from-gray-50/80 to-white/50 dark:from-luxury-900/50 dark:to-luxury-950/30 shrink-0 transition-[width] duration-75 backdrop-blur-sm`}>
+        <div className="flex flex-col h-full bg-white dark:bg-luxury-950 text-gray-900 dark:text-gray-200 overflow-hidden relative">
+            {/* ── Offline banner ───────────────────────────────────────────────── */}
+            {!isOnline && (
+                <div className="shrink-0 flex items-center justify-center gap-2 px-4 py-2 bg-amber-500/20 border-b border-amber-500/30 text-amber-300 text-xs font-bold">
+                    <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                    Offline — messages will be sent when reconnected
+                    {offlineQueue.length > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200">
+                            {offlineQueue.length} queued
+                        </span>
+                    )}
+                </div>
+            )}
+            <div className="flex flex-1 min-h-0 overflow-hidden">
+            <div className={`flex relative shrink-0 transition-all duration-300 ${isFilterRailOpen ? 'w-[84px]' : 'w-10'} ${selectedConversation && isMobile ? 'hidden' : 'flex'}`}>
+                <div className={`h-full m-2 rounded-[20px] border border-gray-200/80 dark:border-white/10 bg-gray-100/90 dark:bg-luxury-900/85 backdrop-blur-xl shadow-[0_12px_30px_rgba(15,23,42,0.16)] transition-all duration-300 overflow-hidden ${isFilterRailOpen ? 'w-[66px] p-2.5' : 'w-0 p-0 border-transparent bg-transparent shadow-none'}`}>
+                    <div className="flex h-full flex-col items-center gap-2">
+                        {visibleSocialFilters.map(({ label, value, Icon, activeClass, inactiveClass }) => (
+                            <button
+                                key={value}
+                                onClick={() => setChannelFilter(value)}
+                                className={`w-11 h-11 rounded-[12px] flex items-center justify-center transition-all ${channelFilter === value ? activeClass : `${inactiveClass} bg-white dark:bg-white/95 dark:text-gray-700 border-transparent`}`}
+                                title={label}
+                            >
+                                <Icon className="w-[18px] h-[18px]" />
+                            </button>
+                        ))}
+                        <div className="w-8 border-t border-gray-300/80 dark:border-white/20 my-1" />
+                        <button
+                            onClick={() => setShowFilterPicker(true)}
+                            className="w-11 h-11 rounded-[12px] flex items-center justify-center transition-all bg-white dark:bg-white/95 text-gray-500 dark:text-gray-700 border border-dashed border-gray-300 dark:border-gray-300 hover:border-indigo-300 dark:hover:border-indigo-400"
+                            title="Add/Remove Social Icons"
+                        >
+                            <PlusIcon className="w-[18px] h-[18px]" />
+                        </button>
+                    </div>
+                </div>
+
+                <button
+                    onClick={() => setIsFilterRailOpen(prev => !prev)}
+                    className="absolute -right-0.5 top-1/2 -translate-y-1/2 w-8 h-14 rounded-r-[18px] rounded-l-[10px] border border-gray-500/25 dark:border-white/10 bg-gray-700 dark:bg-luxury-800 text-gray-100 dark:text-gray-300 shadow-lg flex items-center justify-center"
+                    title={isFilterRailOpen ? 'Close Filters' : 'Open Filters'}
+                >
+                    {isFilterRailOpen ? <PanelLeftCloseIcon className="w-4 h-4" /> : <PanelLeftOpenIcon className="w-4 h-4" />}
+                </button>
+            </div>
+
+            <aside style={{ width: selectedConversation ? (isMobile ? '100%' : `${listWidth}px`) : '100%' }} className={`${selectedConversation ? 'hidden md:flex' : 'flex'} flex-col border-r border-gray-200 dark:border-white/5 bg-gradient-to-b from-gray-50/80 to-white/50 dark:from-luxury-900/50 dark:to-luxury-950/30 shrink-0 transition-[width] duration-75 backdrop-blur-sm`}>
                 <div className="p-6 border-b border-gray-200 dark:border-white/5 space-y-6">
                     {showWorkspaceIdentity && activeWorkspace ? (
                         <div className="flex items-center gap-3">
@@ -641,7 +1099,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                 <p className="text-[9px] text-indigo-500 font-black uppercase tracking-widest">Leads</p>
                             </div>
                         </div>
-                    ) : <h2 className="text-xl font-black uppercase tracking-tight">{title}</h2>}
+                    ) : title ? <h2 className="text-lg sm:text-xl font-bold tracking-tight">{title}</h2> : null}
                     <div className="relative group">
                         <SearchIcon className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2 group-focus-within:text-indigo-500 transition-colors" />
                         <input type="text" placeholder="Search leads..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="w-full bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-2xl pl-11 pr-4 py-3 text-xs font-bold outline-none focus:ring-4 focus:ring-indigo-500/10 transition-all dark:text-white" />
@@ -653,8 +1111,39 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                     </div>
                 </div>
                 <div className="flex-1 overflow-y-auto custom-scrollbar">
+                    {isLoading && (
+                        <div className="p-4 sm:p-5 space-y-3 animate-pulse">
+                            {[...Array(6)].map((_, idx) => (
+                                <div key={idx} className="p-4 rounded-2xl bg-white/60 dark:bg-white/[0.03] border border-gray-100 dark:border-white/5">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-10 h-10 rounded-xl bg-gray-200 dark:bg-white/10"></div>
+                                        <div className="flex-1 space-y-2">
+                                            <div className="h-3 w-28 bg-gray-200 dark:bg-white/10 rounded"></div>
+                                            <div className="h-2.5 w-full bg-gray-200 dark:bg-white/5 rounded"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                    {!isLoading && filteredConversations.length === 0 && (
+                        <div className="p-8 text-center">
+                            <div className="w-14 h-14 rounded-2xl bg-gray-100 dark:bg-white/5 mx-auto mb-4 flex items-center justify-center">
+                                <InboxIcon className="w-6 h-6 text-gray-400" />
+                            </div>
+                            <p className="text-sm font-bold text-gray-600 dark:text-gray-300">No conversations found</p>
+                            <p className="text-xs text-gray-400 mt-1">Try changing Social Handles tab or filters.</p>
+                        </div>
+                    )}
                     {filteredConversations.map(convo => {
-                        const ChannelIcon = CHANNEL_ICONS[convo.channel] || MonitorIcon;
+                        const channelValue = String(convo.channel || '').toLowerCase();
+                        const ChannelIcon = CHANNEL_ICONS[channelValue] || MonitorIcon;
+                        const channelBadgeClass = CHANNEL_ICON_BADGE_CLASSES[channelValue] || 'bg-gray-100 text-gray-500 border border-gray-200 dark:bg-white/10 dark:text-gray-300 dark:border-white/10';
+                        const commentSourceLabel = channelValue === 'facebook_comment' || channelValue === 'facebook_comments'
+                            ? 'FB Comment'
+                            : channelValue === 'instagram_comment' || channelValue === 'instagram_comments'
+                                ? 'IG Comment'
+                                : null;
                         return (
                         <div key={convo.id} onClick={() => setSelectedConversationId(convo.id)} className={`p-4 sm:p-5 border-b border-gray-100 dark:border-white/5 cursor-pointer transition-all relative group hover:bg-white dark:hover:bg-gradient-to-br dark:hover:from-white/[0.02] dark:hover:to-white/[0.01] hover:shadow-sm ${selectedConversationId === convo.id ? 'bg-white dark:bg-gradient-to-br dark:from-white/[0.04] dark:to-white/[0.02] shadow-md dark:shadow-[0_4px_20px_rgba(99,102,241,0.15)]' : ''}`}>
                             <div className="flex items-start gap-3">
@@ -663,7 +1152,9 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                     <div className="flex justify-between items-start mb-1 gap-2">
                                         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
                                             <h4 className={`text-xs sm:text-[13px] font-black truncate uppercase tracking-tight max-w-[120px] sm:max-w-none ${convo.unread ? 'text-gray-900 dark:text-white' : 'text-gray-500'}`}>{convo.contactName}</h4>
-                                            <ChannelIcon className="w-3 h-3 text-gray-400 shrink-0" />
+                                            <span className={`w-5 h-5 rounded-md inline-flex items-center justify-center shrink-0 ${channelBadgeClass}`}>
+                                                <ChannelIcon className="w-3 h-3" />
+                                            </span>
                                         </div>
                                         <span className="text-[8px] sm:text-[9px] font-bold text-gray-400 whitespace-nowrap opacity-60 uppercase shrink-0">{convo.lastMessageTimestamp}</span>
                                     </div>
@@ -671,6 +1162,11 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                     <div className="flex items-center gap-2 flex-wrap">
                                         <span className={`text-[8px] font-black uppercase px-2 py-0.5 rounded-md border ${convo.priority === 'High' ? 'bg-red-50 text-red-600 border-red-100 dark:bg-red-900/20 dark:border-red-500/20' : 'bg-gray-100 text-gray-500 border-transparent dark:bg-white/5'}`}>{convo.priority}</span>
                                         <span className="text-[8px] font-black uppercase text-indigo-600 dark:text-indigo-400 opacity-80 tracking-widest">{convo.status}</span>
+                                        {commentSourceLabel && (
+                                            <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded-md border bg-indigo-50 text-indigo-600 border-indigo-100 dark:bg-indigo-900/20 dark:text-indigo-300 dark:border-indigo-500/20">
+                                                {commentSourceLabel}
+                                            </span>
+                                        )}
                                     </div>
                                 </div>
                             </div>
@@ -678,6 +1174,57 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                     )})}
                 </div>
             </aside>
+
+            {showFilterPicker && (
+                <div className="fixed inset-0 z-[220] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowFilterPicker(false)}>
+                    <div className="w-full max-w-md bg-white dark:bg-[#0F1115] border border-gray-200 dark:border-white/10 rounded-3xl shadow-[0_20px_70px_rgba(0,0,0,0.35)] overflow-hidden animate-in zoom-in-95 duration-300" onClick={(e) => e.stopPropagation()}>
+                        <div className="px-6 py-5 border-b border-gray-100 dark:border-white/10 flex items-start justify-between gap-4 bg-gradient-to-r from-indigo-50 to-violet-50 dark:from-indigo-900/20 dark:to-violet-900/20">
+                            <div>
+                                <h3 className="text-sm font-black text-gray-900 dark:text-white uppercase tracking-wider">Social Icons</h3>
+                                <p className="mt-1 text-[10px] font-bold text-gray-500 dark:text-gray-300 uppercase tracking-widest">Add or remove filter icons</p>
+                                <p className="mt-1 text-[10px] font-black text-indigo-600 dark:text-indigo-300 uppercase tracking-widest">{enabledFilterValues.length}/{pickerSocialFilters.length} Selected</p>
+                            </div>
+                            <button
+                                onClick={() => setShowFilterPicker(false)}
+                                className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider text-gray-600 dark:text-gray-200 bg-white/80 dark:bg-white/5 border border-gray-200 dark:border-white/10"
+                            >
+                                Close
+                            </button>
+                        </div>
+
+                        <div className="p-5 grid grid-cols-1 gap-3 max-h-[55vh] overflow-y-auto custom-scrollbar">
+                            {pickerSocialFilters.map(item => {
+                                const isEnabled = enabledFilterValues.includes(item.value);
+                                const Icon = item.Icon;
+                                return (
+                                    <button
+                                        key={item.value}
+                                        onClick={() => toggleSocialFilterVisibility(item.value)}
+                                        className={`w-full text-left px-4 py-3 rounded-2xl border transition-all flex items-center justify-between ${isEnabled ? `${item.activeClass} border-transparent shadow-[0_8px_30px_rgba(99,102,241,0.35)] scale-[1.01] ring-2 ring-white/35` : 'border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] text-gray-500 dark:text-gray-300 hover:border-indigo-300 dark:hover:border-indigo-400 hover:shadow-md'}`}
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${isEnabled ? 'bg-white/20' : 'bg-gray-100 dark:bg-white/5'}`}>
+                                                <Icon className="w-4 h-4" />
+                                            </div>
+                                            <div>
+                                                <p className={`text-xs font-black uppercase tracking-wider ${isEnabled ? 'text-white' : 'text-gray-900 dark:text-white'}`}>{item.label}</p>
+                                                <p className={`text-[10px] font-bold uppercase tracking-wide ${isEnabled ? 'text-white/90' : 'text-gray-500 dark:text-gray-400'}`}>{isEnabled ? 'Selected · Tap to Remove' : 'Tap to Add'}</p>
+                                            </div>
+                                        </div>
+                                        {isEnabled ? (
+                                            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/20 text-white text-[10px] font-black uppercase tracking-wide border border-white/30">
+                                                ✓ Selected
+                                            </span>
+                                        ) : (
+                                            <PlusIcon className="w-4 h-4 text-indigo-500" />
+                                        )}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </div>
+            )}
 
             <main className={`${!selectedConversation ? 'hidden md:flex' : 'flex'} flex-1 flex-col bg-white dark:bg-luxury-950 relative min-w-0`}>
                 {selectedConversation ? (
@@ -688,7 +1235,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                 <img src={selectedConversation.contactAvatar} alt="" className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover shadow-lg shrink-0 ring-2 ring-indigo-500/20" />
                                 <div className="min-w-0 flex-1">
                                     <div className="flex items-center gap-2 mb-0.5">
-                                        <h3 className="font-black text-gray-900 dark:text-white text-xs sm:text-sm uppercase tracking-tight truncate max-w-[120px] sm:max-w-[200px]">{selectedConversation.contactName}</h3>
+                                        <h3 className="font-bold text-gray-900 dark:text-white text-sm truncate max-w-[140px] sm:max-w-[220px]">{selectedConversation.contactName}</h3>
                                         <button onClick={() => setConversationToDelete(selectedConversation.id)} className="cursor-pointer text-gray-400 hover:text-red-500 transition-colors p-1.5 min-w-[44px] min-h-[44px] flex items-center justify-center sm:min-w-0 sm:min-h-0"><TrashIcon className="w-4 h-4" /></button>
                                     </div>
                                     <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
@@ -741,8 +1288,54 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                             </div>
                             <button onClick={() => setIsCrmOpen(!isCrmOpen)} className={`flex p-2 transition-all min-w-[44px] min-h-[44px] items-center justify-center ${isCrmOpen ? 'text-indigo-500 bg-indigo-50 dark:bg-indigo-500/10 rounded-xl' : 'text-gray-400 hover:text-indigo-600'}`}><PanelLeftCloseIcon className={`w-5 h-5 transition-transform ${isCrmOpen ? '' : 'rotate-180'}`} /></button>
                         </header>
-                        <div ref={chatScrollRef} className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 space-y-2 bg-gradient-to-b from-gray-50/50 to-white dark:from-luxury-950/50 dark:to-luxury-950/30 custom-scrollbar scroll-smooth">
-                            {selectedConversation.messages?.map(msg => <InboxChatMessage key={msg.id} message={msg} onDeleteRequest={setMessageToDelete} contactAvatar={selectedConversation.contactAvatar} />)}
+                        <div ref={chatScrollRef} className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 bg-gradient-to-b from-gray-50/50 to-white dark:from-luxury-950/50 dark:to-luxury-950/30 custom-scrollbar scroll-smooth">
+                            {/* ── Load older messages ── */}
+                            {hasOlderMessages && !isMessagesLoading && (
+                                <div className="flex justify-center mb-4">
+                                    <button
+                                        onClick={loadOlderMessages}
+                                        disabled={isLoadingOlder}
+                                        className="flex items-center gap-2 px-4 py-1.5 rounded-full border border-gray-200 dark:border-white/10 text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors disabled:opacity-50"
+                                    >
+                                        {isLoadingOlder
+                                            ? <><div className="w-3 h-3 border border-gray-400 border-t-transparent rounded-full animate-spin" /> Loading...</>
+                                            : '↑ Load older messages'
+                                        }
+                                    </button>
+                                </div>
+                            )}
+                            {isMessagesLoading ? (
+                                <div className="space-y-4 animate-pulse">
+                                    {[...Array(5)].map((_, idx) => (
+                                        <div key={idx} className={`flex ${idx % 2 === 0 ? 'justify-start' : 'justify-end'}`}>
+                                            <div className={`h-12 ${idx % 2 === 0 ? 'w-52' : 'w-44'} rounded-2xl bg-gray-200 dark:bg-white/10`}></div>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                /* ── Virtualised message list ── */
+                                <div style={{ height: `${msgVirtualizer.getTotalSize()}px`, position: 'relative', width: '100%' }}>
+                                    {msgVirtualizer.getVirtualItems().map((virtualItem) => {
+                                        const msg = chatMessages[virtualItem.index];
+                                        if (!msg) return null;
+                                        return (
+                                            <div
+                                                key={virtualItem.key}
+                                                data-index={virtualItem.index}
+                                                ref={msgVirtualizer.measureElement}
+                                                style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${virtualItem.start}px)` }}
+                                                className="pb-2"
+                                            >
+                                                <InboxChatMessage
+                                                    message={msg}
+                                                    onDeleteRequest={setMessageToDelete}
+                                                    contactAvatar={selectedConversation?.contactAvatar}
+                                                />
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
                         </div>
                         <div className="p-4 sm:p-5 md:p-6 border-t border-gray-200 dark:border-white/5 shrink-0 bg-gradient-to-t from-white via-white to-gray-50/30 dark:from-luxury-950 dark:via-luxury-950 dark:to-luxury-950/80 backdrop-blur-sm relative">
                             <div className="bg-gradient-to-br from-gray-50 to-gray-100/50 dark:from-white/[0.02] dark:to-white/[0.01] border border-gray-200 dark:border-white/10 rounded-[24px] sm:rounded-[32px] p-2 sm:p-3 shadow-lg dark:shadow-[0_8px_32px_rgba(0,0,0,0.3)]">
@@ -805,10 +1398,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
 
             {selectedConversation && isCrmOpen && (
                 <aside className={`${isCrmOpen ? 'fixed inset-0 z-[100] lg:relative lg:inset-auto lg:z-auto' : 'hidden'} lg:flex w-full lg:w-[280px] xl:w-[300px] flex-col border-l border-gray-200 dark:border-white/10 bg-white dark:bg-[#0F1115] shrink-0 overflow-y-auto custom-scrollbar animate-in slide-in-from-right duration-300`}>
-                    <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-white/5 lg:hidden">
-                        <span className="text-xs font-black uppercase tracking-widest text-gray-500">Contact Info</span>
-                        <button onClick={() => setIsCrmOpen(false)} className="p-2 rounded-xl text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5"><CloseIcon className="w-5 h-5" /></button>
-                    </div>
+                    <MobileDrawerHeader title="Contact Info" onClose={() => setIsCrmOpen(false)} />
                     <div className="p-4 xl:p-5 text-center flex flex-col items-center border-b border-gray-100 dark:border-white/5 bg-gradient-to-b from-white/50 to-transparent dark:from-white/[0.02] dark:to-transparent">
                         <div className="relative mb-3">
                             <img src={selectedConversation.contactAvatar} className="w-14 xl:w-16 h-14 xl:h-16 rounded-full object-cover shadow-xl ring-2 ring-indigo-500/10" alt="" />
@@ -826,20 +1416,46 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                             </div>
                         ) : (
                             <>
+                                {(() => {
+                                    const crmEmail = selectedConversation.email || '';
+                                    const crmPhone = hydratedProfile?.phone || selectedConversation.phone || '';
+                                    const canEmail = crmEmail !== 'Unknown' && crmEmail.includes('@');
+                                    const canPhone = crmPhone !== 'Unknown' && crmPhone.trim().length > 0;
+
+                                    return (
+                                        <>
                                 <h3 className="text-base xl:text-lg font-extrabold text-gray-900 dark:text-white leading-tight mb-1 uppercase tracking-tight truncate w-full px-2">{selectedConversation.contactName}</h3>
                                 <div className="flex items-center gap-1.5 text-gray-500 text-[9px] xl:text-[10px] font-bold uppercase tracking-wider mb-3"><GlobeIcon className="w-3 h-3 opacity-60" /> <span className="truncate max-w-[200px]">{hydratedProfile?.location || selectedConversation.location || 'Unknown'}</span></div>
                                 <div className="w-full space-y-2 bg-gradient-to-br from-gray-50 to-gray-100/50 dark:from-white/5 dark:to-white/[0.02] p-3 rounded-xl mb-3 text-left shadow-inner">
-                                    <div className="flex items-center gap-2 text-[10px] xl:text-xs font-semibold text-gray-600 dark:text-gray-300"><InboxIcon className="w-3.5 h-3.5 text-gray-400 shrink-0"/><span className="truncate">{selectedConversation.email}</span></div>
-                                    <div className="flex items-center gap-2 text-[10px] xl:text-xs font-semibold text-gray-600 dark:text-gray-300"><PhoneIcon className="w-3.5 h-3.5 text-gray-400 shrink-0"/><span className="truncate">{hydratedProfile?.phone || selectedConversation.phone}</span></div>
+                                    <button
+                                        onClick={() => canEmail && setCrmActionSheet({ type: 'email', value: crmEmail })}
+                                        disabled={!canEmail}
+                                        className={`w-full flex items-center gap-2 text-[10px] xl:text-xs font-semibold rounded-lg px-1.5 py-1 transition-all ${canEmail ? 'text-gray-700 dark:text-gray-200 hover:bg-white dark:hover:bg-white/5 hover:shadow-sm cursor-pointer' : 'text-gray-400 dark:text-gray-500 cursor-not-allowed'}`}
+                                    >
+                                        <InboxIcon className="w-3.5 h-3.5 text-gray-400 shrink-0"/>
+                                        <span className="truncate">{crmEmail || 'Unknown'}</span>
+                                    </button>
+                                    <button
+                                        onClick={() => canPhone && setCrmActionSheet({ type: 'phone', value: crmPhone })}
+                                        disabled={!canPhone}
+                                        className={`w-full flex items-center gap-2 text-[10px] xl:text-xs font-semibold rounded-lg px-1.5 py-1 transition-all ${canPhone ? 'text-gray-700 dark:text-gray-200 hover:bg-white dark:hover:bg-white/5 hover:shadow-sm cursor-pointer' : 'text-gray-400 dark:text-gray-500 cursor-not-allowed'}`}
+                                    >
+                                        <PhoneIcon className="w-3.5 h-3.5 text-gray-400 shrink-0"/>
+                                        <span className="truncate">{crmPhone || 'Unknown'}</span>
+                                    </button>
                                 </div>
                                 <button onClick={() => { setEditCrmName(selectedConversation.contactName); setEditCrmEmail(selectedConversation.email || ''); setEditCrmPhone(hydratedProfile?.phone || selectedConversation.phone || ''); setEditCrmLocation(hydratedProfile?.location || selectedConversation.location || ''); setIsEditingCrm(true); }} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-[9px] font-black uppercase tracking-widest hover:shadow-md transition-all"><EditIcon className="w-3 h-3" /> Edit Info</button>
+                                        </>
+                                    );
+                                })()}
                             </>
                         )}
                     </div>
                     <div className="flex bg-gray-50 dark:bg-white/5 p-1 rounded-t-xl border-b border-gray-100 dark:border-white/5 sticky top-0 z-10">
-                        <button onClick={() => setActiveContactTab('history')} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all flex items-center justify-center gap-1.5 ${activeContactTab === 'history' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}><MessageSquareIcon className="w-3 h-3" /> History</button>
-                        <button onClick={() => setActiveContactTab('bookings')} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all flex items-center justify-center gap-1.5 ${activeContactTab === 'bookings' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}><CalendarIcon className="w-3 h-3" /> Bookings</button>
-                        <button onClick={() => setActiveContactTab('notes')} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all flex items-center justify-center gap-1.5 ${activeContactTab === 'notes' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}><NoteIcon className="w-3 h-3" /> Notes</button>
+                        <button onClick={() => setActiveContactTab('history')} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all flex items-center justify-center gap-1.5 ${activeContactTab === 'history' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}><MessageSquareIcon className="w-3 h-3" /> <span className="hidden xl:inline">History</span></button>
+                        <button onClick={() => setActiveContactTab('bookings')} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all flex items-center justify-center gap-1.5 ${activeContactTab === 'bookings' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}><CalendarIcon className="w-3 h-3" /> <span className="hidden xl:inline">Bookings</span></button>
+                        <button onClick={() => setActiveContactTab('notes')} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all flex items-center justify-center gap-1.5 ${activeContactTab === 'notes' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}><NoteIcon className="w-3 h-3" /> <span className="hidden xl:inline">Notes</span></button>
+                        <button onClick={() => setActiveContactTab('timeline')} title="Message Timeline" className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all flex items-center justify-center gap-1.5 ${activeContactTab === 'timeline' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}>⏱ <span className="hidden xl:inline">Timeline</span></button>
                     </div>
                     <div className="flex-1 overflow-y-auto p-5 space-y-6">
                         {activeContactTab === 'history' && (
@@ -881,6 +1497,48 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                 {!selectedConversation.notes && <p className="text-center text-[10px] uppercase font-bold text-gray-400 pt-4">No Notes Yet</p>}
                             </div>
                         )}
+                        {activeContactTab === 'timeline' && (
+                            <div className="space-y-1 animate-in fade-in duration-300">
+                                <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-3">Message Flow — {selectedConversation.messages.length} event{selectedConversation.messages.length !== 1 ? 's' : ''}</p>
+                                {selectedConversation.messages.length === 0 && (
+                                    <p className="text-center text-[10px] uppercase font-bold text-gray-400 py-6">No messages yet</p>
+                                )}
+                                <div className="relative">
+                                    <div className="absolute left-4 top-0 bottom-0 w-px bg-gray-200 dark:bg-white/10" />
+                                    <div className="space-y-3">
+                                        {selectedConversation.messages.map((msg, idx) => {
+                                            const isUser = msg.role === 'user';
+                                            const isNote = msg.type === 'note';
+                                            const isSystem = msg.role === 'system';
+                                            const isPending = (msg as any).pending === true;
+                                            const dotColor = isNote ? 'bg-yellow-400' : isUser ? 'bg-indigo-500' : isSystem ? 'bg-gray-400' : 'bg-emerald-500';
+                                            const roleLabel = isNote ? 'Note' : isUser ? 'User' : isSystem ? 'System' : 'Agent';
+                                            const roleColor = isNote ? 'text-yellow-600 dark:text-yellow-400' : isUser ? 'text-indigo-600 dark:text-indigo-400' : isSystem ? 'text-gray-500 dark:text-gray-400' : 'text-emerald-600 dark:text-emerald-400';
+                                            return (
+                                                <div key={msg.id || idx} className="flex items-start gap-3 pl-2">
+                                                    <div className={`w-5 h-5 rounded-full ${dotColor} flex items-center justify-center shrink-0 mt-0.5 z-10 ring-2 ring-white dark:ring-[#0F1115] shadow-sm ${isPending ? 'opacity-50' : ''}`}>
+                                                        <span className="text-white text-[7px] font-black">{roleLabel[0]}</span>
+                                                    </div>
+                                                    <div className="flex-1 min-w-0">
+                                                        <div className="flex items-center gap-2 flex-wrap">
+                                                            <span className={`text-[9px] font-black uppercase tracking-widest ${roleColor}`}>{roleLabel}</span>
+                                                            <span className="text-[8px] text-gray-400 font-bold">{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                                                            {isPending && (
+                                                                <span className="text-[8px] font-black text-amber-500 uppercase tracking-widest flex items-center gap-0.5">
+                                                                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse inline-block" />
+                                                                    Pending
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <p className={`text-[10px] font-medium leading-relaxed mt-0.5 line-clamp-2 ${isPending ? 'opacity-60' : ''} ${isNote ? 'text-yellow-800 dark:text-yellow-200 italic' : 'text-gray-700 dark:text-gray-300'}`}>{msg.text}</p>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </aside>
             )}
@@ -889,6 +1547,76 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                 <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/90 backdrop-blur-2xl p-4 animate-in fade-in duration-300">
                     <div className="bg-white dark:bg-[#0B0C10] w-full max-w-md rounded-[48px] shadow-[0_40px_100px_rgba(239,68,68,0.3)] border-2 border-red-500/40 p-10 relative overflow-hidden text-center">
                         <div className="relative z-10"><div className="w-24 h-24 bg-red-500/10 rounded-full flex items-center justify-center mx-auto mb-8 text-red-500 border-2 border-red-500/20"><AlertTriangleIcon className="w-12 h-12" /></div><h3 className="text-3xl font-black text-gray-900 dark:text-white mb-4 uppercase tracking-tighter">Purge Record?</h3><div className="flex flex-col gap-3"><button onClick={() => handleDeleteConversation(conversationToDelete)} disabled={isDeleting} className="w-full bg-red-600 hover:bg-red-700 text-white font-black py-5 rounded-[24px] transition-all shadow-2xl uppercase tracking-[0.2em] text-xs active:scale-95 disabled:opacity-50 flex items-center justify-center gap-3">{isDeleting ? 'PURGING...' : 'DELETE FOREVER'}</button><button onClick={() => setConversationToDelete(null)} className="w-full text-gray-500 hover:text-gray-900 dark:hover:text-white font-black py-4 rounded-[24px] transition-all text-[10px] uppercase tracking-widest">Cancel</button></div></div>
+                    </div>
+                </div>
+            )}
+
+            {crmActionSheet && (
+                <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => setCrmActionSheet(null)}>
+                    <div className="w-full max-w-sm bg-white dark:bg-[#0B0C10] border border-gray-200 dark:border-white/10 rounded-[28px] p-4 shadow-2xl animate-in slide-in-from-bottom-3 duration-200" onClick={(e) => e.stopPropagation()}>
+                        {(() => {
+                            const rawValue = crmActionSheet.value || '';
+                            const normalizedPhone = rawValue.replace(/[^\d+]/g, '');
+                            const canCall = normalizedPhone.replace(/\D/g, '').length >= 6;
+                            const canEmailCompose = /^\S+@\S+\.\S+$/.test(rawValue.trim());
+                            const canCopy = rawValue.trim().length > 0;
+
+                            return (
+                                <>
+                        <h4 className="text-sm font-black uppercase tracking-wider text-gray-900 dark:text-white mb-1">
+                            {crmActionSheet.type === 'phone' ? 'Phone Actions' : 'Email Actions'}
+                        </h4>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 truncate mb-4">{crmActionSheet.value}</p>
+
+                        <div className="space-y-2">
+                            {crmActionSheet.type === 'phone' ? (
+                                <>
+                                    <button
+                                        onClick={() => handleCrmPhoneAction('call')}
+                                        disabled={!canCall}
+                                        className={`w-full rounded-xl py-2.5 text-[10px] font-black uppercase tracking-widest transition-colors ${canCall ? 'bg-indigo-600 text-white hover:bg-indigo-700' : 'bg-gray-200 dark:bg-white/10 text-gray-400 dark:text-gray-500 cursor-not-allowed'}`}
+                                    >
+                                        Call Now
+                                    </button>
+                                    <button
+                                        onClick={() => handleCrmPhoneAction('copy')}
+                                        disabled={!canCopy}
+                                        className={`w-full rounded-xl py-2.5 text-[10px] font-black uppercase tracking-widest transition-colors ${canCopy ? 'bg-gray-100 dark:bg-white/5 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-white/10' : 'bg-gray-200 dark:bg-white/10 text-gray-400 dark:text-gray-500 cursor-not-allowed'}`}
+                                    >
+                                        Copy Number
+                                    </button>
+                                </>
+                            ) : (
+                                <>
+                                    <button
+                                        onClick={() => handleCrmEmailAction('compose')}
+                                        disabled={!canEmailCompose}
+                                        className={`w-full rounded-xl py-2.5 text-[10px] font-black uppercase tracking-widest transition-colors ${canEmailCompose ? 'bg-indigo-600 text-white hover:bg-indigo-700' : 'bg-gray-200 dark:bg-white/10 text-gray-400 dark:text-gray-500 cursor-not-allowed'}`}
+                                    >
+                                        Send Email
+                                    </button>
+                                    <button
+                                        onClick={() => handleCrmEmailAction('copy')}
+                                        disabled={!canCopy}
+                                        className={`w-full rounded-xl py-2.5 text-[10px] font-black uppercase tracking-widest transition-colors ${canCopy ? 'bg-gray-100 dark:bg-white/5 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-white/10' : 'bg-gray-200 dark:bg-white/10 text-gray-400 dark:text-gray-500 cursor-not-allowed'}`}
+                                    >
+                                        Copy Email
+                                    </button>
+                                </>
+                            )}
+                            <button onClick={() => setCrmActionSheet(null)} className="w-full rounded-xl text-gray-500 dark:text-gray-400 py-2 text-[10px] font-black uppercase tracking-widest hover:text-gray-900 dark:hover:text-white transition-colors">Cancel</button>
+                        </div>
+                                </>
+                            );
+                        })()}
+                    </div>
+                </div>
+            )}
+
+            {crmActionFeedback && (
+                <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[1100] pointer-events-none">
+                    <div className="px-4 py-2 rounded-xl bg-gray-900 text-white text-[10px] font-black uppercase tracking-widest shadow-2xl dark:bg-white dark:text-gray-900 animate-in fade-in zoom-in-95 duration-200">
+                        {crmActionFeedback}
                     </div>
                 </div>
             )}
@@ -924,6 +1652,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                     </div>
                 </div>
             )}
+            </div>{/* end flex-1 content wrapper */}
         </div>
     );
 };

@@ -1,0 +1,93 @@
+/* ═══════════════════════════════════════════════════════════════
+   Animations — @keyframes + Utility Classes
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── Skeleton shimmer ── */
+@keyframes shimmer {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX( 100%); }
+}
+
+/* ── Modal backdrop ── */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* ── Modal panel spring entry ── */
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0)     scale(1);   }
+}
+
+/* ── Spring pop (toasts, badges) ── */
+@keyframes springPop {
+  0%   { transform: scale(0.85); opacity: 0; }
+  70%  { transform: scale(1.04); opacity: 1; }
+  100% { transform: scale(1);    opacity: 1; }
+}
+.animate-spring-pop { animation: springPop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+/* ── Scale-in (dropdowns, menus) ── */
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.9); }
+  to   { opacity: 1; transform: scale(1);   }
+}
+.scale-in { animation: scaleIn 0.2s ease-out both; }
+
+/* ── Gradient shift (hero, CTA backgrounds) ── */
+@keyframes gradient {
+  0%,  100% { background-position: 0%   50%; }
+  50%        { background-position: 100% 50%; }
+}
+.animate-gradient {
+  background-size: 200% 200%;
+  animation: gradient 3s ease infinite;
+}
+
+/* ── Slide-in from bottom (mobile sheets) ── */
+@keyframes slideInFromBottom {
+  from { transform: translateY(100%); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+.animate-slide-in-bottom {
+  animation: slideInFromBottom 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+/* ── Pulse ring (live indicators) ── */
+@keyframes pulseRing {
+  0%   { box-shadow: 0 0 0 0   rgba(99, 102, 241, 0.4); }
+  70%  { box-shadow: 0 0 0 8px rgba(99, 102, 241, 0);   }
+  100% { box-shadow: 0 0 0 0   rgba(99, 102, 241, 0);   }
+}
+.animate-pulse-ring { animation: pulseRing 1.5s ease-out infinite; }
+
+/* ── Bounce-in (notification dot) ── */
+@keyframes bounceIn {
+  0%   { transform: scale(0);    opacity: 0; }
+  60%  { transform: scale(1.2);  opacity: 1; }
+  100% { transform: scale(1);    opacity: 1; }
+}
+.animate-bounce-in { animation: bounceIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+/* ── Launcher pulse animations ── */
+@keyframes pulseLauncherBtn {
+  0%   { box-shadow: 0 0 0 0    rgba(99, 102, 241, 0.55); }
+  70%  { box-shadow: 0 0 0 12px rgba(99, 102, 241, 0); }
+  100% { box-shadow: 0 0 0 0    rgba(99, 102, 241, 0); }
+}
+.animate-pulse-launcher-btn { animation: pulseLauncherBtn 2s ease-out infinite; }
+
+@keyframes pulseBlueGlow {
+  0%,100% { box-shadow: 0 0 10px 4px rgba(99, 102, 241, 0.7); }
+  50%      { box-shadow: 0 0 22px 8px rgba(99, 102, 241, 0.2); }
+}
+.animate-pulse-blue-glow { animation: pulseBlueGlow 1.4s ease-in-out infinite; }
+
+/* ── Floating particle (orbit vibration around launcher) ── */
+@keyframes floatParticle {
+  0%,100% { transform: translateY(0px)   scale(1);   opacity: var(--fp-opacity, 0.7); }
+  33%      { transform: translateY(-6px)  scale(1.4); opacity: calc(var(--fp-opacity, 0.7) * 0.4); }
+  66%      { transform: translateY(3px)   scale(0.7); opacity: calc(var(--fp-opacity, 0.7) * 0.8); }
+}
+.animate-float-particle { animation: floatParticle 2s ease-in-out infinite; }

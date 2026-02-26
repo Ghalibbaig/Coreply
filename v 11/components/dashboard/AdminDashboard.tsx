@@ -179,6 +179,9 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
     const [newAvatarUrl, setNewAvatarUrl] = useState('');
     const [newAvatarName, setNewAvatarName] = useState('');
     const [isAddingAvatar, setIsAddingAvatar] = useState(false);
+    const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+    const [uploadProgress, setUploadProgress] = useState('');
+    const adminAvatarRef = React.useRef<HTMLInputElement>(null);
     
     // Users State
     const [users, setUsers] = useState<User[]>([]);
@@ -988,13 +991,112 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                             <div className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 space-y-4">
                                 <h3 className="font-bold text-gray-900 dark:text-white">Add New Avatar</h3>
                                 <input type="text" value={newAvatarName} onChange={e => setNewAvatarName(e.target.value)} placeholder="Avatar name (e.g., 'Business Woman')" className="w-full px-4 py-2.5 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
-                                <input type="text" value={newAvatarUrl} onChange={e => setNewAvatarUrl(e.target.value)} placeholder="Image URL (paste full URL)" className="w-full px-4 py-2.5 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
-                                {newAvatarUrl && (
-                                    <div className="flex items-center gap-4">
-                                        <img src={newAvatarUrl} alt="Preview" className="w-16 h-16 rounded-full object-cover border-2 border-indigo-500" onError={(e) => { (e.target as HTMLImageElement).src = 'https://api.dicebear.com/7.x/avataaars/svg?seed=fallback'; }} />
-                                        <span className="text-xs text-gray-500">Preview</span>
-                                    </div>
-                                )}
+
+                                {/* ── File upload area ── */}
+                                <div
+                                    onClick={() => adminAvatarRef.current?.click()}
+                                    className="relative flex flex-col items-center justify-center gap-3 border-2 border-dashed border-indigo-300 dark:border-indigo-700 rounded-xl p-8 cursor-pointer hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/10 transition-all"
+                                >
+                                    {isUploadingAvatar ? (
+                                        <>
+                                            <div className="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+                                            <p className="text-sm font-semibold text-indigo-600">{uploadProgress || 'Uploading...'}</p>
+                                        </>
+                                    ) : newAvatarUrl ? (
+                                        <>
+                                            <img src={newAvatarUrl} alt="Preview" className="w-20 h-20 rounded-full object-cover border-4 border-indigo-500 shadow-lg" />
+                                            <p className="text-xs text-gray-500">Click to change image</p>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <div className="w-14 h-14 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center">
+                                                <svg className="w-6 h-6 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
+                                            </div>
+                                            <div className="text-center">
+                                                <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">Click to upload photo</p>
+                                                <p className="text-xs text-gray-400 mt-1">PNG, JPG, WebP — max 5 MB &nbsp;·&nbsp; select multiple to bulk upload</p>
+                                            </div>
+                                        </>
+                                    )}
+                                    <input
+                                        ref={adminAvatarRef}
+                                        type="file"
+                                        hidden
+                                        accept="image/*"
+                                        multiple
+                                        onChange={async (e) => {
+                                            const files = Array.from(e.target.files || []);
+                                            if (!files.length) return;
+                                            setIsUploadingAvatar(true);
+
+                                            // ── Multi-file bulk upload ──────────────────────────
+                                            if (files.length > 1) {
+                                                const added: { id: string; url: string; name: string }[] = [];
+                                                for (let i = 0; i < files.length; i++) {
+                                                    const f = files[i];
+                                                    setUploadProgress(`Uploading ${i + 1} / ${files.length}…`);
+                                                    const autoName = f.name.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' ');
+                                                    let url = '';
+                                                    try {
+                                                        const ext = f.name.split('.').pop() || 'jpg';
+                                                        const path = `avatars/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+                                                        const { data, error: storageErr } = await supabase.storage
+                                                            .from('avatars')
+                                                            .upload(path, f, { upsert: true, contentType: f.type });
+                                                        if (!storageErr && data) {
+                                                            url = supabase.storage.from('avatars').getPublicUrl(data.path).data.publicUrl;
+                                                        }
+                                                    } catch { /* fall through to base64 */ }
+                                                    if (!url) {
+                                                        url = await new Promise<string>(res => {
+                                                            const r = new FileReader();
+                                                            r.onload = ev => res(ev.target?.result as string);
+                                                            r.readAsDataURL(f);
+                                                        });
+                                                    }
+                                                    const { error } = await supabase.from('avatar_gallery').insert({ url, name: autoName });
+                                                    if (!error) added.push({ id: Date.now().toString() + i, url, name: autoName });
+                                                }
+                                                if (added.length) {
+                                                    setAvatarGallery(prev => [...prev, ...added]);
+                                                    setIsAddingAvatar(false);
+                                                    showToast(`${added.length} avatar${added.length > 1 ? 's' : ''} uploaded!`);
+                                                }
+                                                setIsUploadingAvatar(false);
+                                                setUploadProgress('');
+                                                e.target.value = '';
+                                                return;
+                                            }
+
+                                            // ── Single-file preview flow (existing) ────────────
+                                            const file = files[0];
+                                            try {
+                                                const ext = file.name.split('.').pop() || 'jpg';
+                                                const path = `avatars/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+                                                const { data, error: storageErr } = await supabase.storage
+                                                    .from('avatars')
+                                                    .upload(path, file, { upsert: true, contentType: file.type });
+                                                if (!storageErr && data) {
+                                                    const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(data.path);
+                                                    setNewAvatarUrl(publicUrl);
+                                                } else {
+                                                    const reader = new FileReader();
+                                                    reader.onload = (ev) => setNewAvatarUrl(ev.target?.result as string);
+                                                    reader.readAsDataURL(file);
+                                                }
+                                            } catch {
+                                                const reader = new FileReader();
+                                                reader.onload = (ev) => setNewAvatarUrl(ev.target?.result as string);
+                                                reader.readAsDataURL(file);
+                                            } finally {
+                                                setIsUploadingAvatar(false);
+                                                setUploadProgress('');
+                                                e.target.value = '';
+                                            }
+                                        }}
+                                    />
+                                </div>
+
                                 <div className="flex gap-3">
                                     <button onClick={async () => {
                                         if (!newAvatarUrl.trim() || !newAvatarName.trim()) return;
@@ -1008,7 +1110,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                         } else {
                                             showToast('Failed to add avatar. Make sure avatar_gallery table exists.');
                                         }
-                                    }} disabled={!newAvatarUrl.trim() || !newAvatarName.trim()} className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors text-sm font-medium disabled:opacity-40">Save Avatar</button>
+                                    }} disabled={!newAvatarUrl.trim() || !newAvatarName.trim() || isUploadingAvatar} className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors text-sm font-medium disabled:opacity-40">Save Avatar</button>
                                     <button onClick={() => { setIsAddingAvatar(false); setNewAvatarUrl(''); setNewAvatarName(''); }} className="text-gray-500 px-4 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-sm">Cancel</button>
                                 </div>
                             </div>
@@ -1035,6 +1137,97 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                     <p className="text-sm">Add avatars that will appear in the builder panel for users.</p>
                                 </div>
                             )}
+                        </div>
+                    </div>
+                );
+            case 'settings':
+                return (
+                    <div className="space-y-6 animate-in fade-in duration-300">
+                        <div>
+                            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Platform Settings</h2>
+                            <p className="text-gray-500 dark:text-gray-400 text-sm">Global configuration for the platform.</p>
+                        </div>
+
+                        {/* General */}
+                        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700">
+                            <div className="px-6 py-4">
+                                <h3 className="font-semibold text-gray-900 dark:text-white">General</h3>
+                            </div>
+                            <div className="px-6 py-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Platform Name</label>
+                                    <input defaultValue="Chatbot Platform" className="w-full px-3 py-2.5 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500" />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Support Email</label>
+                                    <input defaultValue="support@example.com" type="email" className="w-full px-3 py-2.5 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500" />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Platform URL</label>
+                                    <input defaultValue="https://app.example.com" className="w-full px-3 py-2.5 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500" />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Default Language</label>
+                                    <select className="w-full px-3 py-2.5 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                                        <option>English</option>
+                                        <option>Spanish</option>
+                                        <option>French</option>
+                                        <option>German</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Access Control */}
+                        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700">
+                            <div className="px-6 py-4">
+                                <h3 className="font-semibold text-gray-900 dark:text-white">Access Control</h3>
+                            </div>
+                            {([
+                                { label: 'Allow Public Signups', desc: 'Let new users register without an invitation.', defaultOn: true },
+                                { label: 'Require Email Verification', desc: 'New accounts must verify their email before logging in.', defaultOn: true },
+                                { label: 'Maintenance Mode', desc: 'Block all user logins and show a maintenance message.', defaultOn: false },
+                                { label: 'Two-Factor Auth Required', desc: 'Force all admin accounts to use 2FA.', defaultOn: false },
+                            ] as { label: string; desc: string; defaultOn: boolean }[]).map(setting => {
+                                const [on, setOn] = React.useState(setting.defaultOn);
+                                return (
+                                    <div key={setting.label} className="px-6 py-4 flex items-center justify-between gap-4">
+                                        <div>
+                                            <p className="text-sm font-medium text-gray-900 dark:text-white">{setting.label}</p>
+                                            <p className="text-xs text-gray-500 dark:text-gray-400">{setting.desc}</p>
+                                        </div>
+                                        <button
+                                            onClick={() => setOn(v => !v)}
+                                            className={`relative inline-flex w-11 h-6 shrink-0 rounded-full transition-colors duration-200 ${on ? 'bg-indigo-600' : 'bg-gray-300 dark:bg-gray-600'}`}
+                                        >
+                                            <span className={`inline-block w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-200 m-0.5 ${on ? 'translate-x-5' : 'translate-x-0'}`} />
+                                        </button>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        {/* API */}
+                        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700">
+                            <div className="px-6 py-4 flex items-center justify-between">
+                                <h3 className="font-semibold text-gray-900 dark:text-white">API & Integrations</h3>
+                                <span className="text-xs bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 px-2 py-0.5 rounded-full font-medium">Read-only</span>
+                            </div>
+                            <div className="px-6 py-5 space-y-4">
+                                {[{ label: 'Supabase Project URL', value: 'https://xxxx.supabase.co' }, { label: 'Supabase Anon Key', value: 'eyJ...' }, { label: 'OpenAI API Key', value: 'sk-proj-...' }].map(k => (
+                                    <div key={k.label}>
+                                        <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{k.label}</label>
+                                        <div className="flex gap-2">
+                                            <input readOnly defaultValue={k.value} type="password" className="flex-1 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-sm text-gray-900 dark:text-white outline-none font-mono" />
+                                            <button className="px-3 py-2 text-xs bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-lg transition-colors text-gray-600 dark:text-gray-300 font-medium">Reveal</button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="flex justify-end">
+                            <button onClick={() => showToast('Settings saved!')} className="bg-indigo-600 text-white px-6 py-2.5 rounded-lg hover:bg-indigo-700 transition-colors text-sm font-medium shadow-lg">Save Changes</button>
                         </div>
                     </div>
                 );

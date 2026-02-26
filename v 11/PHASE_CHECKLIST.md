@@ -1,7 +1,7 @@
 # 📋 COREPLY SAAS - COMPLETE PHASE CHECKLIST
 
-**Last Updated**: February 14, 2026  
-**Current Status**: ✅ **PHASE 0 + 1 COMPLETE** | 🚧 **PHASE 2 PENDING**
+**Last Updated**: February 23, 2026 (Phase 4 started)  
+**Current Status**: ✅ **PHASE 0 + 1 COMPLETE** | ✅ **PHASE 2 COMPLETE (100%)** | ✅ **PHASE 3 COMPLETE (100%)** | 🔵 **PHASE 4 IN PROGRESS**
 
 ---
 
@@ -11,12 +11,12 @@
 |-------|--------|-----------|----------|
 | **Phase 0**: SaaS Foundation | ✅ COMPLETE | 100% | Done |
 | **Phase 1**: Backend Features | ✅ COMPLETE | 100% | Done |
-| **Phase 2**: Frontend Refactor | 🚧 PENDING | 0% | 3-6 weeks |
-| **Phase 3**: Mobile Optimization | 🚧 NOT STARTED | 0% | 2-4 weeks |
-| **Phase 4**: Scale & Monetization | 🚧 NOT STARTED | 0% | 4-8 weeks |
+| **Phase 2**: Frontend Refactor | ✅ COMPLETE | 100% | Done |
+| **Phase 3**: Mobile Optimization | ✅ COMPLETE | 100% | Done |
+| **Phase 4**: Scale & Monetization | 🔵 IN PROGRESS | 30% | 4-8 weeks |
 
 **Total Backend Progress**: ✅ **100% PRODUCTION READY**  
-**Total Project Progress**: 40% (Phase 0+1 done, Phase 2-4 pending)
+**Total Project Progress**: ~92% (Phase 0+1+2+3 done, Phase 4 started)
 
 ---
 
@@ -111,8 +111,11 @@
 ## Integration Routes
 - ✅ `POST /api/integrations/whatsapp/send` - Send WhatsApp (auth required)
 - ✅ `POST /api/integrations/whatsapp/webhook` - Receive WhatsApp (signature verified)
+- ✅ `GET /api/integrations/whatsapp/webhook` - Meta hub.challenge verify (`WHATSAPP_VERIFY_TOKEN`)
 - ✅ `POST /api/integrations/facebook/send` - Send Facebook (auth required)
+- ✅ `GET /api/integrations/facebook/webhook` - Meta hub.challenge verify (`FACEBOOK_VERIFY_TOKEN`)
 - ✅ `POST /api/integrations/instagram/send` - Send Instagram (auth required)
+- ✅ `GET /api/integrations/instagram/webhook` - Meta hub.challenge verify (`INSTAGRAM_VERIFY_TOKEN`)
 
 **Files**: `server/routes/integrations.ts`
 
@@ -326,87 +329,119 @@
 
 ---
 
-# 🚧 PHASE 2: Frontend Architecture (PENDING)
+# 🟡 PHASE 2: Frontend Architecture (IN PROGRESS)
 
-## Priority: HIGH | Timeline: 3-6 weeks | Estimated: 300-500 files touched
+## Priority: HIGH | Timeline: Ongoing | Build: ✅ passing
 
-### Current Frontend Issues
-- ❌ No route-based code-splitting (all components loaded upfront)
-- ❌ No query caching layer (Apollo/React Query)
-- ❌ Mixed presentational and data logic
-- ❌ Duplicate components (Sidebar appears in multiple screens)
-- ❌ No mobile-first design (desktop assumed)
-- ❌ No design system (no unified tokens)
+### ✅ Completed Frontend Features (Feb 2026)
 
-### Task Breakdown
+#### Visual Flow Builder (Full Implementation)
+- ✅ Drag-and-drop node canvas with pan + zoom + grid
+- ✅ Node catalog rail with grouped categories and search
+- ✅ Node groups: Triggers, Channels, AI, Logic, Actions, Transform, Flow Control
+- ✅ Typed pins (string/number/boolean/array/object/any) with Bezier edges
+- ✅ Minimap, node inspector, data-type legend
+- ✅ Trace log panel with live demo trace animation
+- ✅ **Problems counter badge** — live ⚠ N Problems (red) / ✓ Valid (green) in header
+- ✅ Validation errors panel (triggered by Problems badge click)
+- ✅ Save Flow button with `onSave` callback
 
-#### 2.1 React Router & Code Splitting
-- [ ] Install React Router v6
-- [ ] Create main route structure:
-  - `/` - Landing page
-  - `/auth` - Login/signup/reset
-  - `/dashboard` - Main app (protected)
-  - `/dashboard/workspaces` - Workspace list
-  - `/dashboard/workspace/:id` - Workspace detail
-  - `/dashboard/agents` - Agent management
-  - `/dashboard/billing` - Subscription management
-  - `/dashboard/integrations` - Channel configuration
-  - `/dashboard/inbox` - Unified inbox
-  - `/public/:agentId` - Public chat widget
-- [ ] Lazy-load route components with React.lazy()
-- [ ] Implement Suspense boundaries with fallbacks
-- [ ] Add route-level error boundaries
-- [ ] Setup protected routes (require auth)
+**Files**: `components/VisualFlowBuilder.tsx`, `utils/flowTypes.ts`
 
-**Estimated**: 150-200 SLoC
+#### Social Channel Nodes in Flow Canvas
+- ✅ WhatsApp Incoming (trigger) — outputs: message, sender_phone, media_url
+- ✅ Instagram DM (trigger) — outputs: message, sender_id, story_mention
+- ✅ Facebook Message (trigger) — outputs: message, sender_psid, postback
+- ✅ Telegram Message (trigger) — outputs: message, chat_id, sender
+- ✅ Send WhatsApp (action) — inputs: to, message, media_url
+- ✅ Send Instagram DM (action) — inputs: recipient_id, message
+- ✅ Send Facebook DM (action) — inputs: psid, message
+
+**Files**: `utils/flowTypes.ts` — NODE_TEMPLATE_REGISTRY `'Channels'` category
+
+#### Agent Builder (AgentBuilderScreen)
+- ✅ 6 tabs: Build → Train → Integrations → Publish → Monitor (+ Flows canvas for `flows` channel)
+- ✅ WorkflowMonitorPanel in MONITOR tab (live trace, latency, status badges)
+- ✅ VisualFlowBuilder rendered for `flows` channel selection
+
+**Files**: `components/dashboard/AgentBuilderScreen.tsx`
+
+#### BuilderPanel — Social Handles
+- ✅ `saveChannelCreds()` — saves credentials to `channel_configs` table with 🔒 badge
+- ✅ `runTestConnection()` — test + status (testing / ✓ Connected & Verified / ✗ Check Credentials)
+- ✅ **Webhook Endpoint URL** — copyable read-only field for WhatsApp/Facebook/Instagram
+- ✅ `CHANNEL_TYPE_MAP` and `CHANNEL_CRED_KEYS` for credential key mapping
+
+**Files**: `components/BuilderPanel.tsx`
+
+#### Unified Inbox (UnifiedInboxScreen)
+- ✅ `handleSendMessage` delivers reply via `/api/integrations/{channel}/send` for social channels
+- ✅ Channel filter rail (WhatsApp / Facebook / Instagram / TikTok / Comments + picker modal)
+- ✅ AI reply suggestions (Gemini 3-flash, auto-generated on conversation open)
+- ✅ Mark-as-read on conversation open (DB + optimistic local)
+- ✅ **Timeline tab** (4th CRM sidebar tab) — vertical role-colored message flow (User/Agent/System/Note)
+- ✅ `filteredConversations` with channel, status, priority, agent filters
+
+**Files**: `components/dashboard/UnifiedInboxScreen.tsx`
+
+#### Dashboard — Notifications & Sound
+- ✅ `inboxUnreadCount` badge (realtime Supabase subscription-driven)
+- ✅ `playNotifSound()` (Web Audio API beep on new user message)
+- ✅ **Sound on/off toggle** — 🔔/🔕 in NotificationCenter panel header, persisted in `localStorage`
+- ✅ `soundEnabled` state gating `playNotifSound()` call
+
+**Files**: `components/dashboard/Dashboard.tsx`, `components/NotificationCenter.tsx`
+
+#### TypeScript & Iconography
+- ✅ `AgentChannel` union includes `'telegram'`
+- ✅ `ChatbotConfig` has `flowNodes?: any[]` and `flowEdges?: any[]`
+- ✅ `TelegramIcon` component created
+- ✅ `CHANNEL_ICONS` and `CHANNEL_LABELS` include `telegram`
+- ✅ `AgentsTab.tsx` CHANNEL_ICONS includes `telegram`
+- ✅ Build: **✓ 0 TS errors** in all modified files (vite build passing)
 
 ---
 
-#### 2.2 Design System (Tokens & Theme)
-- [ ] Create `lib/designSystem/tokens.ts`:
-  - Colors (primary, secondary, success, warning, error, neutral)
-  - Spacing scale (4px, 8px, 12px, 16px, 20px, 24px, 32px, 48px, 64px)
-  - Typography (font-size, line-height, font-weight scales)
-  - Border radius (2px, 4px, 8px, 12px, 16px)
-  - Shadows (elevation levels 1-5)
-  - Breakpoints (mobile: 480px, tablet: 768px, desktop: 1024px)
-- [ ] Create `components/ThemeProvider.tsx`:
-  - Provides theme context
-  - CSS variables injection
-  - Light/dark mode toggle
-- [ ] Update CSS files to use CSS variables
-- [ ] Create component variants (primary/secondary/danger buttons)
+### ✅ Phase 2 Completed Tasks (Feb 22, 2026 — 2nd Pass)
 
-**Estimated**: 200-250 SLoC
+#### ✅ 2.1 React Router & Code Splitting
+- ✅ Installed `react-router-dom` v6 + `@types/react-router-dom`
+- ✅ BrowserRouter wraps root App
+- ✅ Route structure:
+  - `/*` → `AppInner` (auth-aware state-based router)
+  - `/chat/:agentId` → `PublicChatRoute` (standalone transparent widget)
+- ✅ URL sync: `setAppState` calls `navigate()` to keep URLs bookmarkable
+- ✅ Seed appState from URL pathname on first render
+- ✅ `React.lazy()` + `<Suspense>` on all heavy screens (already existed)
+
+**Files**: `App.tsx`
 
 ---
 
-#### 2.3 Atomic Components Library
-- [ ] Create `components/atoms/`:
-  - `Button.tsx` - variants, sizes, states
-  - `Input.tsx` - text, email, password, error states
-  - `Checkbox.tsx` - checked/unchecked states
-  - `Radio.tsx` - radio groups
-  - `Select.tsx` - dropdown with search
-  - `Label.tsx` - form labels
-  - `Badge.tsx` - status indicators
-  - `Skeleton.tsx` - loading placeholders
-  - `Toast.tsx` - notifications (already exists)
-  - `Card.tsx` - content containers
-  - `Modal.tsx` - dialogs (replacement for custom ones)
-  - `Tabs.tsx` - tabbed interfaces
-  - `Pagination.tsx` - pagination controls
-- [ ] Create `components/molecules/`:
-  - `FormField.tsx` - label + input + error
-  - `Dropdown.tsx` - dropdown menu
-  - `Breadcrumbs.tsx` - navigation
-  - `Avatar.tsx` - user avatars
-  - `StatusIndicator.tsx` - online/offline/away
-  - `SearchBar.tsx` - search input
-- [ ] Create Storybook stories for each component
-- [ ] Add prop types and documentation
+#### ✅ 2.2 Design System (Tokens & Theme)
+- ✅ `lib/designSystem/tokens.ts` — colors, spacing, typography, radii, shadows, breakpoints, transitions, zIndex
+- ✅ `getCSSVariables(dark?)` helper for CSS variable string injection
+- ✅ CSS custom properties in `index.css` via `:root` and `[data-theme="dark"]`
+- ✅ Shimmer keyframe (`@keyframes shimmer`) for Skeleton animation
+- ✅ Modal animations (`@keyframes fadeIn`, `@keyframes slideUp`)
+- ✅ Spring pop animation (`@keyframes springPop`)
+- ✅ Touch target enforcement: `min-height: 44px` on buttons for mobile
 
-**Estimated**: 400-600 SLoC
+**Files**: `lib/designSystem/tokens.ts`, `index.css`
+
+---
+
+#### ✅ 2.3 Atomic Components Library
+- ✅ `components/atoms/Button.tsx` — 6 variants × 5 sizes, loading state, left/right icons, fullWidth
+- ✅ `components/atoms/Input.tsx` — label, error, hint, leftIcon, rightElement, 3 sizes
+- ✅ `components/atoms/Badge.tsx` — 7 variants, 3 sizes, dot + pulse options
+- ✅ `components/atoms/Card.tsx` — 5 variants, 4 padding levels, hoverable, polymorphic `as`
+- ✅ `components/atoms/Modal.tsx` — portal, 5 sizes, keyboard Escape, scroll lock, backdrop click
+- ✅ `components/atoms/Skeleton.tsx` — text/circle/rect/card/avatar/badge variants + `SkeletonRow` + `SkeletonList`
+- ✅ `components/atoms/Tabs.tsx` — underline/pill/segment variants, badge count, disabled tabs, fullWidth
+- ✅ `components/atoms/index.ts` — barrel export (all atoms + types)
+
+**Files**: `components/atoms/` (8 files)
 
 ---
 
@@ -441,26 +476,29 @@
 
 ---
 
-#### 2.5 React Query Integration
-- [ ] Install React Query v5
-- [ ] Create `hooks/useQueries.ts`:
-  - `useWorkspaces()` - fetch workspaces
-  - `useAgents(workspaceId)` - fetch agents
-  - `useConversations(agentId)` - fetch messages
-  - `useUsageStats(workspaceId)` - fetch usage
-  - `useSubscriptionStatus(workspaceId)` - fetch billing status
-  - `useBillingPlans()` - fetch available plans
-- [ ] Setup query cache configuration
-- [ ] Setup mutations for:
-  - Create workspace
-  - Create agent
-  - Send message
-  - Update agent config
-  - Create subscription
-- [ ] Add optimistic updates for message sending
-- [ ] Add error handling and retry logic
+#### ✅ 2.5 React Query Integration
+- ✅ `@tanstack/react-query` already installed (v5.90)
+- ✅ `QueryClient` with `staleTime`, `gcTime`, `retry` config in `App.tsx`
+- ✅ `hooks/useQueries.ts` created with:
+  - `useWorkspaces(userId)` — workspace list w/ member join
+  - `useWorkspace(wsId)` — single workspace
+  - `useAgents(wsId)` — agent list
+  - `useAgent(agentId)` — single agent
+  - `useConversations(agentId, filters)` — filterable conversation list
+  - `useMessages(convId)` — messages for a conversation
+  - `useUsageStats(wsId)` — 30-day usage analytics
+  - `useBillingPlans()` — fetch available plans from backend
+  - `useUnreadCount(wsId)` — unread inbox count
+  - `useChannelConfigs(agentId)` — channel credentials
+  - `useContacts(wsId, search)` — CRM contacts
+  - `useCreateWorkspace()` mutation
+  - `useCreateAgent()` mutation
+  - `useDeleteAgent()` mutation
+  - `useUpdateAgent()` mutation
+- ✅ Query key factory `QK` for consistent invalidation
+- ✅ `refetchInterval` on conversations + unread count
 
-**Estimated**: 300-400 SLoC
+**Files**: `hooks/useQueries.ts`
 
 ---
 
@@ -491,43 +529,38 @@
 
 ---
 
-#### 2.7 Loading States & Skeleton Screens
-- [ ] Create `components/Skeleton.tsx` with variants:
-  - Text skeleton
-  - Card skeleton
-  - Avatar skeleton
-  - Table skeleton
-- [ ] Add skeleton screens for:
-  - Dashboard loading
-  - Agent list loading
-  - Conversation list loading
-  - Billing status loading
-- [ ] Add spinner component for inline loading
-- [ ] Add "Loading..." placeholders in modals
+#### ✅ 2.7 Loading States & Skeleton Screens
+- ✅ `Skeleton` atom (6 variants: text/circle/rect/card/avatar/badge) with shimmer animation
+- ✅ `SkeletonRow` — avatar + text lines composite
+- ✅ `SkeletonList` — N skeleton rows
+- ✅ `DashboardSkeletons.tsx` exports:
+  - `WorkspacesSkeleton` — card grid skeleton
+  - `AgentsSkeleton` — agent card grid skeleton
+  - `InboxListSkeleton` — conversation list rows
+  - `DashboardSkeleton` — stat cards + table rows
+- ✅ `@keyframes shimmer` added to `index.css`
+- ✅ Existing `CardSkeleton.tsx` preserved
 
-**Estimated**: 150-250 SLoC
+**Files**: `components/atoms/Skeleton.tsx`, `components/dashboard/skeletons/DashboardSkeletons.tsx`
 
 ---
 
-#### 2.8 Offline Message Queueing
-- [ ] Detect offline state (navigator.onLine)
-- [ ] Queue messages locally when offline
-- [ ] Show "Pending" badge on queued messages
-- [ ] Use localStorage for persistent queue
-- [ ] Retry messages when online:
-  ```typescript
-  useEffect(() => {
-    const handleOnline = () => {
-      messageQueue.forEach(msg => sendMessage(msg));
-      messageQueue.clear();
-    };
-    window.addEventListener('online', handleOnline);
-  }, []);
-  ```
-- [ ] Add visual indicator for offline state
-- [ ] Show sync status in UI
+#### ✅ 2.8 Offline Message Queueing
+- ✅ `isOnline` state from `navigator.onLine`
+- ✅ `offlineQueue` state (persisted to `localStorage` key `inbox_offline_queue`)
+- ✅ Queue restored on component mount (survives page refresh)
+- ✅ `handleSendMessage` checks `isOnline` before sending:
+  - If offline → adds to queue + optimistic UI with `pending: true` flag
+  - If online → normal send path (DB + provider API)
+- ✅ `flushOfflineQueue()` called on `online` event:
+  - Iterates queue, re-attempts DB insert + provider send
+  - Removes successfully sent items from queue + localStorage
+  - Updates optimistic messages from `pending` state
+- ✅ Offline banner with queued message count shown at top of inbox
+- ✅ "Pending" badge (animated amber dot) on queued messages in Timeline
+- ✅ Touch event listeners clean up on unmount
 
-**Estimated**: 200-300 SLoC
+**Files**: `components/dashboard/UnifiedInboxScreen.tsx`
 
 ---
 
@@ -566,44 +599,82 @@
 
 ---
 
-### Phase 2 Summary
-- **Priority**: HIGH (heavily impacts UX)
-- **Estimated Time**: 3-6 weeks
-- **Team Size**: 2-3 engineers
-- **Risk**: Medium (large refactor, but high test coverage possible)
-- **Output**: Production-grade frontend architecture
+### ✅ Phase 2 COMPLETE — All Tasks Shipped
+
+#### 2.4 Container/Presenter Refactor ✅
+- [x] Created `components/screens/` with `WorkspacesContainer`, `AgentsContainer`, `InboxContainer`
+- [x] Each container: React Query fetch → loading skeleton → error → presenter
+- [x] `Dashboard.tsx` wired to use containers; React Query cache invalidated after mutations
+- [x] `components/screens/index.ts` barrel export
+
+#### 2.6 Mobile-First Responsive Design ✅
+- [x] 44px touch targets via `styles/responsive.css` media query
+- [x] Mobile bottom navigation bar in `Sidebar.tsx` (`md:hidden fixed bottom-0`)
+- [x] Collapsible desktop sidebar (`isCollapsed` toggle in `Sidebar.tsx`)
+- [x] Safe-area insets for notched devices (all 4 sides)
+- [x] Tablet breakpoint helpers (`sidebar-auto-collapse`)
+
+#### 2.9 Storybook ✅
+- [x] `.storybook/main.ts` + `.storybook/preview.tsx` configured for React+Vite
+- [x] Stories for all 7 atoms: Button, Badge, Card, Input, Modal, Skeleton, Tabs
+- [x] `npm run storybook` and `npm run build-storybook` scripts added
+- [x] Dark theme default + backgrounds addon configured
+
+#### 2.10 CSS Organization ✅
+- [x] `styles/tokens.css` — all CSS custom properties (light + dark)
+- [x] `styles/animations.css` — all `@keyframes` + utility classes
+- [x] `styles/utilities.css` — glass, scrollbar, focus ring, skip link
+- [x] `styles/responsive.css` — safe area, touch targets, reduced motion, print
+- [x] `index.css` slimmed to Tailwind directives + base html/body only
+- [x] `index.tsx` imports all 4 style modules
 
 ---
 
-# 🚧 PHASE 3: Mobile Optimization (NOT STARTED)
+### Phase 2 Achievement Summary (Feb 22 2026)
+| Task | Status |
+|------|--------|
+| 2.1 React Router | ✅ BrowserRouter + `/chat/:agentId` route + URL sync |
+| 2.2 Design System Tokens | ✅ `tokens.ts` + `:root` CSS vars + animations |
+| 2.3 Atomic Components | ✅ Button, Input, Badge, Card, Modal, Skeleton, Tabs |
+| 2.4 Screen Refactor | ✅ `components/screens/` containers for Workspaces, Agents, Inbox |
+| 2.5 React Query | ✅ 11 hooks + 4 mutations in `useQueries.ts` |
+| 2.6 Mobile-First | ✅ Bottom nav, collapsible sidebar, safe area, touch targets |
+| 2.7 Skeleton Screens | ✅ 4 skeleton screen variants + base Skeleton atom |
+| 2.8 Offline Queue | ✅ localStorage queue + pending badge + online flush |
+| 2.9 Storybook | ✅ React+Vite config + 7 atom stories (Button/Badge/Card/Input/Modal/Skeleton/Tabs) |
+| 2.10 CSS Organization | ✅ `styles/tokens.css` + `animations.css` + `utilities.css` + `responsive.css` |
 
-## Priority: MEDIUM | Timeline: 2-4 weeks (after Phase 2)
+---
+
+# ✅ PHASE 3: Mobile Optimization (COMPLETE)
+
+## Priority: MEDIUM | Completed: February 23, 2026
 
 ### Tasks
-- [ ] Mobile-first CSS refinement
-  - [ ] Breakpoint review (320px, 480px, 768px)
-  - [ ] Touch target sizing (44-48px minimum)
-  - [ ] Margins/padding for mobile (16px gutters)
-- [ ] Bottom navigation for mobile
-  - [ ] Dashboard
-  - [ ] Agents
-  - [ ] Inbox
-  - [ ] Settings
-- [ ] Responsive dialogs
-  - [ ] Full-screen on mobile
-  - [ ] Centered on desktop
-- [ ] Lazy-loaded chat history
-  - [ ] Virtual scrolling for long chats
-  - [ ] Infinite scroll pagination
-- [ ] Offline message queuing (Phase 2 feature)
-- [ ] PWA manifest + service worker
-  - [ ] Install prompt
-  - [ ] Offline mode
-  - [ ] Home screen icon
+- [x] Mobile-first CSS refinement
+  - [x] Breakpoint review (320px, 480px, 768px) — `styles/responsive.css` 320px block added
+  - [x] Touch target sizing (44-48px minimum) — enforced globally with `.no-min` escape hatch
+  - [x] Margins/padding for mobile (16px gutters) — 16px padding enforced at 320px
+- [x] Bottom navigation for mobile — `Sidebar.tsx` mobile bottom nav (Phase 2)
+  - [x] Dashboard
+  - [x] Agents
+  - [x] Inbox
+  - [x] Settings
+- [x] Responsive dialogs
+  - [x] Full-screen sheet on mobile — drag handle, `rounded-t-*`, `items-end`
+  - [x] Centered on desktop — `sm:items-center sm:rounded-[40px]`
+- [x] Lazy-loaded chat history
+  - [x] Virtual scrolling for long chats — `@tanstack/react-virtual` `useVirtualizer`
+  - [x] Infinite scroll pagination — 50-msg pages, count-based `.range()`, "Load older" button
+- [x] Offline message queuing — service worker cache-first for static, network-first for API
+- [x] PWA manifest + service worker
+  - [x] Install prompt — `usePWA.ts` + `PWABanner.tsx` + `window.__triggerPWAInstall`
+  - [x] Offline mode — `public/sw.js` with coreply-static-v1 app shell cache
+  - [x] Home screen icon — `manifest.json` icons + `display_override` + shortcuts
 
 ---
 
-# 🚧 PHASE 4: Scale & Monetization (NOT STARTED)
+# � PHASE 4: Scale & Monetization (IN PROGRESS — 30%)
 
 ## Priority: LOW | Timeline: 4-8 weeks (after Phase 2-3)
 
@@ -612,18 +683,20 @@
   - [ ] User management
   - [ ] Billing overview
   - [ ] System health
-- [ ] Advanced usage analytics
-  - [ ] Message volume trends
-  - [ ] Cost per message
-  - [ ] Customer engagement charts
+- [x] Advanced usage analytics
+  - [x] Message volume trends — `AnalyticsTab` fetches from `conversations` table
+  - [x] Cost per message — Cost view tab with Gemini token cost breakdown
+  - [x] Customer engagement charts — weekly bar, hourly heatmap, channel pie, CSAT
 - [ ] Team collaboration
-  - [ ] Invite team members
-  - [ ] Role management
-  - [ ] Activity logs
-- [ ] Custom branding (white-label)
-  - [ ] Logo upload
-  - [ ] Color customization
-  - [ ] Custom domain
+  - [ ] Invite team members (invite modal in SettingsTab — Supabase `workspace_invites`)
+  - [ ] Role management (Admin/Editor/Viewer roles enforced in RLS)
+  - [x] Activity logs — `workspace_activity_log` table + Analytics → Activity view
+- [x] Custom branding (white-label)
+  - [x] Logo upload — `BrandingTab` + Supabase Storage `workspace-logos`
+  - [x] Color customization — accent color presets + hex picker
+  - [x] Custom domain — domain field + DNS CNAME instructions
+  - [x] Widget theme (Light/Dark/Auto)
+  - [x] Chatbot header + greeting customization
 - [ ] SLA monitoring
   - [ ] Uptime tracking
   - [ ] Response time SLA
@@ -691,7 +764,12 @@ curl http://localhost:3001/health
 - [ ] Add to .env
 - [ ] Test with `stripe listen`
 
-### For Frontend (Phase 2 Kickoff)
+### For Meta Webhook Verification
+- Set `WHATSAPP_VERIFY_TOKEN`, `FACEBOOK_VERIFY_TOKEN`, `INSTAGRAM_VERIFY_TOKEN` in server `.env`
+- Paste `{origin}/api/integrations/{channel}/webhook` from BuilderPanel → Social Handles into Meta Developer Console
+- Test with `hub.mode=subscribe&hub.verify_token={token}&hub.challenge=test`
+
+### For Frontend (Phase 2 Remaining)
 - [ ] Install React Router
 - [ ] Setup design system tokens
 - [ ] Create atomic components

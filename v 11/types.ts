@@ -74,6 +74,10 @@ export interface ChatbotConfig {
   // Integrations Persistence
   activeIntegrations: string[];
   integrationConfig: Record<string, any>; // Stores API Keys / Webhooks
+
+  // Visual Flow Builder
+  flowNodes?: any[];
+  flowEdges?: any[];
 }
 
 export interface TranscriptEntry {
@@ -90,7 +94,7 @@ export interface Conversation {
   messages: TranscriptEntry[];
 }
 
-export type AgentChannel = 'web' | 'whatsapp' | 'instagram' | 'voice' | 'facebook' | 'flows' | 'integrations' | 'tiktok' | 'email' | 'chat';
+export type AgentChannel = 'web' | 'whatsapp' | 'instagram' | 'voice' | 'facebook' | 'flows' | 'integrations' | 'tiktok' | 'telegram' | 'email' | 'chat';
 
 export type TemplateIcon = 'support' | 'sales' | 'internal';
 
@@ -115,11 +119,19 @@ export interface Workspace {
     id: string;
     name: string;
     role: 'Admin' | 'Editor' | 'Viewer';
-    agents: Agent[];
+    agents?: Agent[];
     channelsConnected: number;
     currentPlanId: string;
     logo?: string;
     color?: string;
+    // Phase 4 branding fields
+    logo_url?: string;
+    accent_color?: string;
+    custom_domain?: string;
+    domain_verified?: boolean;
+    widget_theme?: 'light' | 'dark' | 'auto';
+    chatbot_header?: string;
+    chatbot_greeting?: string;
 }
 
 export interface InboxMessage {

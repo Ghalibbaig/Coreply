@@ -9,6 +9,7 @@ import { SlackIcon } from '../icons/SlackIcon';
 import { ClipboardListIcon } from '../icons/ClipboardListIcon';
 import { CloseIcon } from '../icons/CloseIcon';
 import { useConfig } from '../../context/ConfigContext';
+import { supabase } from '../../lib/supabase';
 
 interface IntegrationsPanelProps {
     showToast: (message: string) => void;
@@ -31,6 +32,15 @@ interface IntegrationDefinition {
     steps: string[];
     fields: IntegrationField[];
 }
+
+// Maps integration IDs to server channel_type strings for secure storage
+const INTEGRATION_CHANNEL_TYPE: Record<string, string> = {
+    'shopify': 'shopify',
+    'woocommerce': 'woocommerce',
+    'slack': 'slack_webhook',
+    'google-sheets': 'google_sheets',
+    'google-calendar': 'google_calendar',
+};
 
 const AVAILABLE_INTEGRATIONS: IntegrationDefinition[] = [
     { 
@@ -123,6 +133,7 @@ const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast }) => {
     const { config, setConfig } = useConfig();
     const [selectedIntegration, setSelectedIntegration] = useState<IntegrationDefinition | null>(null);
     const [formValues, setFormValues] = useState<Record<string, string>>({});
+    const [isSaving, setIsSaving] = useState(false);
 
     const handleIntegrationClick = (integration: IntegrationDefinition) => {
         const isConnected = config.activeIntegrations.includes(integration.id);
@@ -146,24 +157,54 @@ const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast }) => {
         }
     };
 
-    const handleConfirmConnection = (e: React.FormEvent) => {
+const handleConfirmConnection = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!selectedIntegration) return;
+        setIsSaving(true);
 
-        // Save integration settings securely in config
+        // Attempt to save credentials to the encrypted backend
+        const channelType = INTEGRATION_CHANNEL_TYPE[selectedIntegration.id];
+        let securelyStored = false;
+        try {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (session?.access_token && channelType) {
+                const resp = await fetch('/api/channels/config', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${session.access_token}`,
+                    },
+                    body: JSON.stringify({
+                        channel_type: channelType,
+                        display_name: selectedIntegration.name,
+                        credentials: formValues,
+                    }),
+                });
+                const result = await resp.json();
+                securelyStored = result.success === true;
+            }
+        } catch (err) {
+            console.warn('Could not reach channel config backend, saving locally:', err);
+        }
+
+        // Always persist in local config (enables runtime usage within the agent)
         const newIntegrations = Array.from(new Set([...config.activeIntegrations, selectedIntegration.id]));
         const newConfig = {
             ...config.integrationConfig,
-            [selectedIntegration.id]: formValues
+            [selectedIntegration.id]: { ...formValues, _securelyStored: securelyStored }
         };
 
-        setConfig(prev => ({ 
-            ...prev, 
+        setConfig(prev => ({
+            ...prev,
             activeIntegrations: newIntegrations,
             integrationConfig: newConfig
         }));
 
-        showToast(`${selectedIntegration.name} Connected Successfully!`);
+        setIsSaving(false);
+        showToast(securelyStored
+            ? `${selectedIntegration.name} Connected & Secured 🔒`
+            : `${selectedIntegration.name} Connected (saved locally)`
+        );
         setSelectedIntegration(null);
     };
 
@@ -190,7 +231,12 @@ const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast }) => {
                                                 <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${isConnected ? 'bg-green-100 text-green-600 dark:bg-green-900/30' : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'}`}>
                                                     <Icon className="w-6 h-6" />
                                                 </div>
-                                                {isConnected && <span className="bg-green-100 text-green-700 dark:bg-green-900/50 dark:text-green-400 text-[10px] px-2 py-1 rounded-full font-bold uppercase flex items-center gap-1"><CheckCircleIcon className="w-3 h-3" /> Active</span>}
+                                                <div className="flex flex-col items-end gap-1">
+                                                    {isConnected && <span className="bg-green-100 text-green-700 dark:bg-green-900/50 dark:text-green-400 text-[10px] px-2 py-1 rounded-full font-bold uppercase flex items-center gap-1"><CheckCircleIcon className="w-3 h-3" /> Active</span>}
+                                                    {isConnected && (config.integrationConfig[integration.id] as any)?._securelyStored && (
+                                                        <span className="inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 px-1.5 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800/40">🔒 Secured</span>
+                                                    )}
+                                                </div>
                                             </div>
                                             <h4 className="font-bold text-gray-900 dark:text-white mb-1">{integration.name}</h4>
                                             <p className="text-sm text-gray-500 dark:text-gray-400 mb-6 h-10 line-clamp-2">{integration.description}</p>
@@ -273,9 +319,14 @@ const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast }) => {
                             <button 
                                 type="submit" 
                                 form="integration-form"
-                                className="px-8 py-3 rounded-xl text-xs font-bold uppercase tracking-wider bg-indigo-600 text-white hover:bg-indigo-700 shadow-xl shadow-indigo-500/20 transition-all active:scale-95"
+                                disabled={isSaving}
+                                className="px-8 py-3 rounded-xl text-xs font-bold uppercase tracking-wider bg-indigo-600 text-white hover:bg-indigo-700 shadow-xl shadow-indigo-500/20 transition-all active:scale-95 disabled:opacity-60 flex items-center gap-2"
                             >
-                                Save & Connect
+                                {isSaving ? (
+                                    <><div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" /> Saving...</>
+                                ) : (
+                                    <>🔒 Save &amp; Connect</>
+                                )}
                             </button>
                         </div>
                     </div>

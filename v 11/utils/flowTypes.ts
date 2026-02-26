@@ -147,7 +147,77 @@ export interface NodeTemplate {
 }
 
 export const NODE_TEMPLATE_REGISTRY: NodeTemplate[] = [
-  // ── Triggers ──
+  // ── Channel Triggers ──
+  {
+    type: 'trigger', label: 'WhatsApp Incoming', icon: '📱', category: 'Channels',
+    inputs: [],
+    outputs: [
+      { id: 'message', label: 'Message', dataType: 'string' },
+      { id: 'sender_phone', label: 'Sender Phone', dataType: 'string' },
+      { id: 'media_url', label: 'Media URL', dataType: 'string' },
+    ],
+    defaultConfig: { phone_number_id: '' },
+  },
+  {
+    type: 'trigger', label: 'Instagram DM', icon: '📸', category: 'Channels',
+    inputs: [],
+    outputs: [
+      { id: 'message', label: 'Message', dataType: 'string' },
+      { id: 'sender_id', label: 'Sender ID', dataType: 'string' },
+      { id: 'story_mention', label: 'Story Mention', dataType: 'boolean' },
+    ],
+    defaultConfig: { instagram_business_id: '' },
+  },
+  {
+    type: 'trigger', label: 'Facebook Message', icon: '👤', category: 'Channels',
+    inputs: [],
+    outputs: [
+      { id: 'message', label: 'Message', dataType: 'string' },
+      { id: 'sender_psid', label: 'Sender PSID', dataType: 'string' },
+      { id: 'postback', label: 'Postback', dataType: 'json' },
+    ],
+    defaultConfig: { page_id: '' },
+  },
+  {
+    type: 'trigger', label: 'Telegram Message', icon: '✈️', category: 'Channels',
+    inputs: [],
+    outputs: [
+      { id: 'message', label: 'Message', dataType: 'string' },
+      { id: 'chat_id', label: 'Chat ID', dataType: 'string' },
+      { id: 'sender', label: 'Sender', dataType: 'json' },
+    ],
+    defaultConfig: { bot_token: '' },
+  },
+  {
+    type: 'action', label: 'Send WhatsApp', icon: '📱', category: 'Channels',
+    inputs: [
+      { id: 'to', label: 'To (Phone)', dataType: 'string', required: true },
+      { id: 'message', label: 'Message', dataType: 'string', required: true },
+      { id: 'media_url', label: 'Media URL', dataType: 'string' },
+    ],
+    outputs: [{ id: 'sent', label: 'Sent', dataType: 'boolean' }],
+    defaultConfig: { phone_number_id: '' },
+  },
+  {
+    type: 'action', label: 'Send Instagram DM', icon: '📸', category: 'Channels',
+    inputs: [
+      { id: 'recipient_id', label: 'Recipient ID', dataType: 'string', required: true },
+      { id: 'message', label: 'Message', dataType: 'string', required: true },
+    ],
+    outputs: [{ id: 'sent', label: 'Sent', dataType: 'boolean' }],
+    defaultConfig: { instagram_business_id: '' },
+  },
+  {
+    type: 'action', label: 'Send Facebook DM', icon: '👤', category: 'Channels',
+    inputs: [
+      { id: 'psid', label: 'Page-Scoped ID', dataType: 'string', required: true },
+      { id: 'message', label: 'Message', dataType: 'string', required: true },
+    ],
+    outputs: [{ id: 'sent', label: 'Sent', dataType: 'boolean' }],
+    defaultConfig: { page_id: '' },
+  },
+
+  // ── Generic Triggers ──
   {
     type: 'trigger', label: 'New Message', icon: '💬', category: 'Triggers',
     inputs: [],

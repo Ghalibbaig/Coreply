@@ -1,5 +1,6 @@
 
-import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useCallback, Suspense, lazy, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import Sidebar from './Sidebar';
 import { Toast } from '../Toast';
@@ -16,13 +17,15 @@ import IntegrationQuickAccess from '../IntegrationQuickAccess';
 import OnboardingWizard, { OnboardingData } from '../OnboardingWizard';
 import NotificationCenter from '../NotificationCenter';
 import { useNotifications } from '../../hooks/useNotifications';
+import ErrorBoundary from '../ErrorBoundary';
+import PWABanner from '../PWABanner';
+import { QK } from '../../hooks/useQueries';
+// Container components (data-layer wrappers for presenter screens)
+import { WorkspacesContainer, AgentsContainer, InboxContainer } from '../screens';
 
-// Code-split heavy screens
-const WorkspacesScreen = lazy(() => import('./WorkspacesScreen'));
+// Code-split screens still used for workspace detail + agent builder paths
 const WorkspaceDetailScreen = lazy(() => import('./WorkspaceDetailScreen'));
-const AgentBuilderScreen = lazy(() => import('./AgentBuilderScreen'));
-const AllAgentsScreen = lazy(() => import('./AllAgentsScreen'));
-const UnifiedInboxScreen = lazy(() => import('./UnifiedInboxScreen'));
+const AgentBuilderScreen    = lazy(() => import('./AgentBuilderScreen'));
 const CreateWorkspaceScreen = lazy(() => import('./CreateWorkspaceScreen'));
 
 export type MainView = 'workspaces' | 'inbox' | 'agents' | 'profile' | 'settings' | 'affiliate';
@@ -44,6 +47,7 @@ const WORKSPACE_LIMITS: Record<string, number> = {
 };
 
 const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLogout }) => {
+    const queryClient = useQueryClient();
     const [dashboardUser, setDashboardUser] = useState<User>(user);
     const [mainView, setMainView] = useState<MainView>('workspaces');
     const [workspaceScreen, setWorkspaceScreen] = useState<'list' | 'detail' | 'builder' | 'create'>('list');
@@ -65,13 +69,38 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
     const [editedWorkspaceName, setEditedWorkspaceName] = useState('');
     const [editedWorkspaceColor, setEditedWorkspaceColor] = useState(PRESET_COLORS[0]);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const notifiedMessageIdsRef = useRef<Set<string>>(new Set());
+    const [inboxUnreadCount, setInboxUnreadCount] = useState(0);
+    const [soundEnabled, setSoundEnabled] = useState<boolean>(() => localStorage.getItem('notif_sound') !== 'false');
+
+    const toggleSound = () => {
+        const next = !soundEnabled;
+        setSoundEnabled(next);
+        localStorage.setItem('notif_sound', next ? 'true' : 'false');
+    };
+
+    const playNotifSound = () => {
+        try {
+            const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.frequency.setValueAtTime(880, ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(440, ctx.currentTime + 0.15);
+            gain.gain.setValueAtTime(0.18, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+            osc.start(ctx.currentTime);
+            osc.stop(ctx.currentTime + 0.4);
+        } catch { /* silent fail if audio not available */ }
+    };
 
     const fetchDashboardData = useCallback(async () => {
         setIsLoading(true);
         try {
             const { data: workspacesData, error: wsError } = await supabase
                 .from('workspaces')
-                .select(`id, name, logo_url, brand_color, plan_id, workspace_members!inner(role)`)
+                .select(`id, name, logo_url, accent_color, workspace_members!inner(role)`)
                 .eq('workspace_members.user_id', user.id);
 
             if (wsError) throw wsError;
@@ -82,15 +111,15 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
             if (workspaceIds.length > 0) {
                 const { data, error: agentError } = await supabase.from('agents').select('*').in('workspace_id', workspaceIds);
                 if (agentError) throw agentError;
-                agentsData = data;
+                agentsData = data || [];
             }
 
             const formattedWorkspaces: Workspace[] = (workspacesData || []).map(ws => ({
                 id: ws.id,
                 name: ws.name,
                 logo: ws.logo_url,
-                color: ws.brand_color,
-                currentPlanId: ws.plan_id || 'starter',
+                color: ws.accent_color || PRESET_COLORS[0],
+                currentPlanId: 'starter',
                 role: (ws as any).workspace_members?.[0]?.role || 'Viewer',
                 agents: agentsData.filter(a => a.workspace_id === ws.id).map(a => ({
                     id: a.id, name: a.name, category: a.category, status: a.status, channels: a.channels, config: a.config
@@ -124,6 +153,76 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         }
     }, [themeMode]);
 
+    // Fetch initial inbox unread count from DB
+    useEffect(() => {
+        if (workspaces.length === 0) { setInboxUnreadCount(0); return; }
+        const workspaceIds = workspaces.map(w => w.id);
+        supabase
+            .from('inbox_conversations')
+            .select('id', { count: 'exact', head: true })
+            .in('workspace_id', workspaceIds)
+            .eq('unread', true)
+            .then(({ count }) => setInboxUnreadCount(count ?? 0));
+    }, [workspaces]);
+
+    useEffect(() => {
+        if (workspaces.length === 0) return;
+
+        const workspaceIds = workspaces.map(w => w.id);
+
+        // Realtime: recount unread when inbox_conversations mutated
+        const unreadChannel = supabase
+            .channel(`inbox-unread-count-${user.id}`)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'inbox_conversations' }, async () => {
+                const { count } = await supabase
+                    .from('inbox_conversations')
+                    .select('id', { count: 'exact', head: true })
+                    .in('workspace_id', workspaceIds)
+                    .eq('unread', true);
+                setInboxUnreadCount(count ?? 0);
+            })
+            .subscribe();
+
+        // Realtime: toast notification + sound on new user messages
+        const channel = supabase
+            .channel(`dashboard-inbox-notif-${user.id}`)
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'inbox_messages' }, async (payload: any) => {
+                const message = payload?.new;
+                if (!message || message.role !== 'user') return;
+                if (notifiedMessageIdsRef.current.has(message.id)) return;
+
+                const { data: convo } = await supabase
+                    .from('inbox_conversations')
+                    .select('id, workspace_id, contact_name, channel')
+                    .eq('id', message.conversation_id)
+                    .maybeSingle();
+
+                if (!convo || !workspaceIds.includes(convo.workspace_id)) return;
+
+                notifiedMessageIdsRef.current.add(message.id);
+                if (soundEnabled) playNotifSound();
+                addNotification({
+                    type: 'info',
+                    title: `New ${String(convo.channel || 'message').toUpperCase()} message`,
+                    message: `${convo.contact_name || 'Unknown contact'} sent a new message.`,
+                    action: {
+                        label: 'Open Inbox',
+                        onClick: () => {
+                            setMainView('inbox');
+                            setWorkspaceScreen('list');
+                            setSelectedAgentId(null);
+                        }
+                    }
+                });
+            })
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(unreadChannel);
+            supabase.removeChannel(channel);
+        };
+    }, [workspaces, addNotification, user.id]);
+
     const showToast = (message: string) => { setToastMessage(message); setIsToastVisible(true); };
 
     const handleCreateWorkspace = async (name: string, color: string, logo: string | null) => {
@@ -138,7 +237,9 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         setIsSubmitting(true);
         try {
             const { data: wsData, error: wsErr } = await supabase.from('workspaces').insert({
-                name, brand_color: color, logo_url: logo, plan_id: 'starter'
+                name,
+                accent_color: color,
+                logo_url: logo
             }).select().single();
             if (wsErr) throw wsErr;
 
@@ -150,6 +251,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
             showToast("Workspace Launched!");
             setWorkspaceScreen('list');
             fetchDashboardData();
+            queryClient.invalidateQueries({ queryKey: QK.workspaces });
         } catch (e: any) {
             console.error("Create Workspace Failed:", e);
             const msg = String(e?.message || 'Failed to create workspace');
@@ -168,7 +270,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         if (targetWorkspace) {
             const currentPlan = targetWorkspace.currentPlanId || 'starter';
             const limit = AGENT_LIMITS[currentPlan] || 2;
-            const currentCount = targetWorkspace.agents.length;
+            const currentCount = targetWorkspace.agents?.length || 0;
 
             if (currentCount >= limit) {
                 showToast(`🚫 Limit Reached! ${currentPlan.toUpperCase()} plan allows ${limit} agents.`);
@@ -201,6 +303,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
 
             showToast("Agent initialized successfully!");
             await fetchDashboardData(); 
+            queryClient.invalidateQueries({ queryKey: QK.workspaces });
             
             setSelectedWorkspaceId(workspaceId);
             setSelectedAgentId(data.id);
@@ -220,12 +323,13 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         try {
             const { error } = await supabase.from('workspaces').update({ 
                 name: editedWorkspaceName, 
-                brand_color: editedWorkspaceColor 
+                accent_color: editedWorkspaceColor 
             }).eq('id', editingWorkspace.id);
             if (error) throw error;
             showToast("Workspace updated!");
             setEditingWorkspace(null);
             fetchDashboardData();
+            queryClient.invalidateQueries({ queryKey: QK.workspaces });
         } catch (e: any) { 
              showToast(`Update failed: ${e.message}`);
         }
@@ -241,7 +345,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         // Optimistic UI Update
         setWorkspaces(prev => prev.map(ws => ({
             ...ws,
-            agents: ws.agents.filter(a => a.id !== agentId)
+            agents: (ws.agents || []).filter(a => a.id !== agentId)
         })));
 
         if (selectedAgentId === agentId) {
@@ -258,6 +362,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
             if (deleteError) throw deleteError;
 
             showToast("Agent purged successfully.");
+            queryClient.invalidateQueries({ queryKey: QK.workspaces });
         } catch (e: any) { 
             console.error("Delete Flow Error:", e);
             setWorkspaces(prevWorkspaces); // Rollback
@@ -270,8 +375,8 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
 
     const handleRenameAgent = async (agentId: string, newName: string) => {
         try {
-            const ws = workspaces.find(w => w.agents.some(a => a.id === agentId));
-            const agent = ws?.agents.find(a => a.id === agentId);
+            const ws = workspaces.find(w => w.agents?.some(a => a.id === agentId));
+            const agent = ws?.agents?.find(a => a.id === agentId);
             if (!agent) throw new Error("Agent not found");
 
             const oldName = agent.config.assistantName;
@@ -290,6 +395,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
             if (error) throw error;
             showToast("Agent synced and renamed!");
             fetchDashboardData();
+            queryClient.invalidateQueries({ queryKey: QK.workspaces });
         } catch (e: any) { 
              showToast(`Error: ${e.message}`);
         }
@@ -305,7 +411,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
 
     const renderMainContent = () => {
         if (workspaceScreen === 'builder' && selectedAgentId && selectedWorkspaceId) {
-            const agent = workspaces.find(w => w.id === selectedWorkspaceId)?.agents.find(a => a.id === selectedAgentId);
+            const agent = workspaces.find(w => w.id === selectedWorkspaceId)?.agents?.find(a => a.id === selectedAgentId);
             if (!agent) return null;
             return <AgentBuilderScreen 
                 agent={{...agent, workspaceId: selectedWorkspaceId}} 
@@ -333,41 +439,48 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         }
 
         switch (mainView) {
-            case 'inbox': return <UnifiedInboxScreen workspaces={workspaces} />;
-            case 'agents': return <AllAgentsScreen 
-                workspaces={workspaces} 
-                onOpenAgent={(id, wsId) => { setSelectedWorkspaceId(wsId); setSelectedAgentId(id); setWorkspaceScreen('builder'); }} 
-                showToast={showToast} 
-                onNewAgent={(template) => {
-                    if (workspaces.length > 0) {
-                        handleCreateAgent(workspaces[0].id, template);
-                    } else {
-                        showToast("Please create a workspace first.");
-                        setWorkspaceScreen('create');
-                    }
-                }} 
-            />;
-            case 'profile': return <ProfileScreen showToast={showToast} userProfile={{name: dashboardUser.name, avatar: dashboardUser.avatar}} setUserProfile={() => {}} />;
-            case 'settings': return <SettingsScreen showToast={showToast} themeMode={themeMode} setThemeMode={setThemeMode} user={dashboardUser} onUpdatePlan={() => {}} />;
+            case 'inbox':
+                return <InboxContainer user={dashboardUser} />;
+            case 'agents':
+                return <AgentsContainer
+                    user={dashboardUser}
+                    showToast={showToast}
+                    onOpenAgent={(id, wsId) => { setSelectedWorkspaceId(wsId); setSelectedAgentId(id); setWorkspaceScreen('builder'); }}
+                    onNewAgent={(template) => {
+                        if (workspaces.length > 0) {
+                            handleCreateAgent(workspaces[0].id, template);
+                        } else {
+                            showToast('Please create a workspace first.');
+                            setWorkspaceScreen('create');
+                        }
+                    }}
+                />;
+            case 'profile':
+                return <ProfileScreen showToast={showToast} userProfile={{name: dashboardUser.name, avatar: dashboardUser.avatar}} setUserProfile={() => {}} />;
+            case 'settings':
+                return <SettingsScreen showToast={showToast} themeMode={themeMode} setThemeMode={setThemeMode} user={dashboardUser} onUpdatePlan={() => {}} />;
             case 'workspaces':
             default:
-                return workspaceScreen === 'create' 
+                return workspaceScreen === 'create'
                     ? <CreateWorkspaceScreen onBack={() => setWorkspaceScreen('list')} onCreate={handleCreateWorkspace} isLoading={isSubmitting} />
-                    : <WorkspacesScreen 
-                        workspaces={workspaces} 
-                        onOpenWorkspace={(id) => { setSelectedWorkspaceId(id); setWorkspaceScreen('detail'); }} 
-                        onNewWorkspace={() => setWorkspaceScreen('create')} 
-                        onEditWorkspace={(ws) => { 
-                            setEditingWorkspace(ws); 
-                            setEditedWorkspaceName(ws.name); 
-                            setEditedWorkspaceColor(ws.color || PRESET_COLORS[0]); 
-                        }} 
-                        onDeleteWorkspace={() => {}} 
-                        showToast={showToast} 
-                        user={dashboardUser} 
+                    : <WorkspacesContainer
+                        user={dashboardUser}
+                        onOpenWorkspace={(id) => { setSelectedWorkspaceId(id); setWorkspaceScreen('detail'); }}
+                        onNewWorkspace={() => setWorkspaceScreen('create')}
+                        onEditWorkspace={(ws) => {
+                            setEditingWorkspace(ws);
+                            setEditedWorkspaceName(ws.name);
+                            setEditedWorkspaceColor(ws.color || PRESET_COLORS[0]);
+                        }}
+                        onDeleteWorkspace={() => {}}
+                        showToast={showToast}
                     />;
         }
     };
+
+    const currentWorkspace = selectedWorkspaceId
+        ? workspaces.find(ws => ws.id === selectedWorkspaceId) || null
+        : null;
 
     return (
         <div className={`fixed inset-0 bg-white dark:bg-[#020617] flex overflow-hidden text-gray-900 dark:text-gray-100 transition-colors duration-300 ${isFocusMode ? 'flex-col' : 'flex-row'}`}>
@@ -382,22 +495,35 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                 onLogout={onLogout} 
                 mode={isFocusMode ? 'header' : 'sidebar'}
                 unreadCount={unreadCount}
+                inboxUnreadCount={inboxUnreadCount}
                 onNotificationsClick={() => setNotifOpen(true)}
+                currentWorkspaceName={currentWorkspace?.name}
+                workspaceOptions={workspaces.map(ws => ({ id: ws.id, name: ws.name, color: ws.color || '#6366f1' }))}
+                onSelectWorkspace={(workspaceId) => {
+                    setSelectedWorkspaceId(workspaceId);
+                    setSelectedAgentId(null);
+                    setMainView('workspaces');
+                    setWorkspaceScreen('detail');
+                }}
              />
-             <div className="flex-1 flex flex-col overflow-hidden relative">
+                 <div className={`flex-1 flex flex-col overflow-hidden relative ${isFocusMode ? 'pb-16' : ''}`}>
                 <WorkspaceDataProvider workspaceId={selectedWorkspaceId}>
                     <Suspense fallback={<LoadingSpinner message="Loading workspace..." />}>
-                        {renderMainContent()}
+                        <ErrorBoundary>
+                            {renderMainContent()}
+                        </ErrorBoundary>
                     </Suspense>
                 </WorkspaceDataProvider>
              </div>
 
              {editingWorkspace && (
-                 <div className="fixed inset-0 z-[999] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in">
-                     <div className="bg-white dark:bg-[#0F1115] rounded-[40px] shadow-[0_40px_100px_-20px_rgba(0,0,0,0.5)] w-full max-w-[95vw] sm:max-w-md p-6 sm:p-10 border border-gray-100 dark:border-white/10 animate-in zoom-in-95 pointer-events-auto">
+                 <div className="fixed inset-0 z-[999] flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-md sm:p-4 animate-in fade-in">
+                     <div className="bg-white dark:bg-[#0F1115] rounded-t-[32px] sm:rounded-[40px] shadow-[0_40px_100px_-20px_rgba(0,0,0,0.5)] w-full sm:max-w-md p-6 sm:p-10 border border-gray-100 dark:border-white/10 animate-in slide-in-from-bottom sm:zoom-in-95 pointer-events-auto max-h-[90vh] overflow-y-auto">
+                         {/* Drag handle on mobile */}
+                         <div className="w-10 h-1 bg-gray-300 dark:bg-white/20 rounded-full mx-auto mb-6 sm:hidden" />
                          <div className="flex justify-between items-center mb-8">
                              <h2 className="text-2xl font-black text-gray-900 dark:text-white uppercase tracking-tight">Settings</h2>
-                             <button onClick={() => setEditingWorkspace(null)} className="p-2 hover:bg-gray-100 dark:hover:bg-white/5 rounded-full transition-colors"><CloseIcon className="w-6 h-6 text-gray-500" /></button>
+                             <button onClick={() => setEditingWorkspace(null)} className="p-2 hover:bg-gray-100 dark:hover:bg-white/5 rounded-full transition-colors no-min"><CloseIcon className="w-6 h-6 text-gray-500" /></button>
                          </div>
                          <div className="space-y-8">
                              <div>
@@ -408,7 +534,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                                  <label className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] mb-4 block px-1">Brand Palette</label>
                                  <div className="flex gap-3 flex-wrap">
                                      {PRESET_COLORS.map(c => (
-                                         <button key={c} onClick={() => setEditedWorkspaceColor(c)} className={`w-8 h-8 rounded-full transition-all ${editedWorkspaceColor === c ? 'ring-2 ring-indigo-500 ring-offset-4 ring-offset-white dark:ring-offset-[#0F1115] scale-110' : 'hover:scale-105'}`} style={{ backgroundColor: c }} />
+                                         <button key={c} onClick={() => setEditedWorkspaceColor(c)} className={`w-8 h-8 rounded-full transition-all no-min ${editedWorkspaceColor === c ? 'ring-2 ring-indigo-500 ring-offset-4 ring-offset-white dark:ring-offset-[#0F1115] scale-110' : 'hover:scale-105'}`} style={{ backgroundColor: c }} />
                                      ))}
                                  </div>
                              </div>
@@ -421,9 +547,10 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
              )}
 
              {agentToDelete && (
-                <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/95 backdrop-blur-2xl p-4 animate-in fade-in duration-300">
-                    <div className="bg-white dark:bg-[#0B0C10] w-full max-w-[95vw] sm:max-w-md rounded-[48px] shadow-[0_40px_100px_rgba(239,68,68,0.3)] border-2 border-red-500/40 p-6 sm:p-10 relative overflow-hidden text-center animate-in zoom-in-95 duration-300">
-                        {/* High Contrast Background Decoration */}
+                <div className="fixed inset-0 z-[1000] flex items-end sm:items-center justify-center bg-black/95 backdrop-blur-2xl sm:p-4 animate-in fade-in duration-300">
+                    <div className="bg-white dark:bg-[#0B0C10] w-full sm:max-w-md rounded-t-[40px] sm:rounded-[48px] shadow-[0_40px_100px_rgba(239,68,68,0.3)] border-t-2 sm:border-2 border-red-500/40 p-6 sm:p-10 relative overflow-hidden text-center animate-in slide-in-from-bottom sm:zoom-in-95 duration-300 max-h-[90vh] overflow-y-auto">
+                        {/* Drag handle on mobile */}
+                        <div className="w-10 h-1 bg-red-300/30 rounded-full mx-auto mb-4 sm:hidden" />
                         <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-b from-red-600/10 to-transparent pointer-events-none"></div>
                         
                         <div className="relative z-10">
@@ -473,6 +600,9 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                 </div>
              )}
 
+             {/* PWA Install / Update Banner */}
+             <PWABanner />
+
              {/* 🚀 Modern Quick Access Menu - Always Visible */}
              <IntegrationQuickAccess />
 
@@ -483,6 +613,8 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                 notifications={notifications}
                 onMarkRead={markRead}
                 onClearAll={clearAll}
+                soundEnabled={soundEnabled}
+                onToggleSound={toggleSound}
              />
 
              {/* Onboarding Wizard for New Users */}

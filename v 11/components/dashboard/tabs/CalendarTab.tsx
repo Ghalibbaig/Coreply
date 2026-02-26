@@ -23,7 +23,8 @@ type ViewMode = 'Month' | 'Week' | 'Day';
 
 const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = ({ initialDate, onDateReset }) => {
     const { events, addEvent, updateEvent, deleteEvent, contacts, refreshData, isLoading } = useWorkspaceData();
-    const [viewMode, setViewMode] = useState<ViewMode>('Month');
+    const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
+    const [viewMode, setViewMode] = useState<ViewMode>(() => window.innerWidth < 768 ? 'Day' : 'Month');
     const [currentDate, setCurrentDate] = useState(new Date());
     
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -54,6 +55,18 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
             setViewMode('Day');
         }
     }, [initialDate]);
+
+    useEffect(() => {
+        const onResize = () => setIsMobile(window.innerWidth < 768);
+        window.addEventListener('resize', onResize);
+        return () => window.removeEventListener('resize', onResize);
+    }, []);
+
+    useEffect(() => {
+        if (isMobile && viewMode === 'Month') {
+            setViewMode('Day');
+        }
+    }, [isMobile, viewMode]);
 
     const handleNext = () => {
         const newDate = new Date(currentDate);
@@ -324,24 +337,24 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
     };
 
     return (
-        <div className="p-6 md:p-10 h-full flex flex-col animate-in fade-in duration-500">
-            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-10 gap-6 shrink-0">
+        <div className="p-4 sm:p-6 md:p-10 h-full flex flex-col animate-in fade-in duration-500">
+            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 sm:mb-10 gap-4 sm:gap-6 shrink-0">
                 <div>
-                    <h2 className="text-3xl font-black text-gray-900 dark:text-white uppercase tracking-tighter mb-1">Calendar</h2>
-                    <p className="text-[10px] font-black text-gray-400 uppercase tracking-[3px] opacity-60">Architect Schedule Overview</p>
+                    <h2 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white mb-1">Calendar</h2>
+                    <p className="text-[10px] sm:text-[11px] font-semibold text-gray-400 opacity-80">Schedule overview and appointments</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-4 w-full lg:w-auto">
-                    <div className="flex bg-gray-100 dark:bg-white/5 p-1 rounded-2xl border border-gray-100 dark:border-white/5">
+                    <div className="flex bg-gray-100 dark:bg-white/5 p-1 rounded-2xl border border-gray-100 dark:border-white/5 overflow-x-auto">
                         {(['Month', 'Week', 'Day'] as ViewMode[]).map(mode => (
-                            <button key={mode} onClick={() => setViewMode(mode)} className={`px-5 py-2 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all ${viewMode === mode ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-xl' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}>{mode}</button>
+                            <button key={mode} onClick={() => setViewMode(mode)} className={`px-4 sm:px-5 py-2 text-[10px] font-bold rounded-xl transition-all min-h-[44px] whitespace-nowrap ${viewMode === mode ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-xl' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}>{mode === 'Day' && isMobile ? 'Agenda' : mode}</button>
                         ))}
                     </div>
                     <div className="flex items-center bg-white dark:bg-[#0F1115] rounded-2xl border border-gray-100 dark:border-white/5 p-1.5 shadow-sm">
                         <button onClick={handlePrev} className="p-2 hover:bg-gray-100 dark:hover:bg-white/5 rounded-xl transition-colors"><ChevronLeftIcon className="w-5 h-5" /></button>
-                        <span className="px-6 font-black text-[10px] min-w-[160px] text-center uppercase tracking-widest text-gray-700 dark:text-gray-300">{getHeaderText()}</span>
+                        <span className="px-4 sm:px-6 font-bold text-[10px] sm:text-[11px] min-w-[140px] sm:min-w-[160px] text-center text-gray-700 dark:text-gray-300">{getHeaderText()}</span>
                         <button onClick={handleNext} className="p-2 hover:bg-gray-100 dark:hover:bg-white/5 rounded-xl transition-colors"><ChevronRightIcon className="w-5 h-5" /></button>
                     </div>
-                    <button onClick={() => handleNewEvent()} className="bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-3.5 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] flex items-center gap-3 shadow-xl shadow-indigo-500/30 active:scale-95 transition-all shrink-0">
+                    <button onClick={() => handleNewEvent()} className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 sm:px-8 py-3 rounded-2xl text-[10px] font-bold flex items-center gap-3 shadow-xl shadow-indigo-500/30 active:scale-95 transition-all shrink-0 min-h-[44px]">
                         <PlusIcon className="w-4 h-4" /> New Entry
                     </button>
                 </div>

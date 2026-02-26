@@ -18,6 +18,7 @@ import { MOCK_AGENT_TEMPLATES } from '../../data/mock';
 import { MessageSquareIcon } from '../icons/MessageSquareIcon';
 import { FileIcon } from '../icons/FileIcon';
 import { TikTokIcon } from '../icons/TikTokIcon';
+import { TelegramIcon } from '../icons/TelegramIcon';
 import { InboxIcon } from '../icons/InboxIcon';
 
 
@@ -36,6 +37,7 @@ export const CHANNEL_ICONS: Record<AgentChannel, React.FC<any>> = {
     flows: FlowIcon,
     integrations: SyncIcon,
     tiktok: TikTokIcon,
+    telegram: TelegramIcon,
     email: InboxIcon,
     chat: MessageSquareIcon,
 };
@@ -134,7 +136,7 @@ const AllAgentsScreen: React.FC<AllAgentsScreenProps> = ({ workspaces, onOpenAge
     
     const allAgents = useMemo(() => 
         workspaces.flatMap(ws => 
-            ws.agents.map(agent => ({ ...agent, workspaceId: ws.id, workspaceName: ws.name }))
+            (ws.agents || []).map(agent => ({ ...agent, workspaceId: ws.id, workspaceName: ws.name }))
     ), [workspaces]);
 
     useEffect(() => {

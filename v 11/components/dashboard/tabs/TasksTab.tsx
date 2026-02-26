@@ -56,6 +56,14 @@ const TasksTab: React.FC = () => {
     const [taskCustomer, setTaskCustomer] = useState('');
     const [taskPriority, setTaskPriority] = useState<'High' | 'Medium' | 'Low'>('Medium');
     const [taskDueDate, setTaskDueDate] = useState('Tomorrow');
+    const [activeStage, setActiveStage] = useState<Task['status']>('new-lead');
+    const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
+
+    React.useEffect(() => {
+        const onResize = () => setIsMobile(window.innerWidth < 768);
+        window.addEventListener('resize', onResize);
+        return () => window.removeEventListener('resize', onResize);
+    }, []);
 
     const handleDragStart = (e: React.DragEvent, id: string) => {
         e.dataTransfer.setData('taskId', id);
@@ -122,6 +130,14 @@ const TasksTab: React.FC = () => {
 
     const getTasksByStatus = (status: Task['status']) => tasks.filter(t => t.status === status);
 
+    const moveTask = (task: Task, direction: 'prev' | 'next') => {
+        const currentIndex = COLUMNS.findIndex(c => c.id === task.status);
+        if (currentIndex === -1) return;
+        const nextIndex = direction === 'next' ? currentIndex + 1 : currentIndex - 1;
+        if (nextIndex < 0 || nextIndex >= COLUMNS.length) return;
+        updateTask({ ...task, status: COLUMNS[nextIndex].id });
+    };
+
     return (
         <div className="p-4 sm:p-6 lg:p-8 h-full flex flex-col animate-in fade-in duration-300 relative">
             <div className="flex justify-between items-center mb-6">
@@ -135,6 +151,52 @@ const TasksTab: React.FC = () => {
             </div>
 
             <div className="flex-1 overflow-x-auto">
+                {isMobile ? (
+                    <div className="h-full pb-4">
+                        <div className="flex gap-2 overflow-x-auto mb-4 pb-1">
+                            {COLUMNS.map(col => (
+                                <button
+                                    key={col.id}
+                                    onClick={() => setActiveStage(col.id)}
+                                    className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap min-h-[44px] ${activeStage === col.id ? 'bg-indigo-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}
+                                >
+                                    {col.label} ({getTasksByStatus(col.id).length})
+                                </button>
+                            ))}
+                        </div>
+                        <div className="space-y-3">
+                            {getTasksByStatus(activeStage).map(task => {
+                                const currentIndex = COLUMNS.findIndex(c => c.id === task.status);
+                                return (
+                                    <div key={task.id}>
+                                        <TaskCard task={task} onDragStart={handleDragStart} onDelete={handleDeleteTask} onEdit={handleOpenEditModal} />
+                                        <div className="flex gap-2 -mt-1 mb-2">
+                                            <button
+                                                onClick={() => moveTask(task, 'prev')}
+                                                disabled={currentIndex <= 0}
+                                                className="flex-1 px-3 py-2 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 disabled:opacity-40 min-h-[40px]"
+                                            >
+                                                Move Back
+                                            </button>
+                                            <button
+                                                onClick={() => moveTask(task, 'next')}
+                                                disabled={currentIndex >= COLUMNS.length - 1}
+                                                className="flex-1 px-3 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white disabled:opacity-40 min-h-[40px]"
+                                            >
+                                                Move Forward
+                                            </button>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                            {getTasksByStatus(activeStage).length === 0 && (
+                                <div className="h-40 border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-lg flex items-center justify-center text-gray-400 text-xs">
+                                    No deals in this stage
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                ) : (
                 <div className="flex gap-6 min-w-[1000px] h-full pb-4">
                     {COLUMNS.map(col => (
                         <div 
@@ -158,6 +220,7 @@ const TasksTab: React.FC = () => {
                         </div>
                     ))}
                 </div>
+                )}
             </div>
 
             {isModalOpen && (

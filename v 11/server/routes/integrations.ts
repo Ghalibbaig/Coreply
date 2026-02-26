@@ -4,6 +4,7 @@ import { TwilioWhatsAppAdapter, FacebookMessengerAdapter, InstagramMessagingAdap
 import { GoogleSheetsAdapter } from '../adapters/googleSheetsAdapter.js';
 import { logUsage, logAudit } from '../services/usageTracking.js';
 import { verifyAuth, extractWorkspaceAndAgent, verifyWorkspaceAccess, verifyAgentOwnership } from '../middleware/auth.js';
+import { queueWebhookMessage } from '../services/messageRouting.js';
 
 const router = Router();
 
@@ -139,8 +140,8 @@ router.post('/whatsapp/webhook', async (req: Request, res: Response) => {
     const message = adapter.parseIncomingMessage(req.body);
 
     if (message) {
-      // Store in Supabase
-      const { error } = await supabase.from('incoming_messages').insert([
+      // Store raw in incoming_messages for audit trail
+      await supabase.from('incoming_messages').insert([
         {
           workspace_id,
           provider: 'whatsapp',
@@ -149,11 +150,13 @@ router.post('/whatsapp/webhook', async (req: Request, res: Response) => {
           media_url: message.mediaUrl,
           created_at: new Date().toISOString(),
         },
-      ]);
+      ]).then(({ error }) => {
+        if (error) console.error('Failed to store raw message:', error);
+      });
 
-      if (error) {
-        console.error('Failed to store message:', error);
-      }
+      // Route through inbox pipeline (writes inbox_conversations + inbox_messages)
+      queueWebhookMessage(workspace_id, 'whatsapp', message.from, message.body, message.mediaUrl)
+        .catch((err: any) => console.error('Failed to route WhatsApp message:', err));
     }
 
     res.status(200).send('OK');
@@ -278,4 +281,51 @@ router.post(
   }
 );
 
+
+/**
+ * GET /api/integrations/whatsapp/webhook
+ * Meta hub.challenge verification for WhatsApp Business API
+ */
+router.get('/whatsapp/webhook', (req: Request, res: Response) => {
+  const mode = req.query['hub.mode'] as string;
+  const token = req.query['hub.verify_token'] as string;
+  const challenge = req.query['hub.challenge'] as string;
+  const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN || 'coreply_verify_token';
+  if (mode === 'subscribe' && token === verifyToken) {
+    return res.status(200).send(challenge);
+  }
+  return res.sendStatus(403);
+});
+
+/**
+ * GET /api/integrations/facebook/webhook
+ * Meta hub.challenge verification for Facebook Messenger
+ */
+router.get('/facebook/webhook', (req: Request, res: Response) => {
+  const mode = req.query['hub.mode'] as string;
+  const token = req.query['hub.verify_token'] as string;
+  const challenge = req.query['hub.challenge'] as string;
+  const verifyToken = process.env.FACEBOOK_VERIFY_TOKEN || 'coreply_verify_token';
+  if (mode === 'subscribe' && token === verifyToken) {
+    return res.status(200).send(challenge);
+  }
+  return res.sendStatus(403);
+});
+
+/**
+ * GET /api/integrations/instagram/webhook
+ * Meta hub.challenge verification for Instagram Messaging
+ */
+router.get('/instagram/webhook', (req: Request, res: Response) => {
+  const mode = req.query['hub.mode'] as string;
+  const token = req.query['hub.verify_token'] as string;
+  const challenge = req.query['hub.challenge'] as string;
+  const verifyToken = process.env.INSTAGRAM_VERIFY_TOKEN || 'coreply_verify_token';
+  if (mode === 'subscribe' && token === verifyToken) {
+    return res.status(200).send(challenge);
+  }
+  return res.sendStatus(403);
+});
+
 export default router;
+

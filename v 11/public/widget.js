@@ -21,7 +21,9 @@
 
         const autoOpen = currentScript.getAttribute('data-auto-open') === 'true';
         const delay = parseInt(currentScript.getAttribute('data-delay') || '0', 10);
-        const position = currentScript.getAttribute('data-position') || 'right';
+        const position = (currentScript.getAttribute('data-position') || 'right').toLowerCase();
+        const anchorSide = (position === 'left') ? 'left' : 'right';
+        const oppositeSide = (anchorSide === 'left') ? 'right' : 'left';
         
         // Calculate dynamic origin based on where this script is hosted
         const scriptSrc = currentScript.src;
@@ -31,69 +33,114 @@
         // Prevent duplicate injection
         if (document.getElementById('coreply-widget-container')) return;
 
+        // ── Wrapper: handles positioning only (never blocks clicks when idle) ──
         const container = document.createElement('div');
         container.id = 'coreply-widget-container';
-        container.style.position = 'fixed';
-        container.style.bottom = '20px';
-        container.style[position] = '20px';
-        container.style.zIndex = '999999';
-        container.style.width = '88px';
-        container.style.height = '88px';
-        container.style.transition = 'width 0.3s ease, height 0.3s ease';
-        container.style.overflow = 'visible'; 
-        container.style.backgroundColor = 'transparent';
+        container.style.cssText = [
+            'position:fixed',
+            'bottom:20px',
+            anchorSide + ':20px',
+            oppositeSide + ':auto',
+            'z-index:2147483647',           // max z-index
+            'width:88px',
+            'height:88px',
+            'overflow:visible',
+            'background:transparent',
+            'pointer-events:none',          // ← safe default; turned on per state
+            'transition:width 0.35s cubic-bezier(.4,0,.2,1), height 0.35s cubic-bezier(.4,0,.2,1)',
+        ].join(';');
 
         const iframe = document.createElement('iframe');
         iframe.src = `${baseUrl}/?chat=${agentId}&embed=true`;
-        iframe.style.width = '100%';
-        iframe.style.height = '100%';
-        iframe.style.border = 'none';
-        iframe.style.backgroundColor = 'transparent';
-        iframe.allow = 'microphone'; // Allow voice input
+        iframe.style.cssText = [
+            'width:100%',
+            'height:100%',
+            'border:none',
+            'background:transparent',
+            'display:block',
+            'pointer-events:auto',          // iframe itself always clickable
+        ].join(';');
+        iframe.allow = 'microphone';
         iframe.setAttribute('allowtransparency', 'true');
 
         container.appendChild(iframe);
         document.body.appendChild(container);
 
+        // ── State helpers ──────────────────────────────────────────────────────
         const setCollapsed = () => {
             container.style.width = '88px';
             container.style.height = '88px';
-            container.style.maxHeight = 'unset';
-            container.style.maxWidth = 'unset';
+            container.style.maxWidth = '';
+            container.style.maxHeight = '';
+            container.style.minHeight = '';
+            container.style[anchorSide] = '20px';
+            container.style[oppositeSide] = 'auto';
+            // Only the iframe circle is interactive; no overlay blocker
+            container.style.pointerEvents = 'none';
+            iframe.style.pointerEvents = 'auto';
         };
 
         const setGreeting = () => {
+            // Tall enough for bubble (≈120px) + gap (70px) + launcher (60px) + padding
             container.style.width = '320px';
-            container.style.height = '220px';
-            container.style.maxHeight = 'calc(100vh - 24px)';
+            container.style.height = '300px';
             container.style.maxWidth = 'calc(100vw - 24px)';
+            container.style.maxHeight = 'calc(100vh - 24px)';
+            container.style.minHeight = '';
+            container.style[anchorSide] = '20px';
+            container.style[oppositeSide] = 'auto';
+            // Container is transparent/click-through, but the iframe inside stays clickable.
+            // CSS: parent pointer-events:none + child pointer-events:auto = child is still interactive.
+            container.style.pointerEvents = 'none';
+            iframe.style.pointerEvents = 'auto';
         };
 
         const setExpanded = () => {
             container.style.width = '400px';
             container.style.height = '700px';
-            container.style.maxHeight = '90vh';
-            container.style.maxWidth = '90vw';
+            container.style.minHeight = '';
+            container.style.maxHeight = 'calc(90vh - 20px)';
+            container.style.maxWidth = 'calc(100vw - 24px)';
+            // Re-assert anchor so WordPress body-transforms don't shift it
+            container.style[anchorSide] = '20px';
+            container.style[oppositeSide] = 'auto';
+            container.style.pointerEvents = 'auto';
+            iframe.style.pointerEvents = 'auto';
         };
 
-        // Message handler to toggle widget states
+        // ── Message bridge (iframe → parent) ──────────────────────────────────
         window.addEventListener('message', function(event) {
-            if (event.data === 'expand') {
-                setExpanded();
-            } else if (event.data === 'greeting-expand') {
-                setGreeting();
-            } else if (event.data === 'greeting-collapse') {
-                setCollapsed();
-            } else if (event.data === 'collapse') {
-                setCollapsed();
+            // Accept only from our iframe origin
+            if (event.source !== iframe.contentWindow) return;
+            switch (event.data) {
+                case 'expand':           setExpanded();  break;
+                case 'greeting-expand':  setGreeting();  break;
+                case 'greeting-collapse':
+                case 'collapse':         setCollapsed(); break;
             }
-        });
+        }, false);
 
+        // ── Auto-open with delay (race-condition safe) ─────────────────────────
         if (autoOpen) {
-            setTimeout(() => {
+            let iframeReady = false;
+            let pendingOpen = false;
+
+            const doOpen = () => {
                 setExpanded();
-                // Tell the iframe to open the chat window
                 iframe.contentWindow.postMessage('open', '*');
+            };
+
+            iframe.addEventListener('load', () => {
+                iframeReady = true;
+                if (pendingOpen) doOpen();
+            });
+
+            setTimeout(() => {
+                if (iframeReady) {
+                    doOpen();
+                } else {
+                    pendingOpen = true; // will fire once iframe fires 'load'
+                }
             }, delay * 1000);
         }
     }

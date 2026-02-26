@@ -19,6 +19,7 @@ import { MenuVerticalIcon } from '../../icons/MenuVerticalIcon';
 import { TrashIcon } from '../../icons/TrashIcon';
 import { CloseIcon } from '../../icons/CloseIcon';
 import { SearchIcon } from '../../icons/SearchIcon';
+import { TelegramIcon } from '../../icons/TelegramIcon';
 
 const CHANNEL_ICONS: Record<AgentChannel, React.FC<any>> = {
     web: MonitorIcon,
@@ -31,6 +32,7 @@ const CHANNEL_ICONS: Record<AgentChannel, React.FC<any>> = {
     tiktok: TikTokIcon,
     email: InboxIcon,
     chat: MessageSquareIcon,
+    telegram: TelegramIcon,
 };
 
 const getStatusColor = (status: 'Live' | 'Draft' | 'Training') => {

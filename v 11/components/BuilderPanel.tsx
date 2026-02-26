@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useConfig } from '../context/ConfigContext';
 import { PlusIcon } from './icons/PlusIcon';
 import { ChevronDownIcon } from './icons/ChevronDownIcon';
@@ -15,6 +15,78 @@ import { ClipboardCheckIcon } from './icons/ClipboardCheckIcon';
 import { MessageSquareIcon } from './icons/MessageSquareIcon';
 import { CloseIcon } from './icons/CloseIcon';
 import { AgentChannel } from '../types';
+import { WhatsAppIcon } from './icons/WhatsAppIcon';
+import { FacebookIcon } from './icons/FacebookIcon';
+import { InstagramIcon } from './icons/InstagramIcon';
+import { TikTokIcon } from './icons/TikTokIcon';
+import { SendIcon } from './icons/SendIcon';
+import { InboxIcon } from './icons/InboxIcon';
+import { supabase } from '../lib/supabase';
+
+const SOCIAL_HANDLES = [
+    {
+        key: 'whatsapp',
+        label: 'WhatsApp',
+        Icon: WhatsAppIcon,
+        credentials: [
+            { key: 'phoneNumberId', label: 'Phone Number ID', placeholder: 'e.g. 1234567890', type: 'text' as const },
+            { key: 'accessToken', label: 'Access Token', placeholder: 'Meta API token', type: 'password' as const },
+            { key: 'webhookVerifyToken', label: 'Webhook Verify Token', placeholder: 'Custom verify token', type: 'password' as const },
+        ]
+    },
+    {
+        key: 'facebook',
+        label: 'Facebook Page',
+        Icon: FacebookIcon,
+        credentials: [
+            { key: 'pageId', label: 'Page ID', placeholder: 'Facebook page ID', type: 'text' as const },
+            { key: 'pageAccessToken', label: 'Page Access Token', placeholder: 'EAAG...', type: 'password' as const },
+            { key: 'appSecret', label: 'App Secret', placeholder: 'Meta app secret', type: 'password' as const },
+        ]
+    },
+    {
+        key: 'instagram',
+        label: 'Instagram',
+        Icon: InstagramIcon,
+        credentials: [
+            { key: 'instagramBusinessId', label: 'Business Account ID', placeholder: 'Instagram business ID', type: 'text' as const },
+            { key: 'accessToken', label: 'Access Token', placeholder: 'Instagram Graph token', type: 'password' as const },
+            { key: 'appSecret', label: 'App Secret', placeholder: 'Meta app secret', type: 'password' as const },
+        ]
+    },
+    {
+        key: 'tiktok',
+        label: 'TikTok',
+        Icon: TikTokIcon,
+        credentials: [
+            { key: 'appId', label: 'App ID', placeholder: 'TikTok app id', type: 'text' as const },
+            { key: 'appSecret', label: 'App Secret', placeholder: 'TikTok app secret', type: 'password' as const },
+            { key: 'webhookSecret', label: 'Webhook Secret', placeholder: 'Webhook signing secret', type: 'password' as const },
+        ]
+    },
+    {
+        key: 'telegram',
+        label: 'Telegram Bot',
+        Icon: SendIcon,
+        credentials: [
+            { key: 'botToken', label: 'Bot Token', placeholder: '123456:ABC-DEF...', type: 'password' as const },
+            { key: 'botUsername', label: 'Bot Username', placeholder: '@your_bot', type: 'text' as const },
+            { key: 'webhookSecret', label: 'Webhook Secret', placeholder: 'Optional secret token', type: 'password' as const },
+        ]
+    },
+    {
+        key: 'email',
+        label: 'Email',
+        Icon: InboxIcon,
+        credentials: [
+            { key: 'smtpHost', label: 'SMTP Host', placeholder: 'smtp.gmail.com', type: 'text' as const },
+            { key: 'smtpPort', label: 'SMTP Port', placeholder: '587', type: 'text' as const },
+            { key: 'smtpUser', label: 'SMTP Email', placeholder: 'you@domain.com', type: 'text' as const },
+            { key: 'smtpPassword', label: 'SMTP Password / App Password', placeholder: 'App password', type: 'password' as const },
+            { key: 'imapHost', label: 'IMAP Host (Receive)', placeholder: 'imap.gmail.com', type: 'text' as const },
+        ]
+    },
+];
 
 const PRESET_AVATARS = [
     "https://img.freepik.com/free-photo/portrait-young-businesswoman-holding-eyeglasses-hand-against-gray-background_23-2148029483.jpg?size=626&ext=jpg",
@@ -40,6 +112,26 @@ const PRESET_AVATARS = [
     "https://img.freepik.com/free-photo/charming-female-doctor-white-coat_23-2148750474.jpg"
 ];
 
+// Maps builder handle keys → server channel_type strings
+const CHANNEL_TYPE_MAP: Record<string, string> = {
+    whatsapp:  'whatsapp_business_api',
+    facebook:  'facebook_messenger',
+    instagram: 'instagram_messaging',
+    telegram:  'telegram_bot',
+    email:     'email_smtp',
+    tiktok:    'tiktok',
+};
+
+// Credential field keys per channel (used for API validation + secure save)
+const CHANNEL_CRED_KEYS: Record<string, string[]> = {
+    whatsapp:  ['phoneNumberId', 'accessToken', 'webhookVerifyToken'],
+    facebook:  ['pageId', 'pageAccessToken', 'appSecret'],
+    instagram: ['instagramBusinessId', 'accessToken', 'appSecret'],
+    tiktok:    ['appId', 'appSecret', 'webhookSecret'],
+    telegram:  ['botToken', 'botUsername', 'webhookSecret'],
+    email:     ['smtpHost', 'smtpPort', 'smtpUser', 'smtpPassword', 'imapHost'],
+};
+
 const AccordionSection: React.FC<{ title: string, children: React.ReactNode, icon?: React.ReactNode, defaultOpen?: boolean }> = ({ title, children, icon, defaultOpen = false }) => {
     const [isOpen, setIsOpen] = useState(defaultOpen);
     return (
@@ -61,9 +153,11 @@ const ToggleRow: React.FC<{ label: string; checked: boolean; onChange: (val: boo
         <span className="text-[10px] font-black text-gray-700 dark:text-gray-300 uppercase tracking-widest">{label}</span>
         <button 
             onClick={() => onChange(!checked)} 
-            className={`w-10 h-5.5 rounded-full p-1 transition-all duration-300 ${checked ? 'bg-indigo-600 shadow-glow' : 'bg-gray-300 dark:bg-gray-700'}`}
+            className={`relative w-11 h-6 rounded-full p-[3px] transition-colors duration-300 focus:outline-none ${checked ? 'bg-indigo-600' : 'bg-gray-300 dark:bg-gray-600'}`}
+            role="switch"
+            aria-checked={checked}
         >
-            <div className={`w-3.5 h-3.5 bg-white rounded-full shadow-lg transform transition-transform ${checked ? 'translate-x-4.5' : 'translate-x-0'}`} />
+            <div className={`w-[18px] h-[18px] bg-white rounded-full shadow-md transform transition-transform duration-300 ease-in-out ${checked ? 'translate-x-[20px]' : 'translate-x-0'}`} />
         </button>
     </div>
 );
@@ -74,13 +168,46 @@ const WebDesigner: React.FC = () => {
     const { config, setConfig } = useConfig();
     const [showFullGallery, setShowFullGallery] = useState(false);
     const avatarRef = useRef<HTMLInputElement>(null);
+    // DB avatars uploaded by admin — merged with PRESET_AVATARS as fallback
+    const [dbAvatars, setDbAvatars] = useState<{ id: string; url: string; name: string }[]>([]);
+
+    useEffect(() => {
+        supabase.from('avatar_gallery').select('id, url, name').order('id')
+            .then(({ data }) => { if (data && data.length > 0) setDbAvatars(data); });
+    }, []);
+
+    // What the gallery shows: DB avatars first, then preset fallbacks if DB empty
+    const galleryUrls: string[] = dbAvatars.length > 0
+        ? dbAvatars.map(a => a.url)
+        : PRESET_AVATARS;
+
+    const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
     const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files?.[0]) {
-            const reader = new FileReader();
-            reader.onload = (ev) => setConfig(prev => ({ ...prev, avatarUrl: ev.target?.result as string }));
-            reader.readAsDataURL(e.target.files[0]);
-        }
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setUploadingAvatar(true);
+        try {
+            // Try Supabase Storage first for a permanent public URL
+            const ext = file.name.split('.').pop() || 'jpg';
+            const path = `portraits/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+            const { data, error } = await supabase.storage
+                .from('avatars')
+                .upload(path, file, { upsert: true, contentType: file.type });
+            if (!error && data) {
+                const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(data.path);
+                setConfig(prev => ({ ...prev, avatarUrl: publicUrl }));
+                setUploadingAvatar(false);
+                return;
+            }
+        } catch {/* bucket may not exist — fall back to base64 */}
+        // Fallback: inline base64 (works without storage bucket)
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            setConfig(prev => ({ ...prev, avatarUrl: ev.target?.result as string }));
+            setUploadingAvatar(false);
+        };
+        reader.readAsDataURL(file);
     };
 
     return (
@@ -96,25 +223,72 @@ const WebDesigner: React.FC = () => {
                 <div className="space-y-6">
                     <div>
                         <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block">Agent Portrait</label>
-                        <div className="grid grid-cols-5 gap-2 mb-4">
-                            {PRESET_AVATARS.slice(0, 4).map((url, i) => (
+
+                        {/* ── Live portrait preview with click-to-upload ── */}
+                        <div className="flex items-center gap-4 mb-4">
+                            <button
+                                onClick={() => avatarRef.current?.click()}
+                                className="relative w-20 h-20 rounded-full overflow-hidden border-4 border-indigo-200 dark:border-indigo-800 shadow-xl hover:border-indigo-500 transition-all group shrink-0"
+                                title="Click to upload your photo"
+                            >
+                                <img src={config.avatarUrl} className="w-full h-full object-cover" alt="Current portrait" />
+                                <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                    {uploadingAvatar
+                                        ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                        : <UploadIcon className="w-5 h-5 text-white" />}
+                                </div>
+                            </button>
+                            <div className="flex-1 min-w-0">
+                                <p className="text-[10px] font-black text-gray-700 dark:text-gray-200 uppercase tracking-wide mb-1">Current Portrait</p>
+                                <p className="text-[9px] text-gray-400 leading-relaxed">Click the photo to upload your own image, or pick from the gallery below.</p>
+                                <button
+                                    onClick={() => avatarRef.current?.click()}
+                                    disabled={uploadingAvatar}
+                                    className="mt-2 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 hover:bg-indigo-700 transition-colors disabled:opacity-50"
+                                >
+                                    {uploadingAvatar ? <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <UploadIcon className="w-3 h-3" />}
+                                    {uploadingAvatar ? 'Uploading...' : 'Upload Photo'}
+                                </button>
+                            </div>
+                        </div>
+                        <input type="file" ref={avatarRef} hidden accept="image/*" onChange={handleFileUpload} />
+
+                        {/* ── Preset gallery grid ── */}
+                        <div className="grid grid-cols-5 gap-2">
+                            {galleryUrls.slice(0, 4).map((url, i) => (
                                 <button key={i} onClick={() => setConfig(p => ({...p, avatarUrl: url}))} className={`aspect-square rounded-xl overflow-hidden border-2 transition-all ${config.avatarUrl === url ? 'border-indigo-500 scale-105 shadow-lg' : 'border-transparent opacity-60 hover:opacity-100'}`}>
                                     <img src={url} className="w-full h-full object-cover" alt="avatar" />
                                 </button>
                             ))}
                             <button onClick={() => setShowFullGallery(true)} className="aspect-square rounded-xl bg-indigo-50 dark:bg-indigo-900/20 border-2 border-dashed border-indigo-200 dark:border-indigo-800 flex flex-col items-center justify-center text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 transition-colors">
-                                <span className="text-[8px] font-black uppercase">+ See All</span>
+                                <span className="text-[8px] font-black uppercase">+ All</span>
                             </button>
                         </div>
-                        <button onClick={() => avatarRef.current?.click()} className="w-full h-12 rounded-xl bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 flex items-center justify-center gap-2 text-[9px] font-black uppercase tracking-widest text-gray-500 hover:text-indigo-600 transition-colors"><UploadIcon className="w-4 h-4" /> Custom Upload</button>
-                        <input type="file" ref={avatarRef} hidden accept="image/*" onChange={handleFileUpload} />
                     </div>
                     <div>
                         <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block px-1">Primary Color</label>
-                        <div className="flex flex-wrap gap-3">
+                        <div className="flex flex-wrap gap-3 mb-3">
                             {PRESET_COLORS.map(c => (
                                 <button key={c} onClick={() => setConfig(p => ({...p, headerColor: c}))} className={`w-8 h-8 rounded-full transition-all ${config.headerColor === c ? 'ring-2 ring-indigo-500 ring-offset-4 ring-offset-white dark:ring-offset-[#0F1115] scale-110 shadow-lg' : 'hover:scale-110'}`} style={{ backgroundColor: c }} />
                             ))}
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-full border-2 border-gray-200 dark:border-white/10 overflow-hidden shrink-0 shadow-sm" style={{ backgroundColor: config.headerColor }}></div>
+                            <input
+                                type="color"
+                                value={config.headerColor || '#6366f1'}
+                                onChange={e => setConfig(p => ({...p, headerColor: e.target.value}))}
+                                className="h-9 w-full rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-[#1A1D23] cursor-pointer px-1"
+                                title="Custom color"
+                            />
+                            <input
+                                type="text"
+                                value={config.headerColor || '#6366f1'}
+                                onChange={e => { if (/^#[0-9a-fA-F]{0,6}$/.test(e.target.value)) setConfig(p => ({...p, headerColor: e.target.value})); }}
+                                maxLength={7}
+                                className="w-28 bg-gray-50 dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-xl px-3 py-2 text-[11px] font-mono font-bold outline-none uppercase"
+                                placeholder="#6366f1"
+                            />
                         </div>
                     </div>
                 </div>
@@ -122,6 +296,36 @@ const WebDesigner: React.FC = () => {
 
             <AccordionSection title="UI & Layout" icon={<MaximizeIcon className="w-4 h-4" />} defaultOpen={false}>
                 <div className="space-y-6">
+                    {/* ── Launcher Position ──────────────────────────── */}
+                    <div>
+                        <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block px-1">Launcher Position</label>
+                        <div className="grid grid-cols-2 gap-2">
+                            {(['Left', 'Right'] as const).map(pos => {
+                                const isActive = (config.launcherPosition || 'Right') === pos;
+                                return (
+                                    <button
+                                        key={pos}
+                                        onClick={() => setConfig(p => ({...p, launcherPosition: pos}))}
+                                        className={`flex items-center justify-center gap-2.5 py-3 rounded-xl border transition-all text-[9px] font-black uppercase tracking-widest ${
+                                            isActive
+                                                ? 'bg-indigo-600 text-white border-transparent shadow-lg shadow-indigo-500/30'
+                                                : 'bg-gray-50 dark:bg-white/5 text-gray-500 dark:text-gray-400 border-gray-200 dark:border-white/10 hover:border-indigo-300'
+                                        }`}
+                                    >
+                                        <svg viewBox="0 0 20 20" fill="currentColor" className={`w-4 h-4 ${pos === 'Left' ? '' : 'scale-x-[-1]'}`}>
+                                            <rect x="2" y="14" width="8" height="4" rx="4"/>
+                                            <path d="M2 10h10M2 6h6"/>
+                                        </svg>
+                                        {pos}
+                                        {isActive && <span className="text-[7px] bg-white/20 px-1.5 py-0.5 rounded-full">Active</span>}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        <p className="text-[9px] text-gray-400 mt-2 px-1">Where the chat bubble appears on your website</p>
+                    </div>
+
+                    {/* ── Interface Density ───────────────────────────── */}
                     <div>
                         <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block px-1">Interface Density</label>
                         <div className="flex bg-gray-100 dark:bg-white/5 p-1 rounded-xl border border-gray-200 dark:border-white/5">
@@ -130,6 +334,8 @@ const WebDesigner: React.FC = () => {
                             ))}
                         </div>
                     </div>
+
+                    {/* ── Launcher Size ───────────────────────────────── */}
                     <div>
                         <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block px-1">Launcher Size</label>
                         <div className="flex bg-gray-100 dark:bg-white/5 p-1 rounded-xl border border-gray-200 dark:border-white/5">
@@ -138,13 +344,40 @@ const WebDesigner: React.FC = () => {
                             ))}
                         </div>
                     </div>
+
+                    <ToggleRow label="Large Launcher Button" checked={!!config.useLargeLauncher} onChange={v => setConfig(p => ({...p, useLargeLauncher: v}))} />
                     <ToggleRow label="Launcher Pulse" checked={config.useBluePulse} onChange={v => setConfig(p => ({...p, useBluePulse: v}))} />
                 </div>
             </AccordionSection>
 
             <AccordionSection title="Lead Capture" icon={<ClipboardCheckIcon className="w-5 h-5" />} >
-                <div className="space-y-6">
-                    {/* content here */}
+                <div className="space-y-4">
+                    <ToggleRow label="Enable Pre-Chat Form" checked={!!config.enablePreChat} onChange={v => setConfig(p => ({...p, enablePreChat: v}))} />
+                    {config.enablePreChat && (
+                        <>
+                            <ToggleRow label="Require Name" checked={!!config.requireName} onChange={v => setConfig(p => ({...p, requireName: v}))} />
+                            <ToggleRow label="Require Email" checked={!!config.requireEmail} onChange={v => setConfig(p => ({...p, requireEmail: v}))} />
+                            <div>
+                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Form Title</label>
+                                <input
+                                    value={config.preChatTitle || ''}
+                                    onChange={e => setConfig(p => ({...p, preChatTitle: e.target.value}))}
+                                    placeholder="e.g. Welcome! Let's get started"
+                                    className="w-full bg-gray-50 dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-2xl p-4 text-xs font-bold outline-none"
+                                />
+                            </div>
+                            <div>
+                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Disclaimer / Subtitle</label>
+                                <textarea
+                                    value={config.preChatDisclaimer || ''}
+                                    onChange={e => setConfig(p => ({...p, preChatDisclaimer: e.target.value}))}
+                                    rows={3}
+                                    placeholder="e.g. Your info is safe with us."
+                                    className="w-full bg-gray-50 dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-2xl p-4 text-xs font-bold outline-none resize-none"
+                                />
+                            </div>
+                        </>
+                    )}
                 </div>
             </AccordionSection>
 
@@ -156,7 +389,7 @@ const WebDesigner: React.FC = () => {
                             <button onClick={() => setShowFullGallery(false)} className="p-2 hover:bg-gray-200 dark:hover:bg-white/10 rounded-full transition-colors"><CloseIcon className="w-6 h-6 text-gray-500" /></button>
                         </div>
                         <div className="p-8 overflow-y-auto grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-4 custom-scrollbar">
-                            {PRESET_AVATARS.map((url, i) => (
+                            {galleryUrls.map((url, i) => (
                                 <button key={i} onClick={() => { setConfig(p => ({...p, avatarUrl: url})); setShowFullGallery(false); }} className={`aspect-square rounded-[24px] overflow-hidden border-2 transition-all hover:scale-105 ${config.avatarUrl === url ? 'border-indigo-500 shadow-xl' : 'border-transparent opacity-80 hover:opacity-100'}`}>
                                     <img src={url} className="w-full h-full object-cover" alt="avatar" />
                                 </button>
@@ -169,8 +402,180 @@ const WebDesigner: React.FC = () => {
     );
 };
 
-const ModuleSettings: React.FC = () => {
+const ModuleSettings: React.FC<{ workspaceId?: string }> = ({ workspaceId }) => {
     const { config, setConfig } = useConfig();
+    const [testStates, setTestStates] = React.useState<Record<string, 'idle' | 'testing' | 'ok' | 'fail'>>({});
+    const [saveStates, setSaveStates] = React.useState<Record<string, 'idle' | 'saving' | 'saved' | 'error'>>({});
+
+    const runTestConnection = async (handleKey: string) => {
+        setTestStates(prev => ({ ...prev, [handleKey]: 'testing' }));
+        const hConfig = (config.integrationConfig?.[handleKey] || {}) as Record<string, unknown>;
+        const credKeys = CHANNEL_CRED_KEYS[handleKey] || [];
+        const credentials: Record<string, string> = {};
+        for (const k of credKeys) {
+            const v = hConfig[k];
+            if (typeof v === 'string' && v.trim()) credentials[k] = v;
+        }
+        if (Object.keys(credentials).length === 0) {
+            setTestStates(prev => ({ ...prev, [handleKey]: 'fail' }));
+            setTimeout(() => setTestStates(prev => ({ ...prev, [handleKey]: 'idle' })), 3500);
+            return;
+        }
+        try {
+            const { data: { session } } = await supabase.auth.getSession();
+            const resp = await fetch('/api/channels/validate', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+                },
+                body: JSON.stringify({ channel_type: CHANNEL_TYPE_MAP[handleKey] ?? handleKey, credentials }),
+            });
+            const result = await resp.json();
+            setTestStates(prev => ({ ...prev, [handleKey]: result.valid ? 'ok' : 'fail' }));
+        } catch {
+            setTestStates(prev => ({ ...prev, [handleKey]: 'fail' }));
+        }
+        setTimeout(() => setTestStates(prev => ({ ...prev, [handleKey]: 'idle' })), 3500);
+    };
+
+    const saveChannelCreds = async (handleKey: string, handleLabel: string) => {
+        setSaveStates(prev => ({ ...prev, [handleKey]: 'saving' }));
+        const hConfig = (config.integrationConfig?.[handleKey] || {}) as Record<string, unknown>;
+        const credKeys = CHANNEL_CRED_KEYS[handleKey] || [];
+        const credentials: Record<string, string> = {};
+        for (const k of credKeys) {
+            const v = hConfig[k];
+            if (typeof v === 'string' && v.trim()) credentials[k] = v;
+        }
+        if (Object.keys(credentials).length === 0) {
+            setSaveStates(prev => ({ ...prev, [handleKey]: 'error' }));
+            setTimeout(() => setSaveStates(prev => ({ ...prev, [handleKey]: 'idle' })), 3500);
+            return;
+        }
+        try {
+            const { data: { session } } = await supabase.auth.getSession();
+            const resp = await fetch('/api/channels/config', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+                },
+                body: JSON.stringify({
+                    channel_type: CHANNEL_TYPE_MAP[handleKey] ?? handleKey,
+                    display_name: handleLabel,
+                    credentials,
+                    ...(workspaceId ? { workspace_id: workspaceId } : {}),
+                }),
+            });
+            const result = await resp.json();
+            if (result.success) {
+                setSaveStates(prev => ({ ...prev, [handleKey]: 'saved' }));
+                setConfig(prev => ({
+                    ...prev,
+                    integrationConfig: {
+                        ...prev.integrationConfig,
+                        [handleKey]: {
+                            ...(prev.integrationConfig?.[handleKey] || {}),
+                            credentialsStoredSecurely: true,
+                            savedWebhookUrl: result.config?.webhook_url || prev.integrationConfig?.[handleKey]?.savedWebhookUrl || '',
+                        },
+                    },
+                }));
+            } else {
+                setSaveStates(prev => ({ ...prev, [handleKey]: 'error' }));
+            }
+        } catch {
+            setSaveStates(prev => ({ ...prev, [handleKey]: 'error' }));
+        }
+        setTimeout(() => setSaveStates(prev => ({ ...prev, [handleKey]: 'idle' })), 4000);
+    };
+
+    const getHandleConfig = (handleKey: string) => {
+        const existing = config.integrationConfig?.[handleKey] || {};
+        return {
+            connected: config.activeIntegrations.includes(handleKey),
+            welcomeMessage: existing.welcomeMessage || `Hi! Thanks for reaching out on ${handleKey}.`,
+            tone: existing.tone || 'Professional',
+            businessHours: existing.businessHours || 'Always On',
+            fallback: existing.fallback || 'Human Handoff',
+            commentsPolicy: existing.commentsPolicy || 'dm_only',
+            verificationStatus: existing.verificationStatus || 'pending',
+            webhookUrl: existing.webhookUrl || '',
+            phoneNumberId: existing.phoneNumberId || '',
+            accessToken: existing.accessToken || '',
+            webhookVerifyToken: existing.webhookVerifyToken || '',
+            pageId: existing.pageId || '',
+            pageAccessToken: existing.pageAccessToken || '',
+            appSecret: existing.appSecret || '',
+            instagramBusinessId: existing.instagramBusinessId || '',
+            appId: existing.appId || '',
+            webhookSecret: existing.webhookSecret || '',
+            botToken: existing.botToken || '',
+            botUsername: existing.botUsername || '',
+            smtpHost: existing.smtpHost || '',
+            smtpPort: existing.smtpPort || '',
+            smtpUser: existing.smtpUser || '',
+            smtpPassword: existing.smtpPassword || '',
+            imapHost: existing.imapHost || '',
+        };
+    };
+
+    const setHandleConnection = (handleKey: string, connected: boolean) => {
+        setConfig(prev => {
+            const isAlreadyConnected = prev.activeIntegrations.includes(handleKey);
+            const activeIntegrations = connected
+                ? Array.from(new Set([...prev.activeIntegrations, handleKey]))
+                : prev.activeIntegrations.filter(id => id !== handleKey);
+
+            const existing = prev.integrationConfig?.[handleKey] || {};
+            const integrationConfig = {
+                ...prev.integrationConfig,
+                [handleKey]: {
+                    ...existing,
+                    connected,
+                    welcomeMessage: existing.welcomeMessage || `Hi! Thanks for reaching out on ${handleKey}.`,
+                    tone: existing.tone || 'Professional',
+                    businessHours: existing.businessHours || 'Always On',
+                    fallback: existing.fallback || 'Human Handoff',
+                    commentsPolicy: existing.commentsPolicy || 'dm_only',
+                    verificationStatus: existing.verificationStatus || (connected && !isAlreadyConnected ? 'pending' : (existing.verificationStatus || 'pending')),
+                    webhookUrl: existing.webhookUrl || '',
+                    phoneNumberId: existing.phoneNumberId || '',
+                    accessToken: existing.accessToken || '',
+                    webhookVerifyToken: existing.webhookVerifyToken || '',
+                    pageId: existing.pageId || '',
+                    pageAccessToken: existing.pageAccessToken || '',
+                    appSecret: existing.appSecret || '',
+                    instagramBusinessId: existing.instagramBusinessId || '',
+                    appId: existing.appId || '',
+                    webhookSecret: existing.webhookSecret || '',
+                    botToken: existing.botToken || '',
+                    botUsername: existing.botUsername || '',
+                    smtpHost: existing.smtpHost || '',
+                    smtpPort: existing.smtpPort || '',
+                    smtpUser: existing.smtpUser || '',
+                    smtpPassword: existing.smtpPassword || '',
+                    imapHost: existing.imapHost || '',
+                }
+            };
+
+            return { ...prev, activeIntegrations, integrationConfig };
+        });
+    };
+
+    const updateHandleField = (handleKey: string, field: string, value: string) => {
+        setConfig(prev => ({
+            ...prev,
+            integrationConfig: {
+                ...prev.integrationConfig,
+                [handleKey]: {
+                    ...(prev.integrationConfig?.[handleKey] || {}),
+                    [field]: value,
+                }
+            }
+        }));
+    };
 
     const handleAddButton = () => {
         const newBtn = { id: `btn-${Date.now()}`, text: 'New Option' };
@@ -216,15 +621,202 @@ const ModuleSettings: React.FC = () => {
             </AccordionSection>
             <AccordionSection title="Capabilities" icon={<ZapIcon className="w-4 h-4" />} defaultOpen={false}>
                 <div className="space-y-3">
-                    <ToggleRow label="Chat UI" checked={config.enableChat} onChange={v => setConfig(p => ({...p, enableChat: v}))} />
-                    <ToggleRow label="Voice UI" checked={config.enableVoice} onChange={v => setConfig(p => ({...p, enableVoice: v}))} />
+                    <ToggleRow label="Chat UI" checked={config.enableChat !== false} onChange={v => setConfig(p => ({...p, enableChat: v}))} />
+                    <ToggleRow label="Voice UI" checked={config.enableVoice !== false} onChange={v => setConfig(p => ({...p, enableVoice: v}))} />
+                    <ToggleRow label="History Tab" checked={config.enableHistory !== false} onChange={v => setConfig(p => ({...p, enableHistory: v}))} />
+                </div>
+            </AccordionSection>
+
+            <AccordionSection title="Social Handles" icon={<GlobeIcon className="w-4 h-4" />} defaultOpen={true}>
+                <div className="space-y-4">
+                    {SOCIAL_HANDLES.map(handle => {
+                        const handleConfig = getHandleConfig(handle.key);
+                        const HandleIcon = handle.Icon;
+                        return (
+                            <div key={handle.key} className="rounded-2xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/[0.02] p-4 space-y-4">
+                                <div className="flex items-center justify-between gap-3">
+                                    <div className="flex items-center gap-2.5">
+                                        <div className="w-8 h-8 rounded-xl bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 flex items-center justify-center text-gray-700 dark:text-gray-200">
+                                            <HandleIcon className="w-4 h-4" />
+                                        </div>
+                                        <div>
+                                        <p className="text-xs font-black text-gray-900 dark:text-white uppercase tracking-wide">{handle.label}</p>
+                                        <p className={`text-[10px] font-bold uppercase tracking-wider ${
+                                            testStates[handle.key] === 'ok' ? 'text-emerald-500' :
+                                            testStates[handle.key] === 'fail' ? 'text-red-500' :
+                                            handleConfig.connected ? 'text-gray-500' : 'text-gray-400'
+                                        }`}>
+                                            {testStates[handle.key] === 'testing' ? 'Testing...' :
+                                             testStates[handle.key] === 'ok' ? '✓ Connected & Verified' :
+                                             testStates[handle.key] === 'fail' ? '✗ Check Credentials' :
+                                             handleConfig.connected ? `Connected · ${String(handleConfig.verificationStatus).toUpperCase()}` : 'Not Connected'}
+                                        </p>
+                                        {(handleConfig as any).credentialsStoredSecurely && (
+                                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 text-[8px] font-black uppercase tracking-wider">🔒 Secured</span>
+                                        )}
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                        {handleConfig.connected && (
+                                            <>
+                                            <button
+                                                onClick={() => runTestConnection(handle.key)}
+                                                disabled={testStates[handle.key] === 'testing'}
+                                                className="px-2.5 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-300 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-900/20 dark:hover:text-emerald-400 disabled:opacity-50"
+                                            >
+                                                {testStates[handle.key] === 'testing' ? (
+                                                    <div className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                                                ) : 'Test'}
+                                            </button>
+                                            <button
+                                                onClick={() => saveChannelCreds(handle.key, handle.label)}
+                                                disabled={saveStates[handle.key] === 'saving'}
+                                                title="Save credentials securely to channel_configs table"
+                                                className={`px-2.5 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all disabled:opacity-50 ${
+                                                    saveStates[handle.key] === 'saved' ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400' :
+                                                    saveStates[handle.key] === 'error' ? 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400' :
+                                                    'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/30'
+                                                }`}
+                                            >
+                                                {saveStates[handle.key] === 'saving' ? (
+                                                    <div className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                                                ) : saveStates[handle.key] === 'saved' ? '✓ Saved' :
+                                                   saveStates[handle.key] === 'error' ? '✗ Error' : '🔒'}
+                                            </button>
+                                            </>
+                                        )}
+                                        <button
+                                            onClick={() => setHandleConnection(handle.key, !handleConfig.connected)}
+                                            className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${handleConfig.connected ? 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-300' : 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20'}`}
+                                        >
+                                            {handleConfig.connected ? 'Disconnect' : 'Connect'}
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {handleConfig.connected && (
+                                    <div className="grid grid-cols-1 gap-3">
+                                        <div className="grid grid-cols-1 gap-3">
+                                            {handle.credentials.map(field => (
+                                                <div key={field.key}>
+                                                    <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">{field.label}</label>
+                                                    <input
+                                                        type={field.type}
+                                                        value={handleConfig[field.key as keyof typeof handleConfig] as string}
+                                                        onChange={(e) => updateHandleField(handle.key, field.key, e.target.value)}
+                                                        placeholder={field.placeholder}
+                                                        className="w-full bg-white dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-xl p-3 text-[11px] font-semibold outline-none"
+                                                    />
+                                                </div>
+                                            ))}
+                                        </div>
+
+                                        {['whatsapp', 'facebook', 'instagram', 'telegram', 'tiktok', 'email'].includes(handle.key) && (
+                                            <div>
+                                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">
+                                                    {handle.key === 'email' ? 'Inbound Email Webhook URL' : 'Webhook Endpoint URL'}
+                                                </label>
+                                                {(handleConfig as any).savedWebhookUrl ? (
+                                                    <div className="flex gap-2">
+                                                        <input
+                                                            readOnly
+                                                            value={(handleConfig as any).savedWebhookUrl}
+                                                            className="flex-1 bg-gray-100 dark:bg-white/[0.03] border border-gray-200 dark:border-white/10 rounded-xl px-3 py-2 text-[10px] font-mono text-gray-600 dark:text-gray-400 outline-none select-all cursor-text"
+                                                        />
+                                                        <button
+                                                            onClick={() => navigator.clipboard.writeText((handleConfig as any).savedWebhookUrl)}
+                                                            className="px-3 py-2 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 text-[10px] font-black rounded-xl hover:bg-indigo-100 dark:hover:bg-indigo-900/30 transition-all whitespace-nowrap"
+                                                        >
+                                                            Copy
+                                                        </button>
+                                                    </div>
+                                                ) : (
+                                                    <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40 rounded-xl px-3 py-2.5 text-[9px] text-amber-700 dark:text-amber-400 font-bold">
+                                                        ⚠ Enter your credentials above, then click 🔒 to save and generate your unique webhook URL.
+                                                    </div>
+                                                )}
+                                                <p className="text-[9px] text-gray-400 mt-1.5 px-0.5">
+                                                    {(handleConfig as any).savedWebhookUrl
+                                                        ? `Paste this URL in your ${handle.label} Developer Console as the webhook callback URL.`
+                                                        : `After saving, paste the generated URL into your ${handle.label} developer dashboard.`}
+                                                </p>
+                                            </div>
+                                        )}
+
+                                        <div>
+                                            <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Welcome Message</label>
+                                            <input
+                                                value={handleConfig.welcomeMessage}
+                                                onChange={(e) => updateHandleField(handle.key, 'welcomeMessage', e.target.value)}
+                                                className="w-full bg-white dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-xl p-3 text-[11px] font-semibold outline-none"
+                                            />
+                                        </div>
+
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <div>
+                                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Tone</label>
+                                                <select
+                                                    value={handleConfig.tone}
+                                                    onChange={(e) => updateHandleField(handle.key, 'tone', e.target.value)}
+                                                    className="w-full bg-white dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-xl p-3 text-[10px] font-bold uppercase tracking-wide outline-none"
+                                                >
+                                                    <option>Professional</option>
+                                                    <option>Friendly</option>
+                                                    <option>Sales</option>
+                                                    <option>Support</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Business Hours</label>
+                                                <select
+                                                    value={handleConfig.businessHours}
+                                                    onChange={(e) => updateHandleField(handle.key, 'businessHours', e.target.value)}
+                                                    className="w-full bg-white dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-xl p-3 text-[10px] font-bold uppercase tracking-wide outline-none"
+                                                >
+                                                    <option>Always On</option>
+                                                    <option>Office Hours</option>
+                                                    <option>Custom</option>
+                                                </select>
+                                            </div>
+                                        </div>
+
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <div>
+                                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Fallback</label>
+                                                <select
+                                                    value={handleConfig.fallback}
+                                                    onChange={(e) => updateHandleField(handle.key, 'fallback', e.target.value)}
+                                                    className="w-full bg-white dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-xl p-3 text-[10px] font-bold uppercase tracking-wide outline-none"
+                                                >
+                                                    <option>Human Handoff</option>
+                                                    <option>Collect Contact</option>
+                                                    <option>Auto Close</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Comments Policy</label>
+                                                <select
+                                                    value={handleConfig.commentsPolicy}
+                                                    onChange={(e) => updateHandleField(handle.key, 'commentsPolicy', e.target.value)}
+                                                    className="w-full bg-white dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-xl p-3 text-[10px] font-bold uppercase tracking-wide outline-none"
+                                                >
+                                                    <option value="dm_only">DM Only</option>
+                                                    <option value="dm_comments">DM + Comments</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
                 </div>
             </AccordionSection>
         </div>
     );
 }
 
-const BuilderPanel: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
+const BuilderPanel: React.FC<{ channel: AgentChannel; workspaceId?: string }> = ({ channel, workspaceId }) => {
     const [tab, setTab] = useState<'designer' | 'modules'>('designer');
     return (
         <div className="flex flex-col h-full">
@@ -233,7 +825,7 @@ const BuilderPanel: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
                 <button onClick={() => setTab('modules')} className={`flex-1 py-3 text-[10px] font-black uppercase tracking-[0.2em] rounded-2xl transition-all ${tab === 'modules' ? 'bg-white dark:bg-indigo-600 text-indigo-600 dark:text-white shadow-xl' : 'text-gray-400'}`}>Brain</button>
             </div>
             <div className="flex-1 px-6 py-8 overflow-y-auto scrollbar-hide">
-                {tab === 'designer' ? <WebDesigner /> : <ModuleSettings />}
+                {tab === 'designer' ? <WebDesigner /> : <ModuleSettings workspaceId={workspaceId} />}
             </div>
         </div>
     );

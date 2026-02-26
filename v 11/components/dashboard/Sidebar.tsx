@@ -20,7 +20,8 @@ const NavItem: React.FC<{
     onClick: () => void;
     mobile?: boolean;
     collapsed?: boolean;
-}> = ({ icon: Icon, label, isActive, onClick, mobile, collapsed }) => (
+    badge?: number;
+}> = ({ icon: Icon, label, isActive, onClick, mobile, collapsed, badge = 0 }) => (
     <button 
         onClick={onClick}
         className={`
@@ -38,6 +39,11 @@ const NavItem: React.FC<{
     >
         <div className={`relative transition-transform duration-300 ${isActive && !mobile ? 'scale-110' : ''}`}>
             <Icon className={`${mobile ? 'w-6 h-6' : 'w-5 h-5'}`} />
+            {badge > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[14px] h-[14px] bg-red-500 text-white text-[8px] font-bold rounded-full flex items-center justify-center px-0.5 shadow shadow-red-500/40 animate-pulse">
+                    {badge > 9 ? '9+' : badge}
+                </span>
+            )}
             {isActive && mobile && (
                 <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>
             )}
@@ -69,17 +75,27 @@ const Sidebar: React.FC<{
     onLogout: () => void;
     mode?: 'sidebar' | 'header';
     unreadCount?: number;
+    inboxUnreadCount?: number;
     onNotificationsClick?: () => void;
-}> = ({ activeView, setActiveView, themeMode, setThemeMode, showToast, user, onLogout, mode = 'sidebar', unreadCount = 0, onNotificationsClick }) => {
+    currentWorkspaceName?: string;
+    workspaceOptions?: Array<{ id: string; name: string; color?: string }>;
+    onSelectWorkspace?: (workspaceId: string) => void;
+}> = ({ activeView, setActiveView, themeMode, setThemeMode, showToast, user, onLogout, mode = 'sidebar', unreadCount = 0, inboxUnreadCount = 0, onNotificationsClick, currentWorkspaceName, workspaceOptions = [], onSelectWorkspace }) => {
     const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
     const [isCollapsed, setIsCollapsed] = useState(false);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+    const [isWorkspaceMenuOpen, setIsWorkspaceMenuOpen] = useState(false);
+    const [isHeaderDockOpen, setIsHeaderDockOpen] = useState(true);
     const profileMenuRef = useRef<HTMLDivElement>(null);
+    const workspaceMenuRef = useRef<HTMLDivElement>(null);
 
      useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
             if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) {
                 setIsProfileMenuOpen(false);
+            }
+            if (workspaceMenuRef.current && !workspaceMenuRef.current.contains(event.target as Node)) {
+                setIsWorkspaceMenuOpen(false);
             }
         };
         document.addEventListener('mousedown', handleClickOutside);
@@ -99,77 +115,118 @@ const Sidebar: React.FC<{
     if (mode === 'header') {
         return (
             <>
-                <header className="w-full h-14 bg-luxury-950 border-b border-white/5 flex items-center justify-between px-4 sm:px-6 z-50 shrink-0 sticky top-0">
-                    {/* Mobile Hamburger Menu */}
-                    <button 
-                        onClick={() => setIsMobileMenuOpen(true)}
-                        className="md:hidden min-w-[44px] min-h-[44px] p-2 rounded-xl hover:bg-white/5 text-white transition-all active:scale-90"
-                    >
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                        </svg>
-                    </button>
-                    
-                    <div className="flex items-center gap-2 sm:gap-4 cursor-pointer" onClick={() => setActiveView('workspaces')}>
-                        <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center shadow-lg shrink-0">
-                            <span className="font-black text-lg text-white">C</span>
-                        </div>
-                        <div className="flex flex-col">
-                            <h1 className="text-sm font-black text-white uppercase tracking-tighter leading-none">Coreply</h1>
-                            <span className="text-[8px] font-bold text-indigo-400 uppercase tracking-widest leading-none">Studio</span>
-                        </div>
-                    </div>
-
-                    <div className="flex items-center gap-4">
-                        {/* Notification Bell */}
+                <div className="fixed bottom-0 left-0 right-0 z-50 pointer-events-none flex justify-center">
+                    <div className={`pointer-events-auto w-full bg-white dark:bg-[#020617] border-t border-gray-200 dark:border-white/5 shadow-[0_-10px_30px_rgba(15,23,42,0.12)] transition-transform duration-300 ${isHeaderDockOpen ? 'translate-y-0' : 'translate-y-[calc(100%-14px)]'}`}>
                         <button
-                            onClick={onNotificationsClick}
-                            className="relative p-2 rounded-xl hover:bg-white/5 text-gray-400 hover:text-white transition-colors"
-                            title="Notifications"
+                            onClick={() => setIsHeaderDockOpen(prev => !prev)}
+                            className="absolute -top-4 left-1/2 -translate-x-1/2 w-10 h-8 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0F1115] text-gray-600 dark:text-gray-300 shadow-md flex items-center justify-center"
+                            title={isHeaderDockOpen ? 'Collapse Bottom Bar' : 'Open Bottom Bar'}
                         >
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
-                            {unreadCount > 0 && (
-                                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1 shadow-lg shadow-red-500/30 animate-pulse">{unreadCount > 9 ? '9+' : unreadCount}</span>
-                            )}
+                            {isHeaderDockOpen ? <PanelLeftCloseIcon className="w-4 h-4 rotate-90" /> : <PanelLeftOpenIcon className="w-4 h-4 rotate-90" />}
                         </button>
 
-                        <div className="relative" ref={profileMenuRef}>
-                            <button 
-                                onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
-                                className="flex items-center gap-2 p-1.5 rounded-xl hover:bg-white/5 transition-colors"
+                        <div className="h-14 flex items-center justify-between px-4 sm:px-6">
+                            <button
+                                onClick={() => setIsMobileMenuOpen(true)}
+                                className="md:hidden min-w-[44px] min-h-[44px] p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-white transition-all active:scale-90"
                             >
-                                <img src={user.avatar} className="w-7 h-7 rounded-full object-cover border border-white/10" alt="profile" />
-                                <span className="text-[10px] font-black text-gray-400 uppercase hidden sm:block">{user.name}</span>
+                                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                                </svg>
                             </button>
 
-                            {isProfileMenuOpen && (
-                                <div className="absolute top-full right-0 mt-2 w-56 bg-luxury-900 border border-white/10 rounded-xl shadow-2xl py-1 overflow-hidden z-50 animate-in fade-in zoom-in-95 origin-top-right">
-                                    <button onClick={() => { setActiveView('profile'); setIsProfileMenuOpen(false); }} className="w-full text-left px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-gray-300 hover:bg-white/5 flex items-center gap-3">
-                                        <UserIcon className="w-3.5 h-3.5 text-indigo-400" /> Profile
-                                    </button>
-                                    <button onClick={() => { setActiveView('settings'); setIsProfileMenuOpen(false); }} className="w-full text-left px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-gray-300 hover:bg-white/5 flex items-center gap-3">
-                                        <SettingsIcon className="w-3.5 h-3.5 text-indigo-400" /> Settings
-                                    </button>
-                                    <div className="h-px bg-white/5 my-1"></div>
-                                    <button onClick={onLogout} className="w-full text-left px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-red-400 hover:bg-red-500/10 flex items-center gap-3">
-                                        Logout
-                                    </button>
+                            <div className="flex items-center gap-2 sm:gap-4">
+                                <div className="flex items-center gap-2 sm:gap-4 cursor-pointer" onClick={() => setActiveView('workspaces')}>
+                                    <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center shadow-lg shrink-0">
+                                        <span className="font-black text-lg text-white">C</span>
+                                    </div>
+                                    <div className="flex flex-col">
+                                        <h1 className="text-sm font-black text-gray-900 dark:text-white uppercase tracking-tighter leading-none">Coreply</h1>
+                                        <span className="text-[8px] font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest leading-none">Studio</span>
+                                    </div>
                                 </div>
-                            )}
+
+                                {currentWorkspaceName && (
+                                    <div className="relative hidden sm:block" ref={workspaceMenuRef}>
+                                        <button
+                                            onClick={() => setIsWorkspaceMenuOpen(prev => !prev)}
+                                            className="ml-1 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 border border-gray-200 dark:border-white/10 text-[10px] font-black uppercase tracking-widest text-gray-700 dark:text-gray-200"
+                                        >
+                                            <span>{currentWorkspaceName}</span>
+                                            <svg className={`w-3 h-3 transition-transform ${isWorkspaceMenuOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                            </svg>
+                                        </button>
+
+                                        {isWorkspaceMenuOpen && workspaceOptions.length > 0 && (
+                                            <div className="absolute bottom-full left-0 mb-2 w-56 bg-white dark:bg-luxury-900 border border-gray-200 dark:border-white/10 rounded-xl shadow-2xl py-1 overflow-hidden z-50 animate-in fade-in zoom-in-95 origin-bottom-left">
+                                                {workspaceOptions.map(ws => (
+                                                    <button
+                                                        key={ws.id}
+                                                        onClick={() => {
+                                                            onSelectWorkspace?.(ws.id);
+                                                            setIsWorkspaceMenuOpen(false);
+                                                        }}
+                                                        className="w-full text-left px-3 py-2.5 text-[10px] font-black uppercase tracking-widest text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-2.5"
+                                                    >
+                                                        <span className="w-2 h-2 rounded-full" style={{ backgroundColor: ws.color || '#6366f1' }}></span>
+                                                        <span className="truncate">{ws.name}</span>
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="flex items-center gap-4">
+                                <button
+                                    onClick={onNotificationsClick}
+                                    className="relative p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors"
+                                    title="Notifications"
+                                >
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
+                                    {(unreadCount > 0 || inboxUnreadCount > 0) && (
+                                        <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1 shadow-lg shadow-red-500/30 animate-pulse">{Math.max(unreadCount, inboxUnreadCount) > 9 ? '9+' : Math.max(unreadCount, inboxUnreadCount)}</span>
+                                    )}
+                                </button>
+
+                                <div className="relative" ref={profileMenuRef}>
+                                    <button
+                                        onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
+                                        className="flex items-center gap-2 p-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 transition-colors"
+                                    >
+                                        <img src={user.avatar} className="w-7 h-7 rounded-full object-cover border border-white/10" alt="profile" />
+                                        <span className="text-[10px] font-black text-gray-600 dark:text-gray-400 uppercase hidden sm:block">{user.name}</span>
+                                    </button>
+
+                                    {isProfileMenuOpen && (
+                                        <div className="absolute bottom-full right-0 mb-2 w-56 bg-white dark:bg-luxury-900 border border-gray-200 dark:border-white/10 rounded-xl shadow-2xl py-1 overflow-hidden z-50 animate-in fade-in zoom-in-95 origin-bottom-right">
+                                            <button onClick={() => { setActiveView('profile'); setIsProfileMenuOpen(false); }} className="w-full text-left px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-3">
+                                                <UserIcon className="w-3.5 h-3.5 text-indigo-400" /> Profile
+                                            </button>
+                                            <button onClick={() => { setActiveView('settings'); setIsProfileMenuOpen(false); }} className="w-full text-left px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-3">
+                                                <SettingsIcon className="w-3.5 h-3.5 text-indigo-400" /> Settings
+                                            </button>
+                                            <div className="h-px bg-gray-100 dark:bg-white/5 my-1"></div>
+                                            <button onClick={onLogout} className="w-full text-left px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-red-500 hover:bg-red-500/10 flex items-center gap-3">
+                                                Logout
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
                         </div>
                     </div>
-                </header>
+                </div>
 
-                {/* Mobile Slide-Out Menu */}
                 {isMobileMenuOpen && (
                     <>
-                        {/* Overlay */}
-                        <div 
+                        <div
                             className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40 md:hidden"
                             onClick={() => setIsMobileMenuOpen(false)}
                         />
-                        
-                        {/* Slide-out Menu */}
+
                         <div className="fixed top-0 left-0 h-full w-72 bg-luxury-950 border-r border-white/5 z-50 md:hidden flex flex-col py-8 px-4 animate-in slide-in-from-left duration-300">
                             <div className="flex items-center justify-between mb-8">
                                 <h2 className="text-lg font-black text-white uppercase tracking-tighter">Menu</h2>
@@ -204,21 +261,21 @@ const Sidebar: React.FC<{
                             </nav>
 
                             <div className="border-t border-white/5 pt-4 flex flex-col gap-3">
-                                <button 
+                                <button
                                     onClick={() => { setActiveView('profile'); setIsMobileMenuOpen(false); }}
                                     className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 hover:text-gray-200 hover:bg-white/5 transition-all"
                                 >
                                     <UserIcon className="w-5 h-5 text-indigo-400" />
                                     <span className="text-sm font-bold uppercase tracking-wider">Profile</span>
                                 </button>
-                                <button 
+                                <button
                                     onClick={() => { setActiveView('settings'); setIsMobileMenuOpen(false); }}
                                     className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 hover:text-gray-200 hover:bg-white/5 transition-all"
                                 >
                                     <SettingsIcon className="w-5 h-5 text-indigo-400" />
                                     <span className="text-sm font-bold uppercase tracking-wider">Settings</span>
                                 </button>
-                                <button 
+                                <button
                                     onClick={() => { onLogout(); setIsMobileMenuOpen(false); }}
                                     className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-red-400 hover:bg-red-500/10 transition-all"
                                 >
@@ -267,6 +324,7 @@ const Sidebar: React.FC<{
                                 isActive={activeView === item.view}
                                 onClick={() => setActiveView(item.view)}
                                 collapsed={isCollapsed}
+                                badge={item.view === 'inbox' ? inboxUnreadCount : 0}
                             />
                         ))}
                     </nav>
@@ -281,8 +339,8 @@ const Sidebar: React.FC<{
                      >
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
                         {!isCollapsed && <span className="text-[11px] font-black uppercase tracking-widest">Notifications</span>}
-                        {unreadCount > 0 && (
-                            <span className={`${isCollapsed ? 'absolute -top-0.5 -right-0.5' : 'ml-auto'} min-w-[18px] h-[18px] bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1 shadow-lg shadow-red-500/30`}>{unreadCount > 9 ? '9+' : unreadCount}</span>
+                        {(unreadCount > 0 || inboxUnreadCount > 0) && (
+                            <span className={`${isCollapsed ? 'absolute -top-0.5 -right-0.5' : 'ml-auto'} min-w-[18px] h-[18px] bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1 shadow-lg shadow-red-500/30`}>{Math.max(unreadCount, inboxUnreadCount) > 9 ? '9+' : Math.max(unreadCount, inboxUnreadCount)}</span>
                         )}
                      </button>
 

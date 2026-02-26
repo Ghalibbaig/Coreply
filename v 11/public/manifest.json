@@ -3,10 +3,14 @@
   "short_name": "CoReply",
   "description": "Build, deploy, and manage AI voice & chat agents across all channels.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
   "background_color": "#020617",
   "theme_color": "#6366f1",
   "orientation": "any",
+  "lang": "en",
+  "dir": "ltr",
   "icons": [
     {
       "src": "/icons/icon-192.svg",
@@ -21,6 +25,22 @@
       "purpose": "any maskable"
     }
   ],
+  "shortcuts": [
+    {
+      "name": "Inbox",
+      "short_name": "Inbox",
+      "description": "Open Unified Inbox",
+      "url": "/?view=inbox",
+      "icons": [{ "src": "/icons/icon-192.svg", "sizes": "192x192" }]
+    },
+    {
+      "name": "Agents",
+      "short_name": "Agents",
+      "description": "Manage AI Agents",
+      "url": "/?view=agents",
+      "icons": [{ "src": "/icons/icon-192.svg", "sizes": "192x192" }]
+    }
+  ],
   "categories": ["business", "productivity"],
-  "screenshots": []
+  "prefer_related_applications": false
 }

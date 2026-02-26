@@ -103,9 +103,12 @@ async function processIncomingMessage(
     // Parse message based on channel type
     let message: {
       from: string;
+      contact_name?: string;
       text?: string;
       media_url?: string;
       message_id: string;
+      kind?: 'dm' | 'comment';
+      channel_override?: string;
     } | null = null;
 
     switch (channelType) {
@@ -124,6 +127,15 @@ async function processIncomingMessage(
       case 'twilio_sms':
         message = parseTwilioSMS(webhookPayload);
         break;
+      case 'telegram_bot':
+        message = parseTelegram(webhookPayload);
+        break;
+      case 'tiktok':
+        message = parseTikTokWebhook(webhookPayload);
+        break;
+      case 'email_smtp':
+        message = parseInboundEmail(webhookPayload);
+        break;
       default:
         console.log('Unsupported channel type:', channelType);
         return;
@@ -134,13 +146,47 @@ async function processIncomingMessage(
       return;
     }
 
-    console.log(`Received message from ${message.from} via ${channelType}: ${message.text}`);
+    const targetChannel = message.channel_override || channelType;
+    const isCommentEvent = message.kind === 'comment';
+
+    if (message.message_id) {
+      const { data: existing } = await supabase
+        .from('incoming_messages')
+        .select('id, processed')
+        .eq('workspace_id', workspaceId)
+        .eq('provider', targetChannel)
+        .eq('provider_message_id', message.message_id)
+        .maybeSingle();
+
+      if (existing?.processed) {
+        console.log(`Duplicate webhook ignored for message_id=${message.message_id} (${targetChannel})`);
+        return;
+      }
+
+      if (!existing) {
+        await supabase
+          .from('incoming_messages')
+          .insert({
+            workspace_id: workspaceId,
+            provider: targetChannel,
+            from: message.from,
+            body: message.text,
+            media_url: message.media_url || null,
+            provider_message_id: message.message_id,
+            processed: false,
+            created_at: new Date().toISOString()
+          });
+      }
+    }
+
+    console.log(`Received ${isCommentEvent ? 'comment' : 'message'} from ${message.from} via ${targetChannel}: ${message.text}`);
 
     // Get or create conversation
     const conversation = await getOrCreateConversation(
       workspaceId,
-      channelType,
-      message.from
+      targetChannel,
+      message.from,
+      message.contact_name
     );
 
     // Save incoming message
@@ -150,9 +196,32 @@ async function processIncomingMessage(
         conversation_id: conversation.id,
         role: 'user',
         content: message.text,
-        type: 'text',
+        type: isCommentEvent ? 'comment' : 'text',
         created_at: new Date().toISOString()
       });
+
+    await supabase
+      .from('inbox_conversations')
+      .update({
+        unread: true,
+        last_message_preview: message.text,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', conversation.id);
+
+    if (message.message_id) {
+      await supabase
+        .from('incoming_messages')
+        .update({ processed: true })
+        .eq('workspace_id', workspaceId)
+        .eq('provider', targetChannel)
+        .eq('provider_message_id', message.message_id);
+    }
+
+    if (isCommentEvent) {
+      console.log(`Stored social comment thread for ${message.from} via ${targetChannel}`);
+      return;
+    }
 
     // Get conversation history
     const { data: messageHistory } = await supabase
@@ -178,12 +247,23 @@ async function processIncomingMessage(
     const systemPrompt = (agent as any)?.config?.systemPrompt || 
       `You are ${agent?.name || 'a helpful AI assistant'}. Respond to customer inquiries professionally and helpfully.`;
 
-    // Generate AI response using user's LLM
-    const aiResponse = await UniversalLLMAdapter.chat(
-      workspaceId,
-      messages,
-      systemPrompt
-    );
+    // Generate AI response using user's LLM (with fallback if no key configured)
+    let aiContent: string;
+    try {
+      const aiResponse = await UniversalLLMAdapter.chat(
+        workspaceId,
+        messages,
+        systemPrompt
+      );
+      aiContent = aiResponse.content;
+    } catch (llmError: any) {
+      console.error('LLM error for workspace', workspaceId, ':', llmError.message);
+      if (llmError.message?.includes('No LLM configured')) {
+        aiContent = `Thank you for your message! Our team will get back to you shortly.`;
+      } else {
+        aiContent = `I'm sorry, I'm experiencing a temporary issue. Please try again in a moment.`;
+      }
+    }
 
     // Save AI response
     await supabase
@@ -191,10 +271,18 @@ async function processIncomingMessage(
       .insert({
         conversation_id: conversation.id,
         role: 'assistant',
-        content: aiResponse.content,
+        content: aiContent,
         type: 'text',
         created_at: new Date().toISOString()
       });
+
+    await supabase
+      .from('inbox_conversations')
+      .update({
+        last_message_preview: aiContent,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', conversation.id);
 
     // Send response back to user
     await MessagingAdapter.sendMessage(
@@ -202,7 +290,7 @@ async function processIncomingMessage(
       channelType as any,
       {
         to: message.from,
-        text: aiResponse.content
+        text: aiContent
       }
     );
 
@@ -268,23 +356,44 @@ function parseTwilioWhatsApp(payload: any): {
  */
 function parseFacebookMessenger(payload: any): {
   from: string;
+  contact_name?: string;
   text?: string;
   media_url?: string;
   message_id: string;
+  kind?: 'dm' | 'comment';
+  channel_override?: string;
 } | null {
   try {
     const entry = payload.entry?.[0];
     const messaging = entry?.messaging?.[0];
     const message = messaging?.message;
 
-    if (!message) return null;
+    if (message) {
+      return {
+        from: messaging.sender.id,
+        text: message.text || message.quick_reply?.payload,
+        media_url: message.attachments?.[0]?.payload?.url,
+        message_id: message.mid,
+        kind: 'dm'
+      };
+    }
 
-    return {
-      from: messaging.sender.id,
-      text: message.text || message.quick_reply?.payload,
-      media_url: message.attachments?.[0]?.payload?.url,
-      message_id: message.mid
-    };
+    const commentChange = entry?.changes?.find((change: any) =>
+      change?.field === 'feed' && change?.value?.item === 'comment' && change?.value?.verb === 'add'
+    )?.value;
+
+    if (commentChange?.message) {
+      return {
+        from: commentChange.from?.id || 'unknown_commenter',
+        contact_name: commentChange.from?.name,
+        text: commentChange.message,
+        message_id: commentChange.comment_id || `${commentChange.post_id || 'post'}_${Date.now()}`,
+        kind: 'comment',
+        channel_override: 'facebook_comment'
+      };
+    }
+
+    return null;
   } catch (error) {
     console.error('Error parsing Facebook Messenger payload:', error);
     return null;
@@ -296,23 +405,44 @@ function parseFacebookMessenger(payload: any): {
  */
 function parseInstagram(payload: any): {
   from: string;
+  contact_name?: string;
   text?: string;
   media_url?: string;
   message_id: string;
+  kind?: 'dm' | 'comment';
+  channel_override?: string;
 } | null {
   try {
     const entry = payload.entry?.[0];
     const messaging = entry?.messaging?.[0];
     const message = messaging?.message;
 
-    if (!message) return null;
+    if (message) {
+      return {
+        from: messaging.sender.id,
+        text: message.text,
+        media_url: message.attachments?.[0]?.payload?.url,
+        message_id: message.mid,
+        kind: 'dm'
+      };
+    }
 
-    return {
-      from: messaging.sender.id,
-      text: message.text,
-      media_url: message.attachments?.[0]?.payload?.url,
-      message_id: message.mid
-    };
+    const commentChange = entry?.changes?.find((change: any) =>
+      change?.field === 'comments' || (change?.field === 'feed' && change?.value?.item === 'comment')
+    )?.value;
+
+    if (commentChange?.text || commentChange?.message) {
+      return {
+        from: commentChange.from?.id || commentChange.username || 'unknown_commenter',
+        contact_name: commentChange.from?.username || commentChange.username,
+        text: commentChange.text || commentChange.message,
+        message_id: commentChange.id || `${commentChange.media?.id || 'media'}_${Date.now()}`,
+        kind: 'comment',
+        channel_override: 'instagram_comment'
+      };
+    }
+
+    return null;
   } catch (error) {
     console.error('Error parsing Instagram payload:', error);
     return null;
@@ -342,12 +472,115 @@ function parseTwilioSMS(payload: any): {
 }
 
 /**
+ * Parse Telegram Bot webhook payload
+ */
+function parseTelegram(payload: any): {
+  from: string;
+  contact_name?: string;
+  text?: string;
+  message_id: string;
+} | null {
+  try {
+    const msg = payload.message || payload.edited_message || payload.channel_post;
+    if (!msg) return null;
+    const text = msg.text || msg.caption;
+    if (!text) return null;
+    return {
+      from: String(msg.from?.id || msg.chat?.id),
+      contact_name: [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' ') || msg.from?.username,
+      text,
+      message_id: String(msg.message_id)
+    };
+  } catch (error) {
+    console.error('Error parsing Telegram payload:', error);
+    return null;
+  }
+}
+
+/**
+ * Parse TikTok webhook payload (comment/DM events)
+ */
+function parseTikTokWebhook(payload: any): {
+  from: string;
+  contact_name?: string;
+  text?: string;
+  message_id: string;
+  kind?: 'dm' | 'comment';
+  channel_override?: string;
+} | null {
+  try {
+    // TikTok comment event
+    const comment = payload.comment || payload.data?.comment || payload.event?.comment;
+    if (comment) {
+      return {
+        from: comment.user?.unique_id || String(comment.user_id || 'tiktok_user'),
+        contact_name: comment.user?.nickname || comment.user?.unique_id,
+        text: comment.text || comment.content,
+        message_id: String(comment.comment_id || comment.id || Date.now()),
+        kind: 'comment',
+        channel_override: 'tiktok_comment'
+      };
+    }
+    // TikTok DM event
+    const dm = payload.message || payload.data?.message;
+    if (dm) {
+      return {
+        from: String(dm.from_user_id || dm.sender_id || 'tiktok_user'),
+        contact_name: dm.from_username,
+        text: dm.content || dm.text,
+        message_id: String(dm.message_id || Date.now())
+      };
+    }
+    return null;
+  } catch (error) {
+    console.error('Error parsing TikTok payload:', error);
+    return null;
+  }
+}
+
+/**
+ * Parse inbound email webhook payload
+ * Compatible with SendGrid Inbound Parse, Mailgun Routes, and generic email webhooks
+ */
+function parseInboundEmail(payload: any): {
+  from: string;
+  contact_name?: string;
+  text?: string;
+  message_id: string;
+} | null {
+  try {
+    const rawFrom = payload.from || payload.sender || payload.From || payload.headers?.from;
+    const text = payload.text || payload.body_plain || payload.plain || payload.stripped_text || payload.Text;
+    const subject = payload.subject || payload.Subject || '';
+    const messageId = payload.message_id || payload['Message-Id'] || payload.headers?.['message-id'] || `email_${Date.now()}`;
+
+    if (!rawFrom || !text) return null;
+
+    // Extract email address from "Name <email@domain.com>" format
+    const emailMatch = rawFrom.match(/<([^>]+)>/);
+    const emailAddress = emailMatch ? emailMatch[1] : rawFrom.trim();
+    const senderName = emailMatch ? rawFrom.replace(/<[^>]+>/, '').trim().replace(/"/g, '') : emailAddress;
+
+    return {
+      from: emailAddress,
+      contact_name: senderName || emailAddress,
+      text: subject ? `[Subject: ${subject}]\n\n${text}` : text,
+      message_id: messageId
+    };
+  } catch (error) {
+    console.error('Error parsing inbound email payload:', error);
+    return null;
+  }
+}
+
+/**
  * Get or create conversation for contact
  */
 async function getOrCreateConversation(
   workspaceId: string,
   channel: string,
-  contactId: string
+  contactId: string,
+  contactName?: string
 ) {
   // Try to find existing conversation
   const { data: existing } = await supabase
@@ -368,7 +601,7 @@ async function getOrCreateConversation(
     .from('inbox_conversations')
     .insert({
       workspace_id: workspaceId,
-      contact_name: contactId,
+      contact_name: contactName || contactId,
       phone: contactId,
       channel: channel,
       status: 'New',

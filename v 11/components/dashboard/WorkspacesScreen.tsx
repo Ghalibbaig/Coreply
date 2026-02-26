@@ -109,7 +109,7 @@ const WorkspaceCard: React.FC<{
                     <div className="grid grid-cols-2 gap-2 sm:gap-3 mt-3">
                         <div className="bg-gradient-to-br from-gray-50 to-gray-100/50 dark:from-white/[0.04] dark:to-white/[0.01] rounded-2xl p-3 sm:p-4 flex flex-col border border-gray-200/50 dark:border-white/[0.08] backdrop-blur-xl group-hover:border-indigo-500/20 transition-all">
                             <p className="text-[8px] sm:text-[9px] text-gray-500 dark:text-gray-400 uppercase font-black tracking-widest mb-1">Agents</p>
-                            <p className="text-xl sm:text-2xl font-black bg-gradient-to-br from-gray-900 to-gray-700 dark:from-white dark:to-gray-300 bg-clip-text text-transparent">{workspace.agents.length}</p>
+                            <p className="text-xl sm:text-2xl font-black bg-gradient-to-br from-gray-900 to-gray-700 dark:from-white dark:to-gray-300 bg-clip-text text-transparent">{workspace.agents?.length || 0}</p>
                         </div>
                         <div className="bg-gradient-to-br from-gray-50 to-gray-100/50 dark:from-white/[0.04] dark:to-white/[0.01] rounded-2xl p-3 sm:p-4 flex flex-col border border-gray-200/50 dark:border-white/[0.08] backdrop-blur-xl group-hover:border-indigo-500/20 transition-all">
                             <p className="text-[8px] sm:text-[9px] text-gray-500 dark:text-gray-400 uppercase font-black tracking-widest mb-1">Plan</p>

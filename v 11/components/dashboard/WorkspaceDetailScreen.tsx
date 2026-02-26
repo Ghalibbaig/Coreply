@@ -8,9 +8,6 @@ import { UsersIcon } from '../icons/UsersIcon';
 import { ListCheckIcon } from '../icons/ListCheckIcon';
 import { ZapIcon } from '../icons/ZapIcon';
 import { ClipboardCheckIcon } from '../icons/ClipboardCheckIcon';
-import { ArrowLeftIcon } from '../icons/ArrowLeftIcon';
-import { PanelLeftCloseIcon } from '../icons/PanelLeftCloseIcon';
-import { PanelLeftOpenIcon } from '../icons/PanelLeftOpenIcon';
 import { BarChartIcon } from '../icons/BarChartIcon';
 
 import AgentsTab from './tabs/AgentsTab';
@@ -22,8 +19,9 @@ import TasksTab from './tabs/TasksTab';
 import ContactsTab from './tabs/ContactsTab';
 import AutomationsTab from './tabs/AutomationsTab';
 import AnalyticsTab from './tabs/AnalyticsTab';
+import BrandingTab from './tabs/BrandingTab';
 
-type TabName = 'agents' | 'inbox' | 'settings' | 'calendar' | 'forms' | 'tasks' | 'contacts' | 'automations' | 'analytics';
+type TabName = 'agents' | 'inbox' | 'settings' | 'calendar' | 'forms' | 'tasks' | 'contacts' | 'automations' | 'analytics' | 'branding';
 type SettingsViewType = 'team' | 'channels' | 'llm' | 'voice';
 
 interface WorkspaceDetailScreenProps {
@@ -41,11 +39,10 @@ interface WorkspaceDetailScreenProps {
 const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({ 
     workspace, onOpenAgent, onNewAgent, onBack, onDeleteAgent, onRenameAgent, showToast 
 }) => {
-    const [activeTab, setActiveTab] = useState<TabName>('agents');
+    const [activeTab, setActiveTab] = useState<TabName | null>(null);
     const [settingsView, setSettingsView] = useState<SettingsViewType>('team');
     const [preSelectedDate, setPreSelectedDate] = useState<Date | null>(null);
     const [preSelectedConversationId, setPreSelectedConversationId] = useState<string | null>(null);
-    const [isCollapsed, setIsCollapsed] = useState(false);
 
     // Deep-linking support for URL parameters
     useEffect(() => {
@@ -53,7 +50,7 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
         const tabParam = params.get('tab') as TabName;
         const viewParam = params.get('view') as SettingsViewType;
         
-        if (tabParam && ['agents', 'inbox', 'settings', 'calendar', 'forms', 'tasks', 'contacts', 'automations', 'analytics'].includes(tabParam)) {
+        if (tabParam && ['agents', 'inbox', 'settings', 'calendar', 'forms', 'tasks', 'contacts', 'automations', 'analytics', 'branding'].includes(tabParam)) {
             setActiveTab(tabParam);
         }
         
@@ -73,6 +70,7 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
         { id: 'tasks', label: 'Pipeline', icon: ListCheckIcon },
         { id: 'automations', label: 'Flows', icon: ZapIcon },
         { id: 'analytics', label: 'Analytics', icon: BarChartIcon },
+        { id: 'branding', label: 'Branding', icon: SettingsIcon },
         { id: 'settings', label: 'Team', icon: SettingsIcon },
     ];
 
@@ -96,76 +94,70 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
             case 'forms': return <FormsTab />;
             case 'tasks': return <TasksTab />;
             case 'analytics': return <AnalyticsTab workspaceId={workspace.id} />;
+            case 'branding': return <BrandingTab workspace={workspace} showToast={showToast} onUpdateWorkspace={() => {}} />;
             case 'settings': return <SettingsTab showToast={showToast} workspaceId={workspace.id} initialView={settingsView} onViewChange={setSettingsView} />;
             default: return null;
         }
     }
 
     return (
-        <div className="w-full h-full flex bg-white dark:bg-[#020617] animate-in fade-in duration-300">
-            {/* Internal Workspace Sidebar */}
-            <aside className={`${isCollapsed ? 'w-20' : 'w-64'} border-r border-gray-100 dark:border-white/5 flex flex-col shrink-0 bg-gray-50/50 dark:bg-transparent transition-all duration-300 ease-in-out`}>
-                <div className={`p-6 border-b border-gray-100 dark:border-white/5 flex flex-col gap-6 ${isCollapsed ? 'items-center px-2' : ''}`}>
-                    
-                    <div className={`flex items-center ${isCollapsed ? 'flex-col gap-4' : 'justify-between'} w-full`}>
-                        <button 
-                            onClick={onBack} 
-                            className={`flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 transition-all ${isCollapsed ? 'justify-center w-10 h-10 bg-white dark:bg-white/5 rounded-xl shadow-sm border border-gray-200 dark:border-white/10' : ''}`} 
-                            title="Exit Studio"
-                        >
-                            <ArrowLeftIcon className="w-4 h-4" />
-                            {!isCollapsed && <span>Exit Studio</span>}
-                        </button>
-
-                        <button 
-                            onClick={() => setIsCollapsed(!isCollapsed)}
-                            className="flex items-center justify-center w-8 h-8 bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-lg hover:bg-gray-50 dark:hover:bg-white/10 text-gray-400 hover:text-indigo-600 transition-all shadow-sm"
-                            title={isCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
-                        >
-                            {isCollapsed ? <PanelLeftOpenIcon className="w-4 h-4" /> : <PanelLeftCloseIcon className="w-4 h-4" />}
-                        </button>
-                    </div>
-
-                    <div className={`flex items-center gap-3 ${isCollapsed ? 'flex-col' : ''}`}>
-                        <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-lg relative overflow-hidden group cursor-default">
-                             <div className="absolute inset-0 opacity-20" style={{ backgroundColor: workspace.color || '#6366f1' }}></div>
-                             <span className="font-black text-lg" style={{ color: workspace.color || '#6366f1' }}>{workspace.name[0]}</span>
+        <div className="w-full h-full flex flex-col bg-white dark:bg-[#020617] animate-in fade-in duration-300">
+            <main className="flex-1 overflow-y-auto custom-scrollbar p-6">
+                <div className="max-w-6xl mx-auto mb-4">
+                    <button
+                        onClick={() => {
+                            if (activeTab) {
+                                setActiveTab(null);
+                                setPreSelectedDate(null);
+                                setPreSelectedConversationId(null);
+                                return;
+                            }
+                            onBack();
+                        }}
+                        className="inline-flex items-center gap-3"
+                        title={activeTab ? 'Back to Workspace Home' : 'Back'}
+                    >
+                        <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-lg relative overflow-hidden">
+                            <div className="absolute inset-0 opacity-20" style={{ backgroundColor: workspace.color || '#6366f1' }}></div>
+                            <span className="font-black text-lg" style={{ color: workspace.color || '#6366f1' }}>{workspace.name[0]}</span>
                         </div>
-                        {!isCollapsed && (
-                            <div className="min-w-0 animate-in fade-in slide-in-from-left-2 duration-300">
-                                <h2 className="text-sm font-black text-gray-900 dark:text-white truncate uppercase tracking-tight">{workspace.name}</h2>
-                                <p className="text-[9px] text-gray-500 font-black uppercase tracking-widest">{workspace.currentPlanId} PLAN</p>
-                            </div>
-                        )}
-                    </div>
+                        <div className="text-left">
+                            <h2 className="text-sm font-black text-gray-900 dark:text-white uppercase tracking-tight">{workspace.name}</h2>
+                            <p className="text-[9px] text-gray-500 font-black uppercase tracking-widest">{workspace.currentPlanId} PLAN</p>
+                        </div>
+                    </button>
                 </div>
-                
-                <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-                    {navItems.map(item => (
-                        <button
-                            key={item.id}
-                            onClick={() => {
-                                setActiveTab(item.id);
-                                if (item.id !== 'calendar') setPreSelectedDate(null);
-                                if (item.id !== 'inbox') setPreSelectedConversationId(null);
-                            }}
-                            className={`w-full flex items-center gap-3 px-3 py-3 rounded-2xl transition-all group relative ${isCollapsed ? 'justify-center' : ''} ${activeTab === item.id ? 'bg-indigo-600 text-white shadow-xl shadow-indigo-500/20' : 'text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-white hover:bg-white dark:hover:bg-white/5'}`}
-                            title={isCollapsed ? item.label : ''}
-                        >
-                            <item.icon className={`w-4 h-4 shrink-0 transition-transform ${activeTab === item.id ? 'scale-110' : 'group-hover:scale-110'}`} />
-                            {!isCollapsed && <span className="text-[10px] font-black uppercase tracking-[2px] truncate">{item.label}</span>}
-                            
-                            {isCollapsed && activeTab === item.id && (
-                                <div className="absolute right-0 top-1/2 -translate-x-1/2 w-1 h-1 bg-white rounded-full"></div>
-                            )}
-                        </button>
-                    ))}
-                </nav>
-            </aside>
 
-            {/* Content Area */}
-            <main className="flex-1 overflow-y-auto custom-scrollbar">
-                {renderContent()}
+                {!activeTab ? (
+                    <div className="max-w-6xl mx-auto">
+                        <h1 className="text-3xl font-black text-gray-900 dark:text-white uppercase tracking-tight">Workspace Modules</h1>
+                        <p className="mt-1 text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-gray-400">Select a section to open</p>
+
+                        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                            {navItems.map(item => (
+                                <button
+                                    key={item.id}
+                                    onClick={() => {
+                                        setActiveTab(item.id);
+                                        if (item.id !== 'calendar') setPreSelectedDate(null);
+                                        if (item.id !== 'inbox') setPreSelectedConversationId(null);
+                                    }}
+                                    className="w-full text-left p-5 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] hover:border-indigo-300 dark:hover:border-indigo-400 hover:shadow-lg transition-all"
+                                >
+                                    <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 flex items-center justify-center">
+                                        <item.icon className="w-5 h-5" />
+                                    </div>
+                                    <h3 className="mt-3 text-sm font-black uppercase tracking-wider text-gray-900 dark:text-white">{item.label}</h3>
+                                    <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-gray-500 dark:text-gray-400">Open {item.label} Window</p>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                ) : (
+                    <div className="h-full">
+                        {renderContent()}
+                    </div>
+                )}
             </main>
         </div>
     );

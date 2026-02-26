@@ -12,6 +12,7 @@ import { FacebookIcon } from '../components/icons/FacebookIcon';
 import { FlowIcon } from '../components/icons/FlowIcon';
 import { SyncIcon } from '../components/icons/SyncIcon';
 import { TikTokIcon } from '../components/icons/TikTokIcon';
+import { TelegramIcon } from '../components/icons/TelegramIcon';
 import { InboxIcon } from '../components/icons/InboxIcon';
 import { MessageSquareIcon } from '../components/icons/MessageSquareIcon';
 import { BotIcon } from '../components/icons/BotIcon';
@@ -28,6 +29,7 @@ export const CHANNEL_ICONS: Record<AgentChannel, ComponentType<any>> = {
   flows: FlowIcon,
   integrations: SyncIcon,
   tiktok: TikTokIcon,
+  telegram: TelegramIcon,
   email: InboxIcon,
   chat: MessageSquareIcon,
 };
@@ -49,6 +51,7 @@ export const CHANNEL_LABELS: Record<AgentChannel, string> = {
   flows: 'Flows',
   integrations: 'Integrations',
   tiktok: 'TikTok',
+  telegram: 'Telegram',
   email: 'Email',
   chat: 'Live Chat',
 };

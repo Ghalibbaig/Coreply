@@ -18,8 +18,8 @@ const InboxTab: React.FC<InboxTabProps> = ({ workspace, onBookingClick, initialC
             <UnifiedInboxScreen 
                 workspaces={workspacesProp} 
                 onBookingClick={onBookingClick} 
-                title={workspace ? `${workspace.name} Inbox` : "Workspace Inbox"}
-                showWorkspaceIdentity={!!workspace}
+                title=""
+                showWorkspaceIdentity={false}
                 // Fix: Passing missing props to UnifiedInboxScreen
                 initialConversationId={initialConversationId}
                 onConversationIdReset={onConversationIdReset}

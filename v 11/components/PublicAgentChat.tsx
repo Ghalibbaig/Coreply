@@ -101,19 +101,18 @@ const PublicAgentChat: React.FC<PublicAgentChatProps> = ({ agentId }) => {
 
     return (
         <ConfigProvider initialConfig={config} agentId={agentId}>
-            <div className={`w-full h-full bg-transparent flex justify-end items-end`}>
-                <div className={`w-full h-full transition-all duration-300 ${isMinimized ? 'flex items-end justify-end' : ''}`}>
-                    <ChatbotPreview 
-                        agentId={agentId} 
-                        workspaceId={workspaceId} 
-                        isMinimized={isMinimized} 
-                        onMinimize={toggleMinimize} 
-                        onGreetingVisibilityChange={handleGreetingVisibilityChange}
-                        viewMode="mobile"
-                        channel="web"
-                        isParentSidebarOpen={false}
-                    />
-                </div>
+            <div className="w-full h-full bg-transparent" style={{ width: '100%', height: '100%', overflow: 'hidden' }}>
+                <ChatbotPreview 
+                    agentId={agentId} 
+                    workspaceId={workspaceId} 
+                    isMinimized={isMinimized} 
+                    onMinimize={toggleMinimize} 
+                    onGreetingVisibilityChange={handleGreetingVisibilityChange}
+                    viewMode="mobile"
+                    mode="widget"
+                    channel="web"
+                    isParentSidebarOpen={false}
+                />
             </div>
         </ConfigProvider>
     );

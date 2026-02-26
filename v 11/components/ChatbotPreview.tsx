@@ -64,14 +64,539 @@ const bookingTool: FunctionDeclaration = {
     }
 };
 
-const ChatbotPreview: React.FC<any> = ({ viewMode = 'mobile', agentId, workspaceId, onMinimize, isMinimized, mode = 'builder', onBookingClick, onGreetingVisibilityChange }) => {
+// ─────────────────────────────────────────────────────────
+// SOCIAL CHANNEL PREVIEW MOCKUPS
+// ─────────────────────────────────────────────────────────
+const SocialChannelPreview: React.FC<{ channel: string; viewMode: string; mode: string }> = ({ channel, viewMode, mode }) => {
     const { config } = useConfig();
+    const agentName = config.assistantName || 'Agent';
+    const avatar = config.avatarUrl;
+    const [input, setInput] = React.useState('');
+
+    const getWrapperStyles = () => {
+        if (mode === 'widget') return { width: '100%', height: '100%', minHeight: '100%', borderRadius: '20px', overflow: 'hidden' } as React.CSSProperties;
+        if (viewMode === 'desktop') return { width: '100%', height: '100%', borderRadius: '0' } as React.CSSProperties;
+        const widths: Record<string, number> = { 'Minimal': 330, 'Compact': 375, 'Full': 420 };
+        const heights: Record<string, number> = { 'Minimal': 560, 'Compact': 640, 'Full': 740 };
+        const scale = config.mobileSize === 'Small' ? 0.9 : config.mobileSize === 'Large' ? 1.1 : 1;
+        return { width: `min(${(widths[config.layout] || 375) * scale}px, 100%)`, maxWidth: '100vw', height: `${(heights[config.layout] || 640) * scale}px`, borderRadius: '32px', overflow: 'hidden' } as React.CSSProperties;
+    };
+
+    const sampleConvo = [
+        { from: 'agent', text: config.welcomeMessage || `Hi! I'm ${agentName}. How can I help you today? 😊` },
+        { from: 'user', text: 'Hey! I have a question about your services.' },
+        { from: 'agent', text: 'Of course! I\'d be happy to help. What would you like to know?' },
+    ];
+
+    if (channel === 'whatsapp') {
+        return (
+            <div style={getWrapperStyles()} className="flex flex-col shadow-2xl">
+                {/* Status bar */}
+                <div className="bg-[#075E54] px-4 pt-2 pb-0 flex items-center justify-between shrink-0">
+                    <span className="text-white text-[10px] font-bold">9:41</span>
+                    <span className="text-white text-[10px]">▐▐▐ WiFi 🔋</span>
+                </div>
+                {/* Header */}
+                <div className="bg-[#075E54] px-3 py-2 flex items-center gap-3 shrink-0 shadow-md">
+                    <button className="text-white p-1"><svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button>
+                    <div className="relative">
+                        <img src={avatar} className="w-9 h-9 rounded-full object-cover border-2 border-white/30" alt="agent" />
+                        <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-400 rounded-full border-2 border-[#075E54]"></span>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                        <p className="text-white text-[13px] font-bold leading-tight truncate">{agentName}</p>
+                        <p className="text-green-200 text-[10px] leading-tight">online</p>
+                    </div>
+                    <div className="flex gap-4 text-white">
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5"><path d="M17 10.5V7a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h12a1 1 0 001-1v-3.5l4 4v-11l-4 4z"/></svg>
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5"><path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z"/></svg>
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+                    </div>
+                </div>
+                {/* Chat area */}
+                <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2" style={{ backgroundColor: '#E5DDD5', backgroundImage: 'radial-gradient(circle, rgba(164,148,126,0.28) 1.5px, transparent 1.5px)', backgroundSize: '18px 18px' }}>
+                    <div className="text-center my-2"><span className="bg-[#DFE4E9] text-gray-600 text-[10px] font-bold px-3 py-1 rounded-full">TODAY</span></div>
+                    {sampleConvo.map((msg, i) => (
+                        <div key={i} className={`flex ${msg.from === 'agent' ? 'justify-start' : 'justify-end'}`}>
+                            <div className={`max-w-[75%] px-3 py-2 rounded-2xl shadow-sm text-[12px] leading-snug ${
+                                msg.from === 'agent'
+                                    ? 'bg-white text-gray-800 rounded-tl-sm'
+                                    : 'bg-[#DCF8C6] text-gray-800 rounded-tr-sm'
+                            }`}>
+                                {msg.text}
+                                <span className="block text-right text-[9px] text-gray-400 mt-0.5">{i === 2 ? '9:41 ✓✓' : '9:40 ✓✓'}</span>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+                {/* Input bar */}
+                <div className="bg-[#F0F0F0] px-2 py-2 flex items-center gap-2 shrink-0">
+                    <div className="flex-1 bg-white rounded-full flex items-center px-4 py-2 gap-2 shadow-sm">
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 text-gray-400 shrink-0"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm4.24 16L12 15.45 7.77 18l1.12-4.81-3.73-3.23 4.92-.42L12 5l1.92 4.53 4.92.42-3.73 3.23L16.23 18z"/></svg>
+                        <input value={input} onChange={e => setInput(e.target.value)} placeholder="Message" className="flex-1 text-[12px] outline-none bg-transparent text-gray-700" />
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 text-gray-400 shrink-0"><path d="M21.99 4c0-1.1-.89-2-1.99-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14l4 4-.01-18z"/></svg>
+                    </div>
+                    <button className="w-10 h-10 rounded-full bg-[#25D366] flex items-center justify-center shadow-md">
+                        <svg viewBox="0 0 24 24" fill="white" className="w-5 h-5"><path d="M12 14c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm-7 0h2c0 2.21 1.79 4 4 4v2c-3.31 0-6-2.69-6-6zm12 0c0 3.31-2.69 6-6 6v-2c2.21 0 4-1.79 4-4h2z"/></svg>
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    if (channel === 'facebook') {
+        return (
+            <div style={getWrapperStyles()} className="flex flex-col shadow-2xl bg-white">
+                <div className="px-4 pt-3 pb-2 flex items-center gap-3 border-b border-gray-100 shrink-0" style={{ background: 'linear-gradient(135deg, #0668E1 0%, #1877F2 100%)' }}>
+                    <button className="text-white p-1"><svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button>
+                    <div className="relative">
+                        <img src={avatar} className="w-9 h-9 rounded-full object-cover border-2 border-white/50" alt="agent" />
+                        <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-400 rounded-full border-2 border-blue-600"></span>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                        <p className="text-white text-[13px] font-bold truncate">{agentName}</p>
+                        <p className="text-blue-100 text-[10px]">Active now</p>
+                    </div>
+                    <div className="flex gap-3 text-white">
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5"><path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z"/></svg>
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5"><path d="M17 10.5V7a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h12a1 1 0 001-1v-3.5l4 4v-11l-4 4z"/></svg>
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+                    </div>
+                </div>
+                <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-white">
+                    {sampleConvo.map((msg, i) => (
+                        <div key={i} className={`flex items-end gap-2 ${msg.from === 'user' ? 'justify-end' : 'justify-start'}`}>
+                            {msg.from === 'agent' && <img src={avatar} className="w-6 h-6 rounded-full object-cover shrink-0" alt="agent" />}
+                            <div className={`max-w-[70%] px-3.5 py-2.5 rounded-2xl text-[12px] leading-snug ${
+                                msg.from === 'agent'
+                                    ? 'bg-gray-100 text-gray-800 rounded-bl-sm'
+                                    : 'text-white rounded-br-sm'
+                            }`} style={msg.from === 'user' ? { background: 'linear-gradient(135deg,#0099FF,#1877F2)' } : {}}>
+                                {msg.text}
+                            </div>
+                        </div>
+                    ))}
+                    <p className="text-[9px] text-gray-400 text-right pr-2">Seen · 9:41 AM</p>
+                </div>
+                <div className="px-3 py-2.5 flex items-center gap-2 border-t border-gray-100 bg-white shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center shrink-0">
+                        <svg viewBox="0 0 36 36" fill="white" className="w-5 h-5"><path d="M15 13.41L20.59 19 15 24.59 16.41 26l7-7-7-7z"/></svg>
+                    </div>
+                    <div className="flex-1 bg-gray-100 rounded-full flex items-center px-4 py-2">
+                        <input value={input} onChange={e => setInput(e.target.value)} placeholder="Aa" className="flex-1 text-[12px] outline-none bg-transparent" />
+                    </div>
+                    <div className="flex gap-2 text-blue-500">
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm4.24 16L12 15.45 7.77 18l1.12-4.81-3.73-3.23 4.92-.42L12 5l1.92 4.53 4.92.42-3.73 3.23L16.23 18z"/></svg>
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/></svg>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    if (channel === 'instagram') {
+        return (
+            <div style={getWrapperStyles()} className="flex flex-col shadow-2xl bg-white dark:bg-black">
+                <div className="px-4 pt-3 pb-2.5 flex items-center gap-3 border-b border-gray-200 dark:border-gray-800 shrink-0 bg-white dark:bg-black">
+                    <button className="text-gray-900 dark:text-white p-1"><svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button>
+                    <div className="relative">
+                        <div className="p-0.5 rounded-full" style={{ background: 'linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888)' }}>
+                            <img src={avatar} className="w-8 h-8 rounded-full object-cover border-2 border-white dark:border-black" alt="agent" />
+                        </div>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                        <p className="text-gray-900 dark:text-white text-[13px] font-bold truncate">{agentName}</p>
+                        <p className="text-gray-400 text-[10px]">Active now</p>
+                    </div>
+                    <div className="flex gap-4 text-gray-900 dark:text-white">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5"><path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z"/></svg>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5"><path d="M17 10.5V7a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h12a1 1 0 001-1v-3.5l4 4v-11l-4 4z"/></svg>
+                    </div>
+                </div>
+                <div className="flex-1 overflow-y-auto px-4 py-6 space-y-3 bg-white dark:bg-black">
+                    <div className="flex flex-col items-center my-4 gap-2">
+                        <div className="p-1 rounded-full" style={{ background: 'linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888)' }}>
+                            <img src={avatar} className="w-16 h-16 rounded-full object-cover border-3 border-white dark:border-black" alt="agent" />
+                        </div>
+                        <p className="text-[13px] font-bold text-gray-900 dark:text-white">{agentName}</p>
+                        <p className="text-[10px] text-gray-400">Instagram · Business</p>
+                    </div>
+                    {sampleConvo.map((msg, i) => (
+                        <div key={i} className={`flex items-end gap-2 ${msg.from === 'user' ? 'justify-end' : 'justify-start'}`}>
+                            {msg.from === 'agent' && <img src={avatar} className="w-6 h-6 rounded-full object-cover shrink-0" alt="agent" />}
+                            <div className={`max-w-[70%] px-3.5 py-2.5 rounded-[20px] text-[12px] leading-snug ${
+                                msg.from === 'agent'
+                                    ? 'bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-white rounded-bl-sm'
+                                    : 'text-white rounded-br-sm'
+                            }`} style={msg.from === 'user' ? { background: 'linear-gradient(135deg,#833ab4,#fd1d1d,#fcb045)' } : {}}>
+                                {msg.text}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+                <div className="px-3 py-2.5 flex items-center gap-2 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-black shrink-0">
+                    <div className="flex-1 rounded-full border border-gray-300 dark:border-gray-700 flex items-center px-4 py-2 gap-2">
+                        <input value={input} onChange={e => setInput(e.target.value)} placeholder="Message..." className="flex-1 text-[12px] outline-none bg-transparent text-gray-900 dark:text-white" />
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-gray-400"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+                    </div>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-6 h-6 text-gray-500"><path d="M14.5 10c-.83 0-1.5-.67-1.5-1.5v-5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5v5c0 .83-.67 1.5-1.5 1.5z"/><path d="M20.5 10H19V8.5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/><path d="M9.5 14c.83 0 1.5.67 1.5 1.5v5c0 .83-.67 1.5-1.5 1.5S8 21.33 8 20.5v-5c0-.83.67-1.5 1.5-1.5z"/><path d="M3.5 14H5v1.5c0 .83-.67 1.5-1.5 1.5S2 16.33 2 15.5 2.67 14 3.5 14z"/><path d="M14 14.5c0-.83.67-1.5 1.5-1.5h5c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5h-5c-.83 0-1.5-.67-1.5-1.5z"/><path d="M15.5 19H14v1.5c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5-.67-1.5-1.5-1.5z"/><path d="M10 9.5C10 8.67 9.33 8 8.5 8h-5C2.67 8 2 8.67 2 9.5S2.67 11 3.5 11h5c.83 0 1.5-.67 1.5-1.5z"/><path d="M8.5 5H10V3.5C10 2.67 9.33 2 8.5 2S7 2.67 7 3.5 7.67 5 8.5 5z"/></svg>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="url(#igGrad)" strokeWidth="2" className="w-6 h-6">
+                        <defs><linearGradient id="igGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#833ab4"/><stop offset="100%" stopColor="#fcb045"/></linearGradient></defs>
+                        <path d="M2 21l21-9L2 3v7l15 2-15 2v7z" stroke="url(#igGrad)"/>
+                    </svg>
+                </div>
+            </div>
+        );
+    }
+
+    if (channel === 'telegram') {
+        return (
+            <div style={getWrapperStyles()} className="flex flex-col shadow-2xl">
+                <div className="bg-[#2AABEE] px-4 pt-3 pb-3 flex items-center gap-3 shrink-0 shadow-md">
+                    <button className="text-white p-1"><svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button>
+                    <div className="relative">
+                        <img src={avatar} className="w-9 h-9 rounded-full object-cover" alt="agent" />
+                        <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-400 rounded-full border-2 border-[#2AABEE]"></span>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                        <p className="text-white text-[13px] font-bold truncate">{agentName}</p>
+                        <p className="text-blue-100 text-[10px]">online</p>
+                    </div>
+                    <div className="flex gap-3 text-white">
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5"><path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z"/></svg>
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+                    </div>
+                </div>
+                <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2 bg-[#F0F0F0] dark:bg-[#212121]">
+                    <div className="text-center my-2"><span className="bg-white/60 dark:bg-black/30 text-gray-600 dark:text-gray-300 text-[10px] font-bold px-3 py-1 rounded-full">Today</span></div>
+                    {sampleConvo.map((msg, i) => (
+                        <div key={i} className={`flex ${msg.from === 'agent' ? 'justify-start' : 'justify-end'}`}>
+                            <div className={`max-w-[75%] px-3.5 py-2.5 text-[12px] leading-snug shadow-sm ${
+                                msg.from === 'agent'
+                                    ? 'bg-white dark:bg-[#333] text-gray-800 dark:text-white rounded-2xl rounded-tl-sm'
+                                    : 'text-white rounded-2xl rounded-tr-sm'
+                            }`} style={msg.from === 'user' ? { background: 'linear-gradient(135deg,#2AABEE,#229ED9)' } : {}}>
+                                {msg.text}
+                                <span className="block text-right text-[9px] mt-0.5" style={{ color: msg.from === 'user' ? 'rgba(255,255,255,0.7)' : '#999' }}>9:41</span>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+                <div className="bg-white dark:bg-[#212121] border-t border-gray-200 dark:border-gray-700 px-2 py-2 flex items-center gap-2 shrink-0">
+                    <button className="p-2 text-[#2AABEE]"><svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5"><path d="M21.99 4c0-1.1-.89-2-1.99-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14l4 4-.01-18z"/></svg></button>
+                    <div className="flex-1 bg-gray-100 dark:bg-[#333] rounded-full flex items-center px-4 py-2.5">
+                        <input value={input} onChange={e => setInput(e.target.value)} placeholder="Message" className="flex-1 text-[12px] outline-none bg-transparent text-gray-800 dark:text-white" />
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4 text-gray-400"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm4.24 16L12 15.45 7.77 18l1.12-4.81-3.73-3.23 4.92-.42L12 5l1.92 4.53 4.92.42-3.73 3.23L16.23 18z"/></svg>
+                    </div>
+                    <button className="w-9 h-9 rounded-full bg-[#2AABEE] flex items-center justify-center shadow-md">
+                        <svg viewBox="0 0 24 24" fill="white" className="w-4 h-4"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/></svg>
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    if (channel === 'tiktok') {
+        return (
+            <div style={{ ...getWrapperStyles(), background: '#000' }} className="flex flex-col shadow-2xl">
+                {/* Video section */}
+                <div className="relative flex-1 min-h-0 bg-black overflow-hidden">
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/60"></div>
+                    {/* Fake video bg */}
+                    <div className="absolute inset-0" style={{ background: 'linear-gradient(160deg,#1a1a2e 0%,#16213e 50%,#0f3460 100%)' }}></div>
+                    {/* Username top-left */}
+                    <div className="absolute top-4 left-4 flex items-center gap-2 z-10">
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 text-white"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+                        <span className="text-white font-bold text-[13px]">@{agentName.toLowerCase().replace(/\s/g,'_')}</span>
+                    </div>
+                    {/* Right icons */}
+                    <div className="absolute right-3 top-16 flex flex-col items-center gap-5 z-10">
+                        <div className="flex flex-col items-center gap-1">
+                            <div className="p-0.5 rounded-full" style={{ background: 'linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366)' }}>
+                                <img src={avatar} className="w-10 h-10 rounded-full border-2 border-black object-cover" alt="agent" />
+                            </div>
+                            <div className="w-4 h-4 rounded-full bg-[#FE2C55] flex items-center justify-center -mt-2"><svg viewBox="0 0 24 24" fill="white" className="w-2.5 h-2.5"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg></div>
+                        </div>
+                        {[{icon:'❤️',count:'24.3K'},{icon:'💬',count:'1,204'},{icon:'🔖',count:'8.1K'},{icon:'↗️',count:'Share'}].map(item => (
+                            <div key={item.count} className="flex flex-col items-center gap-0.5">
+                                <span className="text-2xl leading-none">{item.icon}</span>
+                                <span className="text-white text-[9px] font-bold">{item.count}</span>
+                            </div>
+                        ))}
+                    </div>
+                    {/* Bottom info */}
+                    <div className="absolute bottom-4 left-4 right-14 z-10">
+                        <p className="text-white font-black text-[13px]">@{agentName.toLowerCase().replace(/\s/g,'_')}</p>
+                        <p className="text-white/80 text-[11px] mt-1 line-clamp-2">{config.welcomeMessage || `AI-powered 24/7 support — ask me anything! 🤖✨`}</p>
+                        <div className="flex items-center gap-2 mt-2">
+                            <div className="w-4 h-4 rounded-full bg-white/20 border border-white/40"></div>
+                            <span className="text-white/70 text-[10px]">Original Sound — {agentName}</span>
+                        </div>
+                    </div>
+                </div>
+                {/* Comments section */}
+                <div className="bg-[#1A1A1A] flex-none" style={{ maxHeight: '45%' }}>
+                    <div className="px-4 py-2.5 border-b border-white/10 flex items-center justify-between">
+                        <span className="text-white font-bold text-[13px]">Comments 1,204</span>
+                        <svg viewBox="0 0 24 24" fill="white" className="w-5 h-5"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                    </div>
+                    <div className="px-4 py-3 space-y-3 overflow-y-auto" style={{ maxHeight: '200px' }}>
+                        {[{u:'user1',t:'This is so helpful! 🔥',likes:132},{u:'user2',t:config.welcomeMessage||'Amazing AI agent!',likes:87},{u:'user3',t:'Replying to all comments 💯',likes:45}].map(c=>(
+                            <div key={c.u} className="flex items-start gap-2">
+                                <div className="w-7 h-7 rounded-full bg-gradient-to-br from-pink-500 to-purple-500 shrink-0"></div>
+                                <div className="flex-1">
+                                    <span className="text-gray-400 text-[10px] font-bold">{c.u} </span>
+                                    <span className="text-white text-[11px]">{c.t}</span>
+                                    <div className="flex items-center gap-3 mt-1">
+                                        <span className="text-gray-500 text-[9px]">2h</span>
+                                        <span className="text-gray-500 text-[9px]">Reply</span>
+                                        <span className="text-gray-400 text-[9px]">{c.likes} ❤️</span>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="px-4 py-2.5 flex items-center gap-2 border-t border-white/10">
+                        <img src={avatar} className="w-7 h-7 rounded-full object-cover shrink-0" alt="agent" />
+                        <div className="flex-1 bg-[#333] rounded-full px-4 py-2 text-[11px] text-gray-400">
+                            <input value={input} onChange={e=>setInput(e.target.value)} placeholder="Add comment..." className="w-full bg-transparent outline-none text-white" />
+                        </div>
+                        <span className="text-[18px] leading-none">{input ? '🔴' : '❤️'}</span>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    if (channel === 'email') {
+        const emails = [
+            { from: 'customer@example.com', subject: 'Question about your service', preview: 'Hi, I wanted to ask...', time: '9:41 AM', unread: true },
+            { from: 'john.smith@gmail.com', subject: 'Booking Confirmation', preview: 'I would like to confirm...', time: 'Yesterday', unread: false },
+            { from: 'info@company.com', subject: 'Re: Support Request', preview: 'Thank you for reaching out.', time: 'Mon', unread: false },
+        ];
+        return (
+            <div style={getWrapperStyles()} className="flex flex-col shadow-2xl bg-white dark:bg-[#1C1C1E]">
+                {/* Email app header */}
+                <div className="px-4 pt-3 pb-2.5 flex items-center justify-between border-b border-gray-200 dark:border-gray-700 shrink-0 bg-white dark:bg-[#1C1C1E]">
+                    <div>
+                        <p className="text-[11px] text-gray-400 uppercase tracking-widest font-bold">Inbox</p>
+                        <p className="text-[18px] font-black text-gray-900 dark:text-white">{agentName}</p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-indigo-600"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        </div>
+                        <img src={avatar} className="w-8 h-8 rounded-full object-cover" alt="agent" />
+                    </div>
+                </div>
+                {/* Filter chips */}
+                <div className="flex gap-2 px-4 py-2.5 overflow-x-auto shrink-0 border-b border-gray-100 dark:border-gray-700 scrollbar-hide">
+                    {['All Mail','Unread','Starred','Sent'].map((f,i)=>(
+                        <span key={f} className={`text-[10px] font-bold px-3 py-1.5 rounded-full whitespace-nowrap ${
+                            i===0?'bg-indigo-600 text-white':'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400'
+                        }`}>{f}</span>
+                    ))}
+                </div>
+                {/* Email list */}
+                <div className="flex-1 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700/50">
+                    {emails.map((email, i) => (
+                        <div key={i} className={`px-4 py-3 flex items-start gap-3 hover:bg-gray-50 dark:hover:bg-white/[0.02] cursor-pointer ${email.unread ? 'bg-indigo-50/40 dark:bg-indigo-950/20' : ''}`}>
+                            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center shrink-0 text-white font-black text-sm">
+                                {email.from[0].toUpperCase()}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                                <div className="flex justify-between items-center mb-0.5">
+                                    <p className={`text-[12px] truncate max-w-[140px] ${email.unread ? 'font-black text-gray-900 dark:text-white' : 'font-medium text-gray-600 dark:text-gray-300'}`}>{email.from}</p>
+                                    <span className="text-[9px] text-gray-400 shrink-0 ml-2">{email.time}</span>
+                                </div>
+                                <p className={`text-[11px] truncate ${email.unread ? 'font-bold text-gray-800 dark:text-gray-100' : 'text-gray-600 dark:text-gray-400'}`}>{email.subject}</p>
+                                <p className="text-[10px] text-gray-400 truncate">{email.preview}</p>
+                            </div>
+                            {email.unread && <div className="w-2 h-2 rounded-full bg-indigo-600 mt-1.5 shrink-0"></div>}
+                        </div>
+                    ))}
+                </div>
+                {/* Compose button */}
+                <div className="px-4 py-3 border-t border-gray-100 dark:border-gray-700 flex justify-end shrink-0 bg-white dark:bg-[#1C1C1E]">
+                    <button className="flex items-center gap-2 bg-indigo-600 text-white px-5 py-2.5 rounded-full text-[11px] font-black shadow-lg">
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                        Compose
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    if (channel === 'voice') {
+        return (
+            <div className="flex flex-col shadow-2xl overflow-hidden" style={{ ...getWrapperStyles(), background: 'linear-gradient(160deg,#1a1a2e 0%,#16213e 50%,#0f3460 100%)' }}>
+                {/* Status bar */}
+                <div className="px-5 pt-3 pb-1 flex items-center justify-between shrink-0">
+                    <span className="text-white/70 text-[10px] font-bold">9:41</span>
+                    <span className="text-white/50 text-[10px]">▌▌▌ WiFi 🔋</span>
+                </div>
+
+                {/* Call label */}
+                <div className="text-center pt-6 pb-2 shrink-0">
+                    <p className="text-white/60 text-[11px] font-bold uppercase tracking-[0.25em]">AI Voice Call</p>
+                </div>
+
+                {/* Agent identity */}
+                <div className="flex-1 flex flex-col items-center justify-center gap-6 px-8">
+                    {/* Pulsing avatar rings */}
+                    <div className="relative flex items-center justify-center">
+                        <div className="absolute w-36 h-36 rounded-full bg-indigo-500/10 animate-ping" style={{ animationDuration: '2s' }}></div>
+                        <div className="absolute w-28 h-28 rounded-full bg-indigo-500/20 animate-ping" style={{ animationDuration: '2s', animationDelay: '0.5s' }}></div>
+                        <img
+                            src={avatar}
+                            alt={agentName}
+                            className="w-24 h-24 rounded-full object-cover border-4 border-white/20 shadow-2xl relative z-10"
+                        />
+                    </div>
+
+                    <div className="text-center">
+                        <h2 className="text-white text-2xl font-black tracking-tight">{agentName}</h2>
+                        <p className="text-white/50 text-[11px] font-bold mt-1 uppercase tracking-widest">{config.role || 'AI Support Agent'}</p>
+                        {/* Animated "calling" dots */}
+                        <div className="flex items-center justify-center gap-1.5 mt-3">
+                            <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                            <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                            <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                            <span className="text-green-400 text-[10px] font-bold ml-1 uppercase tracking-widest">Calling…</span>
+                        </div>
+                    </div>
+
+                    {/* Call info pill */}
+                    <div className="bg-white/5 border border-white/10 rounded-2xl px-5 py-3 flex items-center gap-3 w-full max-w-[220px]">
+                        <div className="w-7 h-7 rounded-full bg-green-500/20 flex items-center justify-center shrink-0">
+                            <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4 text-green-400">
+                                <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <p className="text-white/40 text-[9px] font-bold uppercase tracking-widest">Powered by</p>
+                            <p className="text-white text-[11px] font-black">Gemini Voice AI</p>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Call controls */}
+                <div className="px-8 pb-10 pt-4 shrink-0">
+                    <div className="flex items-center justify-center gap-6 mb-6">
+                        {/* Mute */}
+                        <div className="flex flex-col items-center gap-1.5">
+                            <button className="w-14 h-14 rounded-full bg-white/10 border border-white/20 flex items-center justify-center active:scale-95 transition-all hover:bg-white/20">
+                                <svg viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6 text-white">
+                                    <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1-9c0-.55.45-1 1-1s1 .45 1 1v6c0 .55-.45 1-1 1s-1-.45-1-1V5z"/>
+                                    <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
+                                </svg>
+                            </button>
+                            <span className="text-white/50 text-[9px] font-bold uppercase tracking-wider">Mute</span>
+                        </div>
+                        {/* Speaker */}
+                        <div className="flex flex-col items-center gap-1.5">
+                            <button className="w-14 h-14 rounded-full bg-white/10 border border-white/20 flex items-center justify-center active:scale-95 transition-all hover:bg-white/20">
+                                <svg viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6 text-white">
+                                    <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+                                </svg>
+                            </button>
+                            <span className="text-white/50 text-[9px] font-bold uppercase tracking-wider">Speaker</span>
+                        </div>
+                        {/* Keypad */}
+                        <div className="flex flex-col items-center gap-1.5">
+                            <button className="w-14 h-14 rounded-full bg-white/10 border border-white/20 flex items-center justify-center active:scale-95 transition-all hover:bg-white/20">
+                                <svg viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6 text-white">
+                                    <circle cx="6" cy="6" r="1.5"/><circle cx="12" cy="6" r="1.5"/><circle cx="18" cy="6" r="1.5"/>
+                                    <circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/>
+                                    <circle cx="6" cy="18" r="1.5"/><circle cx="12" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/>
+                                </svg>
+                            </button>
+                            <span className="text-white/50 text-[9px] font-bold uppercase tracking-wider">Keypad</span>
+                        </div>
+                    </div>
+
+                    {/* End call */}
+                    <div className="flex justify-center">
+                        <div className="flex flex-col items-center gap-2">
+                            <button className="w-16 h-16 rounded-full flex items-center justify-center shadow-2xl active:scale-95 transition-all" style={{ background: 'linear-gradient(135deg,#ef4444,#dc2626)' }}>
+                                <svg viewBox="0 0 24 24" fill="white" className="w-7 h-7 rotate-[135deg]">
+                                    <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z"/>
+                                </svg>
+                            </button>
+                            <span className="text-red-400 text-[9px] font-bold uppercase tracking-wider">End Call</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    // Generic / unknown custom channel
+    return (
+        <div style={getWrapperStyles()} className="flex flex-col shadow-2xl bg-white dark:bg-[#0F1115]">
+            <div className="px-4 py-3 flex items-center gap-3 border-b border-gray-100 dark:border-white/5 shrink-0" style={{ backgroundColor: config.headerColor }}>
+                <div className="relative">
+                    <img src={avatar} className="w-9 h-9 rounded-full object-cover border-2 border-white/30" alt="agent" />
+                    <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-400 rounded-full border-2 border-white/50"></span>
+                </div>
+                <div className="flex-1 min-w-0">
+                    <p className="text-white text-[13px] font-bold truncate">{agentName}</p>
+                    <p className="text-white/70 text-[10px] capitalize">{channel} · Active</p>
+                </div>
+            </div>
+            <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-gray-50 dark:bg-[#0F1115]">
+                {sampleConvo.map((msg, i) => (
+                    <div key={i} className={`flex ${msg.from === 'agent' ? 'justify-start' : 'justify-end'}`}>
+                        <div className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-[12px] leading-snug shadow-sm ${
+                            msg.from === 'agent'
+                                ? 'bg-white dark:bg-gray-800 text-gray-800 dark:text-white'
+                                : 'text-white'
+                        }`} style={msg.from === 'user' ? { backgroundColor: config.headerColor } : {}}>
+                            {msg.text}
+                        </div>
+                    </div>
+                ))}
+            </div>
+            <div className="px-3 py-2.5 flex items-center gap-2 border-t border-gray-100 dark:border-white/5 bg-white dark:bg-[#0F1115] shrink-0">
+                <div className="flex-1 bg-gray-100 dark:bg-white/5 rounded-full flex items-center px-4 py-2.5">
+                    <input value={input} onChange={e => setInput(e.target.value)} placeholder="Message..." className="flex-1 text-[12px] outline-none bg-transparent text-gray-800 dark:text-white" />
+                </div>
+                <button className="w-9 h-9 rounded-full flex items-center justify-center shadow-md" style={{ backgroundColor: config.headerColor }}>
+                    <svg viewBox="0 0 24 24" fill="white" className="w-4 h-4"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/></svg>
+                </button>
+            </div>
+        </div>
+    );
+};
+
+const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', agentId, workspaceId, onMinimize, isMinimized, mode = 'builder', onBookingClick, onGreetingVisibilityChange }) => {
+    const { config } = useConfig();
+
     const [messages, setMessages] = useState<TranscriptEntry[]>([]);
     const [inputValue, setInputValue] = useState('');
-    const [activeTab, setActiveTab] = useState<'chat' | 'voice' | 'history'>('chat');
+    const [activeTab, setActiveTab] = useState<'chat' | 'voice' | 'history' | 'bookings'>('chat');
+
+    // If the currently active tab gets disabled by the builder, switch to the next enabled one
+    useEffect(() => {
+        if (activeTab === 'chat' && config.enableChat === false) {
+            if (config.enableVoice !== false) setActiveTab('voice');
+            else setActiveTab('bookings');
+        }
+        if (activeTab === 'voice' && config.enableVoice === false) {
+            if (config.enableChat !== false) setActiveTab('chat');
+            else setActiveTab('bookings');
+        }
+        if (activeTab === 'history' && config.enableHistory === false) {
+            setActiveTab('bookings');
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [config.enableChat, config.enableVoice, config.enableHistory]);
     const [isTyping, setIsTyping] = useState(false);
     const [isCCEnabled, setIsCCEnabled] = useState(false);
     const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState(false);
+    const [attachedFile, setAttachedFile] = useState<{ name: string; dataUrl: string; type: string } | null>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
     
     const [isFormSubmitted, setIsFormSubmitted] = useState(false);
     const [guestName, setGuestName] = useState('');
@@ -94,8 +619,20 @@ const ChatbotPreview: React.FC<any> = ({ viewMode = 'mobile', agentId, workspace
             guestEmailRef.current = savedEmail;
             setGuestName(savedName);
             handleStartConversation(savedEmail, savedName);
+        } else if (!config.enablePreChat) {
+            // No pre-chat form required — auto-start with a guest identity
+            handleStartConversation();
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [agentId]);
+
+    // When the pre-chat toggle is disabled mid-session (e.g. builder change), auto-start
+    useEffect(() => {
+        if (!config.enablePreChat && !isFormSubmitted) {
+            handleStartConversation();
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [config.enablePreChat]);
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
@@ -219,14 +756,16 @@ const ChatbotPreview: React.FC<any> = ({ viewMode = 'mobile', agentId, workspace
     useEffect(() => { if (messagesEndRef.current) messagesEndRef.current.scrollIntoView({ behavior: 'smooth' }); }, [messages, transcript, isTyping]);
 
     const handleStartConversation = async (emailOverride?: string, nameOverride?: string) => {
-        const email = (emailOverride || guestEmail).toLowerCase();
-        const name = nameOverride || guestName;
-        if (!email || !name) return;
+        const ts = Date.now();
+        const email = (emailOverride || guestEmail || `guest_${ts}@preview.local`).toLowerCase().trim();
+        const name = (nameOverride || guestName || 'Guest').trim();
         setIsTyping(true);
         try {
             localStorage.setItem('coreply_last_email', email);
             localStorage.setItem('coreply_last_name', name);
             guestEmailRef.current = email;
+            setGuestEmail(email);
+            setGuestName(name);
             
             await supabase.from('contacts').upsert({
                 workspace_id: workspaceId || 'preview-ws',
@@ -240,7 +779,6 @@ const ChatbotPreview: React.FC<any> = ({ viewMode = 'mobile', agentId, workspace
                 activeConvIdRef.current = existingConv.id;
                 const { data: oldMsgs } = await supabase.from('inbox_messages').select('*').eq('conversation_id', existingConv.id).order('created_at', { ascending: true }).limit(20);
                 if (oldMsgs) setMessages(oldMsgs.map(m => ({ id: m.id, role: m.role === 'user' ? 'user' : 'assistant', text: m.content, timestamp: new Date(m.created_at).getTime() })));
-                setIsFormSubmitted(true);
             } else {
                 const { data } = await supabase.from('inbox_conversations').insert({ 
                     workspace_id: workspaceId || 'preview-ws', agent_id: agentId, contact_name: name, email: email, channel: 'web', status: 'New', unread: true
@@ -249,9 +787,14 @@ const ChatbotPreview: React.FC<any> = ({ viewMode = 'mobile', agentId, workspace
                     setActiveConversationId(data.id);
                     activeConvIdRef.current = data.id;
                 }
-                setIsFormSubmitted(true);
             }
-        } catch (e) {} finally { setIsTyping(false); }
+        } catch (e) {
+            console.error('[ChatbotPreview] handleStartConversation error:', e);
+        } finally {
+            // Always unblock the chat UI regardless of DB success/failure
+            setIsFormSubmitted(true);
+            setIsTyping(false);
+        }
     };
 
     const handleSendText = async (textOverride?: string) => {
@@ -319,6 +862,7 @@ const ChatbotPreview: React.FC<any> = ({ viewMode = 'mobile', agentId, workspace
         setIsFormSubmitted(false);
         setIsHeaderMenuOpen(false);
         setActiveTab('chat');
+        setAttachedFile(null);
         localStorage.removeItem('coreply_last_email');
         localStorage.removeItem('coreply_last_name');
         setGuestEmail('');
@@ -326,8 +870,20 @@ const ChatbotPreview: React.FC<any> = ({ viewMode = 'mobile', agentId, workspace
         guestEmailRef.current = '';
     };
 
+    const handleFileAttach = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            setAttachedFile({ name: file.name, dataUrl: ev.target?.result as string, type: file.type });
+        };
+        reader.readAsDataURL(file);
+        // reset input so same file can be re-selected
+        e.target.value = '';
+    };
+
     const getContainerStyles = () => {
-        if (mode === 'widget') return { width: '100%', height: '100%', borderRadius: '20px' };
+        if (mode === 'widget') return { width: '100%', height: '100%', minHeight: '100%', borderRadius: '20px', display: 'flex', flexDirection: 'column' as const };
         if (viewMode === 'desktop') return { width: '100%', height: '100%', borderRadius: '0' };
         const widths = { 'Minimal': 330, 'Compact': 375, 'Full': 420 };
         const heights = { 'Minimal': 560, 'Compact': 640, 'Full': 740 };
@@ -341,12 +897,23 @@ const ChatbotPreview: React.FC<any> = ({ viewMode = 'mobile', agentId, workspace
         };
     };
 
+    // Social channels get their own native-app mockup — all hooks already called above
+    if (channel && channel !== 'web' && channel !== 'flows') {
+        return <SocialChannelPreview channel={channel} viewMode={viewMode} mode={mode} />;
+    }
+
     if (isMinimized) {
+        const isWidget = mode === 'widget';
+        const anchor = config.launcherPosition === 'Left' ? 'left' : 'right';
+        const callWrapperStyle: React.CSSProperties = isWidget
+            ? { position: 'fixed', inset: 0, pointerEvents: 'none' }
+            : { position: 'relative', width: '100%', height: '100%', pointerEvents: 'none' };
+
         if (connectionState === 'active') {
             return (
-                <div className="relative w-full h-full pointer-events-none">
-                    <div style={{ position: 'absolute', bottom: '24px', [config.launcherPosition === 'Left' ? 'left' : 'right']: '24px' }} className="pointer-events-auto">
-                        <div className="bg-[#6366F1] flex items-center gap-2 sm:gap-4 px-3 sm:px-4 py-3 rounded-full shadow-2xl animate-in slide-in-from-bottom-4 duration-500 border border-white/20">
+                <div style={callWrapperStyle}>
+                    <div style={{ position: 'absolute', bottom: '24px', [anchor]: '24px', pointerEvents: 'auto' }}>
+                        <div className="flex items-center gap-2 sm:gap-4 px-3 sm:px-4 py-3 rounded-full shadow-2xl animate-in slide-in-from-bottom-4 duration-500 border border-white/20" style={{ backgroundColor: config.headerColor || '#6366f1' }}>
                             <div className="relative shrink-0">
                                 <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-white/50">
                                     <img src={config.avatarUrl} className="w-full h-full object-cover" alt="Avatar" />
@@ -372,9 +939,19 @@ const ChatbotPreview: React.FC<any> = ({ viewMode = 'mobile', agentId, workspace
                 </div>
             );
         }
+        // In widget mode the iframe body may have no height, so use fixed+inset-0 instead of relative h-full
+        const wrapperStyle: React.CSSProperties = isWidget
+            ? { position: 'fixed', inset: 0, pointerEvents: 'none' }
+            : { position: 'relative', width: '100%', height: '100%', pointerEvents: 'none' };
+        const innerStyle: React.CSSProperties = {
+            position: 'absolute',
+            bottom: '16px',
+            [anchor]: '16px',
+            pointerEvents: 'auto',
+        };
         return (
-            <div className="relative w-full h-full pointer-events-none">
-                <div style={{ position: 'absolute', bottom: '16px', [config.launcherPosition === 'Left' ? 'left' : 'right']: '16px' }} className="pointer-events-auto group">
+            <div style={wrapperStyle}>
+                <div style={innerStyle}>
                     <GreetingPreview
                         onOpen={() => onMinimize(false)}
                         onGreetingButtonClick={(text) => { onMinimize(false); setTimeout(() => handleSendText(text), 500); }}
@@ -454,13 +1031,31 @@ const ChatbotPreview: React.FC<any> = ({ viewMode = 'mobile', agentId, workspace
                                 {messages.map(m => (
                                     <div key={m.id} className={`flex items-end gap-2 mb-3 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                                         {m.role === 'assistant' && <div className="w-6 h-6 rounded-full overflow-hidden shrink-0"><img src={config.avatarUrl} className="w-full h-full object-cover" alt="avatar" /></div>}
-                                        <div className={`px-4 py-2 text-sm rounded-2xl ${m.role === 'user' ? 'bg-indigo-600 text-white rounded-br-none' : 'bg-white dark:bg-[#1A1D23] dark:text-white border border-gray-100 dark:border-white/5 rounded-bl-none'}`}>{m.text}</div>
+                                        <div
+                                            className={`px-4 py-2 text-sm rounded-2xl ${m.role === 'user' ? 'text-white rounded-br-none' : 'bg-white dark:bg-[#1A1D23] dark:text-white border border-gray-100 dark:border-white/5 rounded-bl-none'}`}
+                                            style={m.role === 'user' ? { backgroundColor: config.headerColor } : {}}
+                                        >{m.text}</div>
                                     </div>
                                 ))}
                                 {isTyping && <div className="p-4"><TypingIndicator /></div>}
                                 <div ref={messagesEndRef} />
                             </div>
+                            {attachedFile && (
+                                <div className="px-4 py-2 bg-indigo-50 dark:bg-indigo-900/20 border-t border-indigo-100 dark:border-indigo-500/20 flex items-center gap-2">
+                                    <PaperclipIcon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                                    <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 truncate flex-1">{attachedFile.name}</span>
+                                    <button onClick={() => setAttachedFile(null)} className="text-[9px] font-black text-red-500 hover:text-red-700 uppercase tracking-wider">✕</button>
+                                </div>
+                            )}
                             <div className="p-4 bg-white dark:bg-[#0B0C10] border-t border-gray-100 dark:border-white/5 flex items-center gap-2">
+                                <input ref={fileInputRef} type="file" hidden accept="image/*,application/pdf,.doc,.docx,.txt" onChange={handleFileAttach} />
+                                <button
+                                    onClick={() => fileInputRef.current?.click()}
+                                    className="min-w-[40px] min-h-[40px] w-10 h-10 rounded-xl bg-gray-100 dark:bg-white/5 text-gray-500 dark:text-gray-400 flex items-center justify-center hover:text-indigo-600 hover:bg-indigo-50 dark:hover:text-indigo-400 dark:hover:bg-indigo-900/20 transition-all"
+                                    title="Attach file"
+                                >
+                                    <PaperclipIcon className="w-4 h-4" />
+                                </button>
                                 <input value={inputValue} onChange={e => setInputValue(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSendText()} placeholder="Type here..." className="flex-1 bg-gray-100 dark:bg-white/5 rounded-xl px-4 py-2.5 text-sm outline-none dark:text-white" />
                                 <button onClick={() => handleSendText()} disabled={!inputValue.trim() || isTyping} className="min-w-[44px] min-h-[44px] w-12 h-12 sm:w-10 sm:h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center disabled:opacity-50" style={{ backgroundColor: config.headerColor }}><SendIcon className="w-4 h-4" /></button>
                             </div>
@@ -500,7 +1095,7 @@ const ChatbotPreview: React.FC<any> = ({ viewMode = 'mobile', agentId, workspace
                                 </div>
                             )}
                         </div>
-                    ) : (
+                    ) : activeTab === 'history' ? (
                          <div className="flex-1 overflow-y-auto p-6 bg-gray-50 dark:bg-[#0B0C10] space-y-4 custom-scrollbar text-left">
                             <h3 className="text-[11px] font-black text-gray-400 uppercase tracking-widest px-1">Session History</h3>
                             {isLoadingHistory ? (<div className="text-center py-10"><div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto"></div></div>) : (
@@ -514,15 +1109,53 @@ const ChatbotPreview: React.FC<any> = ({ viewMode = 'mobile', agentId, workspace
                                 </div>
                             )}
                          </div>
+                    ) : (
+                         <div className="flex-1 overflow-y-auto p-6 bg-gray-50 dark:bg-[#0B0C10] space-y-4 custom-scrollbar text-left">
+                            <h3 className="text-[11px] font-black text-gray-400 uppercase tracking-widest px-1">Appointments & Bookings</h3>
+                            {isLoadingHistory ? (
+                                <div className="text-center py-10"><div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto"></div></div>
+                            ) : (() => {
+                                const allBookings = historyList.flatMap((s: any) => (s.calendar_events || []).map((ev: any) => ({ ...ev, sessionId: s.id })));
+                                if (allBookings.length === 0) return (
+                                    <div className="text-center py-12">
+                                        <CalendarIcon className="w-10 h-10 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
+                                        <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">No bookings yet</p>
+                                        <p className="text-[9px] text-gray-300 dark:text-gray-600 mt-1">Bookings made through the AI will appear here</p>
+                                    </div>
+                                );
+                                return (
+                                    <div className="space-y-3">
+                                        {allBookings.map((ev: any, idx: number) => (
+                                            <div key={ev.id || idx} className="bg-white dark:bg-[#1A1D23] p-4 rounded-xl border border-gray-100 dark:border-white/5 hover:border-indigo-500/30 transition-all shadow-sm">
+                                                <div className="flex items-start justify-between gap-2 mb-2">
+                                                    <div className="flex items-center gap-2">
+                                                        <div className="w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 shrink-0"><CalendarIcon className="w-3.5 h-3.5" /></div>
+                                                        <p className="text-[11px] font-black text-gray-900 dark:text-white uppercase tracking-tight">{ev.title || 'Appointment'}</p>
+                                                    </div>
+                                                    <span className="text-[8px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 px-2 py-0.5 rounded-full uppercase tracking-widest shrink-0">Booked</span>
+                                                </div>
+                                                <div className="ml-9 space-y-1">
+                                                    {ev.customer_name && <p className="text-[10px] text-gray-600 dark:text-gray-300 font-semibold">👤 {ev.customer_name}</p>}
+                                                    {(ev.date || ev.time) && <p className="text-[10px] text-gray-600 dark:text-gray-300 font-semibold">📅 {ev.date} {ev.time && `at ${ev.time}`}</p>}
+                                                    {ev.location && <p className="text-[10px] text-gray-500 font-semibold truncate">📍 {ev.location}</p>}
+                                                    {ev.phone && <p className="text-[10px] text-gray-500 font-semibold">📞 {ev.phone}</p>}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                );
+                            })()}
+                         </div>
                     )
                 )}
             </div>
 
             <div className="bg-white dark:bg-[#0B0C10] border-t border-gray-50 dark:border-white/5 shrink-0">
                 <div className="h-16 flex items-center justify-around relative">
-                    <button onClick={() => setActiveTab('chat')} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'chat' ? 'text-indigo-600' : 'text-gray-400'}`}><MessageSquareIcon className="w-5 h-5" /><span className="text-[9px] font-black uppercase">Chat</span></button>
-                    <button onClick={() => setActiveTab('voice')} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'voice' ? 'text-indigo-600' : 'text-gray-400'}`}><VoiceBarIcon className="w-5 h-5" /><span className="text-[9px] font-black uppercase">Voice</span></button>
-                    <button onClick={() => setActiveTab('history')} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'history' ? 'text-indigo-600' : 'text-gray-400'}`}><ClockIcon className="w-5 h-5" /><span className="text-[9px] font-black uppercase">History</span></button>
+                    {config.enableChat !== false && <button onClick={() => setActiveTab('chat')} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'chat' ? 'text-indigo-600' : 'text-gray-400'}`}><MessageSquareIcon className="w-5 h-5" /><span className="text-[9px] font-black uppercase">Chat</span></button>}
+                    {config.enableVoice !== false && <button onClick={() => setActiveTab('voice')} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'voice' ? 'text-indigo-600' : 'text-gray-400'}`}><VoiceBarIcon className="w-5 h-5" /><span className="text-[9px] font-black uppercase">Voice</span></button>}
+                    <button onClick={() => { setActiveTab('bookings'); if (guestEmail) fetchHistory(); }} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'bookings' ? 'text-indigo-600' : 'text-gray-400'}`}><CalendarIcon className="w-5 h-5" /><span className="text-[9px] font-black uppercase">Bookings</span></button>
+                    {config.enableHistory !== false && <button onClick={() => { setActiveTab('history'); if (guestEmail) fetchHistory(); }} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'history' ? 'text-indigo-600' : 'text-gray-400'}`}><ClockIcon className="w-5 h-5" /><span className="text-[9px] font-black uppercase">History</span></button>}
                 </div>
                 <p className="text-[8px] font-black text-gray-400 uppercase tracking-widest text-center pb-2 opacity-50">Powered by coreply.my</p>
             </div>

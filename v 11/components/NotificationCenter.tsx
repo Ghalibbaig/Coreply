@@ -17,6 +17,8 @@ interface NotificationCenterProps {
   notifications: Notification[];
   onMarkRead: (id: string) => void;
   onClearAll: () => void;
+  soundEnabled?: boolean;
+  onToggleSound?: () => void;
 }
 
 const TYPE_STYLES: Record<string, { bg: string; icon: string; border: string }> = {
@@ -32,6 +34,8 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({
   notifications,
   onMarkRead,
   onClearAll,
+  soundEnabled = true,
+  onToggleSound,
 }) => {
   if (!isOpen) return null;
 
@@ -50,6 +54,15 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({
             )}
           </div>
           <div className="flex items-center gap-2">
+            {onToggleSound && (
+              <button
+                onClick={onToggleSound}
+                title={soundEnabled ? 'Mute notification sounds' : 'Unmute notification sounds'}
+                className={`p-2 rounded-xl transition-colors text-[16px] ${soundEnabled ? 'hover:bg-gray-100 dark:hover:bg-white/5 text-gray-500' : 'bg-gray-100 dark:bg-white/10 text-gray-400 opacity-50'}`}
+              >
+                {soundEnabled ? '🔔' : '🔕'}
+              </button>
+            )}
             {notifications.length > 0 && (
               <button
                 onClick={onClearAll}

@@ -47,6 +47,13 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
     const [newContactPhone, setNewContactPhone] = useState('');
     const [newContactCompany, setNewContactCompany] = useState('');
     const [newContactLocation, setNewContactLocation] = useState('');
+    const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
+
+    useEffect(() => {
+        const onResize = () => setIsMobile(window.innerWidth < 768);
+        window.addEventListener('resize', onResize);
+        return () => window.removeEventListener('resize', onResize);
+    }, []);
 
     const filteredContacts = contacts.filter(c => 
         c.name.toLowerCase().includes(search.toLowerCase()) || 
@@ -580,7 +587,7 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
 
             {/* Contact Detail Sidebar */}
             {selectedContact && (
-                <div className="fixed top-[60px] right-0 bottom-0 w-[360px] bg-white dark:bg-[#0F1115] border-l border-gray-200 dark:border-white/10 shadow-2xl flex flex-col z-50 animate-in slide-in-from-right duration-300">
+                <div className={`fixed inset-0 ${isMobile ? '' : 'md:top-[60px] md:right-0 md:bottom-0 md:left-auto md:w-[360px]'} bg-white dark:bg-[#0F1115] border-l border-gray-200 dark:border-white/10 shadow-2xl flex flex-col z-50 animate-in slide-in-from-right duration-300`}>
                     <div className="p-5 border-b border-gray-100 dark:border-white/5 flex items-center justify-between shrink-0">
                         <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 font-black text-sm uppercase">
@@ -591,7 +598,7 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
                                 <p className="text-xs text-gray-500">{selectedContact.company}</p>
                             </div>
                         </div>
-                        <button onClick={() => setSelectedContact(null)} className="p-2 hover:bg-gray-100 dark:hover:bg-white/5 rounded-full text-gray-500 transition-colors">
+                        <button onClick={() => setSelectedContact(null)} className="p-2 hover:bg-gray-100 dark:hover:bg-white/5 rounded-full text-gray-500 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center">
                             <CloseIcon className="w-5 h-5" />
                         </button>
                     </div>

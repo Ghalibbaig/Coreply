@@ -3,7 +3,6 @@ import React, { useState, useEffect } from 'react';
 import { Agent, AgentChannel } from '../../types';
 import { CHANNEL_ICONS } from '../dashboard/AllAgentsScreen';
 import { CheckCircleIcon } from '../icons/CheckCircleIcon';
-import { FacebookIcon } from '../icons/FacebookIcon';
 import { LinkIcon } from '../icons/LinkIcon';
 import { MonitorIcon } from '../icons/MonitorIcon';
 import { SmartphoneIcon } from '../icons/SmartphoneIcon';
@@ -17,6 +16,79 @@ interface PublishPanelProps {
     selectedChannel: AgentChannel;
     showToast: (message: string) => void;
 }
+
+const SOCIAL_HANDLE_DEFS = [
+    { key: 'whatsapp', label: 'WhatsApp' },
+    { key: 'facebook', label: 'Facebook Page' },
+    { key: 'instagram', label: 'Instagram' },
+    { key: 'tiktok', label: 'TikTok' },
+    { key: 'telegram', label: 'Telegram Bot' },
+    { key: 'email', label: 'Email' },
+] as const;
+
+const SocialReadinessChecks: React.FC<{ agent: Agent }> = ({ agent }) => {
+    const readiness = SOCIAL_HANDLE_DEFS.map((handle) => {
+        const handleConfig = agent.config.integrationConfig?.[handle.key] || {};
+        const channelOverrides = agent.config.integrationConfig?.channel_overrides?.[handle.key];
+        const isConnected = agent.config.activeIntegrations.includes(handle.key);
+        const verificationStatus = String(handleConfig.verificationStatus || '').toLowerCase();
+        const hasWelcomeMessage = String(handleConfig.welcomeMessage || '').trim().length > 0;
+        const hasOverrides = Boolean(channelOverrides);
+
+        const blockers: string[] = [];
+        if (!isConnected) blockers.push('Not connected');
+        if (verificationStatus !== 'verified') blockers.push('Verification pending');
+        if (!hasWelcomeMessage) blockers.push('Welcome message missing');
+        if (!hasOverrides) blockers.push('Channel overrides not configured');
+
+        return {
+            ...handle,
+            ready: blockers.length === 0,
+            blockers,
+        };
+    });
+
+    const readyCount = readiness.filter((r) => r.ready).length;
+
+    return (
+        <div className="mb-8 bg-white dark:bg-luxury-900 border border-gray-100 dark:border-white/5 rounded-[32px] p-6 sm:p-8 shadow-xl">
+            <div className="flex items-start justify-between gap-4 mb-6">
+                <div>
+                    <h3 className="text-xs font-black text-gray-900 dark:text-white uppercase tracking-[0.2em]">Social Handle Readiness</h3>
+                    <p className="mt-2 text-[11px] font-bold text-gray-500 uppercase tracking-wider">{readyCount}/{readiness.length} channels ready for publish</p>
+                </div>
+                <span className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest ${readyCount === readiness.length ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300'}`}>
+                    {readyCount === readiness.length ? 'Ready' : 'Action Required'}
+                </span>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                {readiness.map((item) => (
+                    <div key={item.key} className={`rounded-2xl border p-4 ${item.ready ? 'border-green-200 bg-green-50/70 dark:border-green-800/40 dark:bg-green-900/10' : 'border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/[0.02]'}`}>
+                        <div className="flex items-center justify-between mb-3">
+                            <p className="text-[11px] font-black text-gray-900 dark:text-white uppercase tracking-widest">{item.label}</p>
+                            <span className={`text-[9px] font-black uppercase tracking-widest px-2 py-1 rounded-lg ${item.ready ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300'}`}>
+                                {item.ready ? 'Ready' : 'Blocked'}
+                            </span>
+                        </div>
+
+                        {item.ready ? (
+                            <p className="text-[10px] font-bold text-green-700 dark:text-green-300 uppercase tracking-wide">All publish requirements satisfied.</p>
+                        ) : (
+                            <ul className="space-y-1.5">
+                                {item.blockers.map((blocker) => (
+                                    <li key={blocker} className="text-[10px] font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wide">
+                                        • {blocker}
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+};
 
 const WebPublish: React.FC<{ agent: Agent, showToast: (message: string) => void }> = ({ agent, showToast }) => {
     const [config, setConfig] = useState({
@@ -174,17 +246,54 @@ const WebPublish: React.FC<{ agent: Agent, showToast: (message: string) => void 
 };
 
 const WhatsAppPublish: React.FC = () => (
-     <div className="max-w-3xl mx-auto text-center py-20 animate-in zoom-in-95 duration-700">
-        <div className="w-24 h-24 mx-auto bg-green-500/10 rounded-[40px] flex items-center justify-center mb-8 shadow-glow shadow-green-500/20 border border-green-500/20">
-            <CHANNEL_ICONS.whatsapp className="w-12 h-12 text-green-500" />
+    <div className="max-w-3xl mx-auto animate-in zoom-in-95 duration-700 space-y-6 py-6">
+        <div className="text-center mb-8">
+            <div className="w-20 h-20 mx-auto bg-green-500/10 rounded-[40px] flex items-center justify-center mb-4 shadow-glow shadow-green-500/20 border border-green-500/20">
+                <CHANNEL_ICONS.whatsapp className="w-10 h-10 text-green-500" />
+            </div>
+            <h2 className="text-3xl font-black text-gray-900 dark:text-white mb-2 uppercase tracking-tighter">WhatsApp Business Setup</h2>
+            <p className="text-gray-500 dark:text-gray-400 font-medium">Connect your Meta Business account to receive and respond to WhatsApp messages automatically.</p>
         </div>
-        <h2 className="text-4xl font-black text-white mb-4 uppercase tracking-tighter">WhatsApp Enterprise</h2>
-        <p className="text-gray-400 mb-12 text-lg font-medium leading-relaxed">Scale your conversations on the world's most trusted messaging app. Full AI integration for 24/7 client management.</p>
-        
-        <button className="bg-[#25D366] hover:bg-[#1ebd5e] text-white font-black px-12 py-5 rounded-3xl transition-all shadow-glow shadow-green-500/40 flex items-center justify-center gap-4 text-xs uppercase tracking-[0.3em] mx-auto active:scale-95">
-            <FacebookIcon className="w-6 h-6" />
-            Connect via Meta Onboarding
-        </button>
+
+        <div className="bg-white dark:bg-luxury-900 border border-gray-100 dark:border-white/5 rounded-[32px] p-8 space-y-6">
+            <h3 className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span> Setup Steps
+            </h3>
+            <ol className="space-y-5">
+                {[
+                    { step: '1', title: 'Create a Meta App', desc: 'Go to developers.facebook.com → My Apps → Create App → choose “Business” type. Enable the WhatsApp product.' },
+                    { step: '2', title: 'Get your credentials', desc: 'From the WhatsApp → API Setup page, copy your Phone Number ID and generate a permanent System User Token with whatsapp_business_messaging permission.' },
+                    { step: '3', title: 'Enter credentials in Build tab', desc: 'Go to the Build tab → Brain panel → Social Handles → WhatsApp. Enable the toggle, paste your Phone Number ID, Access Token, and set a Webhook Verify Token. Click 🔒 Save.' },
+                    { step: '4', title: 'Register the webhook', desc: 'After saving, copy your unique Webhook URL shown in the Build tab. In Meta Dev Console, go to WhatsApp → Configuration → Webhook and paste it. Subscribe to the messages field.' },
+                    { step: '5', title: 'Go Live', desc: 'Click the "Go Live Now" button above to set your agent status to Live. Incoming WhatsApp messages will now be handled by AI automatically.' },
+                ].map(item => (
+                    <li key={item.step} className="flex gap-4">
+                        <span className="flex-shrink-0 w-7 h-7 rounded-full bg-indigo-600 text-white text-xs font-black flex items-center justify-center shadow-lg shadow-indigo-500/30">{item.step}</span>
+                        <div>
+                            <p className="text-sm font-bold text-gray-900 dark:text-white">{item.title}</p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-relaxed">{item.desc}</p>
+                        </div>
+                    </li>
+                ))}
+            </ol>
+        </div>
+
+        <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/30 rounded-[24px] p-6 flex gap-4">
+            <span className="text-2xl">&#x26a0;</span>
+            <div>
+                <p className="text-sm font-bold text-amber-800 dark:text-amber-300 mb-1">Test numbers first</p>
+                <p className="text-xs text-amber-700 dark:text-amber-400 leading-relaxed">Meta requires WhatsApp Business API accounts to go through a review. Use the test phone numbers provided in your Meta Dev Console while waiting for approval.</p>
+            </div>
+        </div>
+
+        <a
+            href="https://developers.facebook.com/docs/whatsapp/cloud-api/get-started"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-center gap-3 w-full bg-[#25D366] hover:bg-[#1ebd5e] text-white font-black py-4 rounded-[20px] text-xs uppercase tracking-[0.2em] shadow-lg active:scale-95 transition-all"
+        >
+            <CHANNEL_ICONS.whatsapp className="w-5 h-5" /> Open Meta WhatsApp Docs
+        </a>
     </div>
 );
 
@@ -234,6 +343,8 @@ const PublishPanel: React.FC<PublishPanelProps> = ({ agent, selectedChannel, sho
                         {isUpdatingStatus ? 'Syncing...' : (currentStatus === 'Live' ? 'Disable Global Access' : 'Go Live Now')}
                     </button>
                 </div>
+
+                <SocialReadinessChecks agent={agent} />
 
                 {selectedChannel === 'web' ? <WebPublish agent={agent} showToast={showToast} /> : <WhatsAppPublish />}
             </div>

@@ -473,6 +473,23 @@ const VisualFlowBuilder: React.FC<VisualFlowBuilderProps> = ({
 
             {!readOnly && (
               <>
+                {(() => {
+                  const liveErrors = validate();
+                  return liveErrors.length > 0 ? (
+                    <button
+                      onClick={() => setValidationErrors(liveErrors)}
+                      className="px-3 py-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-400 text-[10px] font-bold uppercase tracking-wider rounded-lg flex items-center gap-1.5 transition-all"
+                      title="Click to see validation errors"
+                    >
+                      <span>⚠</span>
+                      <span>{liveErrors.length} Problem{liveErrors.length !== 1 ? 's' : ''}</span>
+                    </button>
+                  ) : nodes.length > 0 ? (
+                    <span className="px-3 py-1.5 bg-emerald-500/10 text-emerald-400 text-[10px] font-bold uppercase tracking-wider rounded-lg">
+                      ✓ Valid
+                    </span>
+                  ) : null;
+                })()}
                 <button onClick={() => setShowCatalog(c => !c)}
                   className="px-4 py-1.5 bg-white/5 hover:bg-white/10 text-white text-[10px] font-bold uppercase tracking-wider rounded-lg transition-all flex items-center gap-1.5">
                   <PlusIcon className="w-3.5 h-3.5" /> Add Node

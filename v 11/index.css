@@ -3,7 +3,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Mobile-First Improvements */
+/* ── Base HTML/Body ── */
 @layer base {
   html {
     scroll-behavior: smooth;
@@ -15,131 +15,10 @@
     margin: 0;
     padding: 0;
     font-family: 'Plus Jakarta Sans', sans-serif;
-    overscroll-behavior: none; /* Prevents pull-to-refresh on mobile */
-    -webkit-tap-highlight-color: transparent; /* Removes tap highlight on iOS */
-  }
-
-  /* Safe area insets for notched devices */
-  @supports (padding: env(safe-area-inset-bottom)) {
-    .safe-area-inset-bottom {
-      padding-bottom: env(safe-area-inset-bottom);
-    }
-  }
-
-  /* Custom scrollbar */
-  .custom-scrollbar::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-
-  .custom-scrollbar::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(99, 102, 241, 0.2);
-    border-radius: 3px;
-  }
-
-  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: rgba(99, 102, 241, 0.4);
-  }
-
-  /* Scrollbar thin utility */
-  .scrollbar-none::-webkit-scrollbar {
-    display: none;
-  }
-
-  .scrollbar-none {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar {
-    width: 4px;
-    height: 4px;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar-thumb {
-    background: rgba(99, 102, 241, 0.3);
-    border-radius: 2px;
-  }
-
-  /* Smooth animations for mobile */
-  @media (prefers-reduced-motion: reduce) {
-    html {
-      scroll-behavior: auto;
-    }
-    
-    *,
-    *::before,
-    *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-    }
-  }
-
-  /* Premium gradient animation */
-  @keyframes gradient {
-    0%, 100% { background-position: 0% 50%; }
-    50% { background-position: 100% 50%; }
-  }
-
-  .animate-gradient {
-    background-size: 200% 200%;
-    animation: gradient 3s ease infinite;
-  }
-
-  /* Glass morphism utilities */
-  .glass {
-    background: rgba(255, 255, 255, 0.05);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-  }
-
-  .glass-dark {
-    background: rgba(0, 0, 0, 0.2);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border: 1px solid rgba(255, 255, 255, 0.05);
-  }
-
-  /* Accessibility: Focus visible ring */
-  *:focus-visible {
-    outline: 2px solid rgba(99, 102, 241, 0.7);
-    outline-offset: 2px;
-    border-radius: 4px;
-  }
-
-  /* Skip to content link */
-  .skip-to-content {
-    position: absolute;
-    top: -40px;
-    left: 0;
-    background: #6366f1;
-    color: white;
-    padding: 8px 16px;
-    z-index: 10000;
-    font-weight: bold;
-    font-size: 14px;
-    border-radius: 0 0 8px 0;
-    transition: top 0.2s;
-  }
-
-  .skip-to-content:focus {
-    top: 0;
-  }
-
-  /* Reduced motion: disable transitions */
-  @media (prefers-color-scheme: dark) {
-    :root {
-      color-scheme: dark;
-    }
+    overscroll-behavior: none; /* prevent pull-to-refresh on mobile */
+    -webkit-tap-highlight-color: transparent; /* remove iOS tap flash */
   }
 }
+/* Design tokens, animations, utilities, and responsive rules are imported
+   from the styles/ folder in index.tsx — see styles/tokens.css,
+   styles/animations.css, styles/utilities.css, styles/responsive.css */

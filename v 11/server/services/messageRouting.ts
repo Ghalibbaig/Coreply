@@ -110,7 +110,7 @@ export async function routeIncomingMessage(
     const result = await chat.sendMessage(senderMessage);
     const aiResponse = result.response.candidates?.[0]?.content?.parts?.[0]?.text || 'Unable to generate response';
 
-    // Step 5: Save conversation to DB
+    // Step 5: Save conversation to DB (legacy conversations table)
     if (contactId) {
       await supabase.from('conversations').insert([
         {
@@ -132,6 +132,49 @@ export async function routeIncomingMessage(
           created_at: new Date().toISOString(),
         },
       ]);
+    }
+
+    // Step 5b: Sync to inbox_conversations + inbox_messages tables (for Unified Inbox UI)
+    const inboxConvId = `${provider}_${senderPhone.replace(/[^\w]/g, '_')}_${workspaceId}`;
+    const now = new Date().toISOString();
+
+    const { data: inboxConv, error: inboxConvError } = await supabase
+      .from('inbox_conversations')
+      .upsert({
+        id: inboxConvId,
+        workspace_id: workspaceId,
+        agent_id: agent.id,
+        channel: provider,
+        contact_name: senderPhone,
+        phone: senderPhone,
+        last_message_preview: senderMessage,
+        status: 'open',
+        unread: true,
+        updated_at: now,
+      }, { onConflict: 'id' })
+      .select('id')
+      .single();
+
+    if (!inboxConvError && inboxConv) {
+      const userMsgTime = new Date(Date.now() - 100).toISOString();
+      await supabase.from('inbox_messages').insert([
+        {
+          conversation_id: inboxConv.id,
+          role: 'user',
+          content: senderMessage,
+          type: 'text',
+          created_at: userMsgTime,
+        },
+        {
+          conversation_id: inboxConv.id,
+          role: 'agent',
+          content: aiResponse,
+          type: 'text',
+          created_at: now,
+        },
+      ]);
+    } else if (inboxConvError) {
+      console.error('Failed to upsert inbox_conversation:', inboxConvError);
     }
 
     // Step 6: Send response back via provider

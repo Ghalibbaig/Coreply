@@ -1,11 +1,24 @@
 
 import React, { useState, useEffect, Suspense, lazy } from 'react';
+import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { User } from './types';
 import { supabase } from './lib/supabase';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ErrorBoundary from './components/ErrorBoundary';
 import LoadingSpinner from './components/LoadingSpinner';
 import { Toast } from './components/Toast';
 import { AlertTriangleIcon } from './components/icons/AlertTriangleIcon';
+
+const queryClient = new QueryClient({
+    defaultOptions: {
+        queries: {
+            staleTime: 30000,
+            gcTime: 300000,
+            refetchOnWindowFocus: false,
+            retry: 1,
+        },
+    },
+});
 
 // Code-split heavy screens for faster initial load
 const LandingPage = lazy(() => import('./components/LandingPage'));
@@ -16,26 +29,61 @@ const AdminDashboard = lazy(() => import('./components/dashboard/AdminDashboard'
 const UpdatePasswordScreen = lazy(() => import('./components/UpdatePasswordScreen'));
 const PublicAgentChat = lazy(() => import('./components/PublicAgentChat'));
 
-const App: React.FC = () => {
+// ──────────────────────────────────────────────────────────────────────────────
+// Inner app — must be inside <BrowserRouter> so hooks work
+// ──────────────────────────────────────────────────────────────────────────────
+const AppInner: React.FC = () => {
+    const navigate = useNavigate();
+    const location = useLocation();
+
     const [currentUser, setCurrentUser] = useState<User | null>(null);
-    const [appState, setAppState] = useState<'landing' | 'auth' | 'billing' | 'dashboard'>('landing');
+    const [appState, setAppStateRaw] = useState<'landing' | 'auth' | 'billing' | 'dashboard'>('landing');
     const [isRecoveryMode, setIsRecoveryMode] = useState(false);
     const [isToastVisible, setIsToastVisible] = useState(false);
     const [toastMessage, setToastMessage] = useState('');
     const [isLoading, setIsLoading] = useState(true);
     const [loadingMessage, setLoadingMessage] = useState('Initializing CoReply Studio...');
     const [connectionError, setConnectionError] = useState<string | null>(null);
-    
+
+    // Sync appState → URL
+    const setAppState = (next: 'landing' | 'auth' | 'billing' | 'dashboard') => {
+        setAppStateRaw(next);
+        const pathMap: Record<string, string> = {
+            landing:   '/',
+            auth:      '/auth',
+            billing:   '/billing',
+            dashboard: '/dashboard',
+        };
+        const target = pathMap[next];
+        if (target && !location.pathname.startsWith(target)) {
+            navigate(target, { replace: true });
+        }
+    };
+
+    // Seed appState from URL on first render
+    useEffect(() => {
+        const p = location.pathname;
+        if (p.startsWith('/dashboard')) setAppStateRaw('dashboard');
+        else if (p.startsWith('/auth'))      setAppStateRaw('auth');
+        else if (p.startsWith('/billing'))   setAppStateRaw('billing');
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
     // Public Chat State
     const [publicAgentId, setPublicAgentId] = useState<string | null>(null);
 
     useEffect(() => {
+        // Always reset base app surface first (prevents stale transparent state)
+        document.body.style.backgroundColor = '';
+        document.documentElement.style.backgroundColor = '';
+        document.body.className = "font-sans text-gray-900 dark:text-gray-200";
+
         // Check for public chat route query param (?chat=agent_id)
         const params = new URLSearchParams(window.location.search);
-        const chatId = params.get('chat');
+        const chatId = (params.get('chat') || '').trim();
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(chatId);
         
         // Fix: Ensure we don't try to load "null" or "undefined" as an agent ID
-        if (chatId && chatId !== 'null' && chatId !== 'undefined') {
+        if (chatId && chatId !== 'null' && chatId !== 'undefined' && isUuid) {
             setPublicAgentId(chatId);
             // TRANSPARENCY FIX: Force body to be transparent for widget iframe
             document.body.style.backgroundColor = 'transparent';
@@ -44,6 +92,13 @@ const App: React.FC = () => {
             document.body.className = "bg-transparent font-sans text-gray-900 dark:text-gray-200";
             setIsLoading(false);
             return;
+        }
+
+        // Invalid chat query should not hijack app mode
+        if (chatId && !isUuid) {
+            params.delete('chat');
+            const next = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash}`;
+            window.history.replaceState({}, '', next);
         }
 
         const hash = window.location.hash;
@@ -222,18 +277,55 @@ const App: React.FC = () => {
     };
 
     return (
-        <ErrorBoundary>
-            <div className="h-screen w-screen bg-white dark:bg-[#020617] font-sans text-gray-900 dark:text-gray-200 transition-colors duration-300">
-                <a href="#main-content" className="skip-to-content">Skip to content</a>
-                <Toast message={toastMessage} isVisible={isToastVisible} onClose={() => setIsToastVisible(false)} />
-                <Suspense fallback={<LoadingSpinner message="Loading module..." />}>
-                    <main id="main-content" role="main" className="h-full">
-                        {renderContent()}
-                    </main>
-                </Suspense>
-            </div>
-        </ErrorBoundary>
+        <div className="h-screen w-screen bg-white dark:bg-[#020617] font-sans text-gray-900 dark:text-gray-200 transition-colors duration-300">
+            <a href="#main-content" className="skip-to-content">Skip to content</a>
+            <Toast message={toastMessage} isVisible={isToastVisible} onClose={() => setIsToastVisible(false)} />
+            <Suspense fallback={<LoadingSpinner message="Loading module..." />}>
+                <main id="main-content" role="main" className="h-full">
+                    {renderContent()}
+                </main>
+            </Suspense>
+        </div>
     );
 };
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Public chat widget — standalone route at /chat/:agentId
+// ──────────────────────────────────────────────────────────────────────────────
+const PublicChatRoute: React.FC = () => {
+    const { pathname } = useLocation();
+    // Extract agentId from /chat/UUID or /?chat=UUID
+    const params = new URLSearchParams(window.location.search);
+    const fromSearch = params.get('chat') || '';
+    const fromPath   = pathname.startsWith('/chat/') ? pathname.split('/chat/')[1] : '';
+    const agentId    = fromPath || fromSearch;
+
+    if (!agentId) return <div className="h-screen flex items-center justify-center text-gray-400">No agent specified.</div>;
+    return (
+        <Suspense fallback={<LoadingSpinner message="Loading chat..." />}>
+            <div className="h-screen w-screen bg-transparent font-sans text-gray-900 dark:text-gray-200">
+                <PublicAgentChat agentId={agentId} />
+            </div>
+        </Suspense>
+    );
+};
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Root — BrowserRouter wraps everything for URL-based navigation
+// ──────────────────────────────────────────────────────────────────────────────
+const App: React.FC = () => (
+    <BrowserRouter>
+        <QueryClientProvider client={queryClient}>
+            <ErrorBoundary>
+                <Routes>
+                    {/* Standalone public widget — transparent background */}
+                    <Route path="/chat/:agentId" element={<PublicChatRoute />} />
+                    {/* All other paths handled by AppInner (auth-aware) */}
+                    <Route path="*" element={<AppInner />} />
+                </Routes>
+            </ErrorBoundary>
+        </QueryClientProvider>
+    </BrowserRouter>
+);
 
 export default App;
