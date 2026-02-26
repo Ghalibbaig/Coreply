@@ -1229,20 +1229,20 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
             <main className={`${!selectedConversation ? 'hidden md:flex' : 'flex'} flex-1 flex-col bg-white dark:bg-luxury-950 relative min-w-0`}>
                 {selectedConversation ? (
                     <>
-                        <header className="min-h-[64px] px-4 sm:px-6 py-3 border-b border-gray-200 dark:border-white/5 flex items-center justify-between shrink-0 bg-gradient-to-r from-white/90 via-white/80 to-white/90 dark:from-luxury-950/90 dark:via-luxury-950/80 dark:to-luxury-950/90 backdrop-blur-2xl z-10 shadow-sm">
-                            <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
-                                <button onClick={() => setSelectedConversationId(null)} className="md:hidden p-2 rounded-xl text-gray-500 hover:bg-gray-100 dark:hover:bg-white/5 min-w-[44px] min-h-[44px] flex items-center justify-center"><ArrowLeftIcon className="w-5 h-5" /></button>
-                                <img src={selectedConversation.contactAvatar} alt="" className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover shadow-lg shrink-0 ring-2 ring-indigo-500/20" />
+                        <header className="px-3 sm:px-4 py-2 border-b border-gray-100 dark:border-white/5 flex items-center justify-between shrink-0 bg-white dark:bg-luxury-950 z-10">
+                            <div className="flex items-center gap-2 min-w-0 flex-1">
+                                <button onClick={() => setSelectedConversationId(null)} className="md:hidden p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-white/5 flex items-center justify-center"><ArrowLeftIcon className="w-4 h-4" /></button>
+                                <img src={selectedConversation.contactAvatar} alt="" className="w-7 h-7 rounded-lg object-cover shrink-0 ring-1 ring-indigo-500/20" />
                                 <div className="min-w-0 flex-1">
-                                    <div className="flex items-center gap-2 mb-0.5">
-                                        <h3 className="font-bold text-gray-900 dark:text-white text-sm truncate max-w-[140px] sm:max-w-[220px]">{selectedConversation.contactName}</h3>
-                                        <button onClick={() => setConversationToDelete(selectedConversation.id)} className="cursor-pointer text-gray-400 hover:text-red-500 transition-colors p-1.5 min-w-[44px] min-h-[44px] flex items-center justify-center sm:min-w-0 sm:min-h-0"><TrashIcon className="w-4 h-4" /></button>
+                                    <div className="flex items-center gap-1.5">
+                                        <h3 className="font-semibold text-gray-900 dark:text-white text-xs truncate max-w-[120px] sm:max-w-[200px]">{selectedConversation.contactName}</h3>
+                                        <button onClick={() => setConversationToDelete(selectedConversation.id)} className="cursor-pointer text-gray-300 hover:text-red-500 transition-colors"><TrashIcon className="w-3 h-3" /></button>
                                     </div>
-                                    <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                                    <div className="flex items-center gap-1 flex-wrap mt-0.5">
                                         <div className="relative" ref={statusMenuRef}>
-                                            <button onClick={() => { setIsAssignMenuOpen(!isAssignMenuOpen); setIsStatusMenuOpen(false); }} className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-0.5 rounded-lg bg-gradient-to-br from-blue-50 to-blue-100/50 dark:from-blue-900/30 dark:to-blue-800/20 text-[8px] sm:text-[9px] font-black text-blue-600 dark:text-blue-400 uppercase tracking-widest transition-all hover:shadow-md min-h-[32px] sm:min-h-0" title="Assign to agent"><UserIcon className="w-3 h-3" /> {selectedConversation.assigneeId === 'Unassigned' ? 'Assign' : 'Assigned'} <ChevronDownIcon className="w-2.5 h-2.5" /></button>
+                                            <button onClick={() => { setIsAssignMenuOpen(!isAssignMenuOpen); setIsStatusMenuOpen(false); }} className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-900/20 text-[8px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wide transition-all hover:shadow-sm" title="Assign to agent"><UserIcon className="w-2.5 h-2.5" /> {selectedConversation.assigneeId === 'Unassigned' ? 'Assign' : 'Assigned'} <ChevronDownIcon className="w-2 h-2" /></button>
                                             {isAssignMenuOpen && (
-                                                <div className="absolute top-full left-0 mt-2 w-52 bg-white dark:bg-[#1A1D23] rounded-xl shadow-2xl border border-gray-100 dark:border-white/10 z-[110] py-1 overflow-hidden animate-in fade-in zoom-in-95 origin-top-left max-h-[300px] overflow-y-auto custom-scrollbar">
+                                                <div className="absolute top-full left-0 mt-1 w-52 bg-white dark:bg-[#1A1D23] rounded-xl shadow-2xl border border-gray-100 dark:border-white/10 z-[110] py-1 overflow-hidden animate-in fade-in zoom-in-95 origin-top-left max-h-[300px] overflow-y-auto custom-scrollbar">
                                                     <button onClick={() => { assignConversation('Unassigned'); setIsAssignMenuOpen(false); }} className={`w-full text-left px-4 py-2.5 text-[10px] font-black uppercase tracking-widest hover:bg-gray-50 dark:hover:bg-white/5 transition-colors ${selectedConversation.assigneeId === 'Unassigned' ? 'text-blue-600' : 'text-gray-500'}`}>Unassigned</button>
                                                     {teamMembers.length > 0 && (
                                                         <>
@@ -1273,22 +1273,22 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                             )}
                                         </div>
                                         <div className="relative">
-                                            <button onClick={() => { setIsStatusMenuOpen(!isStatusMenuOpen); setIsAssignMenuOpen(false); }} className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-0.5 rounded-lg bg-gradient-to-br from-indigo-50 to-indigo-100/50 dark:from-indigo-900/30 dark:to-indigo-800/20 text-[8px] sm:text-[9px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest transition-all hover:shadow-md min-h-[32px] sm:min-h-0">{selectedConversation.status} <ChevronDownIcon className="w-2.5 h-2.5" /></button>
+                                            <button onClick={() => { setIsStatusMenuOpen(!isStatusMenuOpen); setIsAssignMenuOpen(false); }} className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-900/20 text-[8px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wide transition-all hover:shadow-sm">{selectedConversation.status} <ChevronDownIcon className="w-2 h-2" /></button>
                                             {isStatusMenuOpen && (
-                                                <div className="absolute top-full left-0 mt-2 w-36 bg-white dark:bg-[#1A1D23] rounded-xl shadow-2xl border border-gray-100 dark:border-white/10 z-[110] py-1 overflow-hidden animate-in fade-in zoom-in-95 origin-top-left">
+                                                <div className="absolute top-full left-0 mt-1 w-36 bg-white dark:bg-[#1A1D23] rounded-xl shadow-2xl border border-gray-100 dark:border-white/10 z-[110] py-1 overflow-hidden animate-in fade-in zoom-in-95 origin-top-left">
                                                     {(['New', 'Open', 'Pending', 'Resolved', 'Closed'] as TicketStatus[]).map(s => (
                                                         <button key={s} onClick={() => updateTicketStatus(s)} className={`w-full text-left px-4 py-2 text-[10px] font-black uppercase tracking-widest hover:bg-gray-50 dark:hover:bg-white/5 transition-colors ${selectedConversation.status === s ? 'text-indigo-600' : 'text-gray-500'}`}>{s}</button>
                                                     ))}
                                                 </div>
                                             )}
                                         </div>
-                                        <button onClick={() => toggleAiForChat(!selectedConversation.ai_enabled)} className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-0.5 rounded-lg text-[8px] sm:text-[9px] font-black uppercase tracking-widest transition-all min-h-[32px] sm:min-h-0 ${selectedConversation.ai_enabled ? 'bg-gradient-to-br from-green-50 to-green-100/50 text-green-600 dark:from-green-900/30 dark:to-green-800/20 dark:text-green-400 shadow-sm' : 'bg-gray-100 text-gray-400 dark:bg-white/5'}`}>AI {selectedConversation.ai_enabled ? 'Active' : 'Paused'}</button>
+                                        <button onClick={() => toggleAiForChat(!selectedConversation.ai_enabled)} className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[8px] font-bold uppercase tracking-wide transition-all ${selectedConversation.ai_enabled ? 'bg-green-50 text-green-600 dark:bg-green-900/20 dark:text-green-400' : 'bg-gray-100 text-gray-400 dark:bg-white/5'}`}>AI {selectedConversation.ai_enabled ? 'On' : 'Off'}</button>
                                     </div>
                                 </div>
                             </div>
-                            <button onClick={() => setIsCrmOpen(!isCrmOpen)} className={`flex p-2 transition-all min-w-[44px] min-h-[44px] items-center justify-center ${isCrmOpen ? 'text-indigo-500 bg-indigo-50 dark:bg-indigo-500/10 rounded-xl' : 'text-gray-400 hover:text-indigo-600'}`}><PanelLeftCloseIcon className={`w-5 h-5 transition-transform ${isCrmOpen ? '' : 'rotate-180'}`} /></button>
+                            <button onClick={() => setIsCrmOpen(!isCrmOpen)} className={`flex p-1.5 rounded-lg transition-all ${isCrmOpen ? 'text-indigo-500 bg-indigo-50 dark:bg-indigo-500/10' : 'text-gray-400 hover:text-indigo-600'}`}><PanelLeftCloseIcon className={`w-4 h-4 transition-transform ${isCrmOpen ? '' : 'rotate-180'}`} /></button>
                         </header>
-                        <div ref={chatScrollRef} className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 bg-gradient-to-b from-gray-50/50 to-white dark:from-luxury-950/50 dark:to-luxury-950/30 custom-scrollbar scroll-smooth">
+                        <div ref={chatScrollRef} className="flex-1 overflow-y-auto p-3 sm:p-4 bg-white dark:bg-luxury-950 custom-scrollbar scroll-smooth">
                             {/* ── Load older messages ── */}
                             {hasOlderMessages && !isMessagesLoading && (
                                 <div className="flex justify-center mb-4">
@@ -1337,16 +1337,14 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                 </div>
                             )}
                         </div>
-                        <div className="p-4 sm:p-5 md:p-6 border-t border-gray-200 dark:border-white/5 shrink-0 bg-gradient-to-t from-white via-white to-gray-50/30 dark:from-luxury-950 dark:via-luxury-950 dark:to-luxury-950/80 backdrop-blur-sm relative">
-                            <div className="bg-gradient-to-br from-gray-50 to-gray-100/50 dark:from-white/[0.02] dark:to-white/[0.01] border border-gray-200 dark:border-white/10 rounded-[24px] sm:rounded-[32px] p-2 sm:p-3 shadow-lg dark:shadow-[0_8px_32px_rgba(0,0,0,0.3)]">
-                                <div className="flex justify-between items-center mb-2 px-2 sm:px-3 pt-1 sm:pt-2">
-                                    <div className="flex gap-1.5 sm:gap-2">
-                                        <button onClick={() => setInputMode('reply')} className={`text-[8px] sm:text-[9px] font-black uppercase px-3 sm:px-4 py-2 sm:py-1.5 rounded-full transition-all min-h-[44px] sm:min-h-0 flex items-center justify-center ${inputMode === 'reply' ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-lg shadow-indigo-500/30' : 'text-gray-500 hover:bg-white dark:hover:bg-white/5'}`}>Message</button>
-                                        <button onClick={() => setInputMode('note')} className={`flex items-center gap-1.5 sm:gap-2 text-[8px] sm:text-[9px] font-black uppercase px-3 sm:px-4 py-2 sm:py-1.5 rounded-full transition-all min-h-[44px] sm:min-h-0 ${inputMode === 'note' ? 'bg-gradient-to-r from-yellow-500 to-yellow-600 text-white shadow-lg shadow-yellow-500/30' : 'text-gray-500 hover:bg-white dark:hover:bg-white/5'}`}><NoteIcon className="w-3 sm:w-3.5 h-3 sm:h-3.5" /> <span className="hidden xs:inline">Note</span></button>
-                                    </div>
+                        <div className="px-3 py-2 border-t border-gray-100 dark:border-white/5 shrink-0 bg-white dark:bg-luxury-950">
+                            <div className="border border-gray-200 dark:border-white/10 rounded-xl overflow-hidden">
+                                <div className="flex items-center gap-1 px-2 pt-1.5 pb-1 border-b border-gray-100 dark:border-white/5 bg-gray-50 dark:bg-white/[0.02]">
+                                    <button onClick={() => setInputMode('reply')} className={`text-[9px] font-bold uppercase px-2.5 py-1 rounded-md transition-all ${inputMode === 'reply' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-500 hover:bg-white dark:hover:bg-white/5'}`}>Message</button>
+                                    <button onClick={() => setInputMode('note')} className={`flex items-center gap-1 text-[9px] font-bold uppercase px-2.5 py-1 rounded-md transition-all ${inputMode === 'note' ? 'bg-yellow-500 text-white shadow-sm' : 'text-gray-500 hover:bg-white dark:hover:bg-white/5'}`}><NoteIcon className="w-3 h-3" /> Note</button>
                                 </div>
-                                <textarea value={messageInput} onChange={e => setMessageInput(e.target.value)} onKeyDown={e => { if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(); } }} placeholder={inputMode === 'note' ? "Internal team note..." : "Type your reply..."} className="w-full bg-transparent border-none text-xs sm:text-sm font-bold p-3 sm:p-4 min-h-[60px] sm:min-h-[80px] resize-none outline-none dark:text-white px-3 sm:px-6" />
-                                <div className="flex items-center justify-between p-1 sm:p-2">
+                                <textarea value={messageInput} onChange={e => setMessageInput(e.target.value)} onKeyDown={e => { if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(); } }} placeholder={inputMode === 'note' ? "Internal team note..." : "Type your reply..."} rows={2} className="w-full bg-white dark:bg-transparent border-none text-sm p-2 px-3 min-h-[36px] max-h-[120px] resize-none outline-none dark:text-white" />
+                                <div className="flex items-center justify-between px-2 pb-2">
                                     <div className="flex items-center gap-1.5 relative" ref={quickReplyRef}>
                                         {selectedConversation.ai_enabled && aiReplySuggestions.length > 0 && (
                                             <button onClick={() => { setMessageInput(aiReplySuggestions[0]); }} className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-100 to-amber-50 dark:from-amber-900/30 dark:to-amber-800/20 border border-amber-200 dark:border-amber-600/30 text-amber-700 dark:text-amber-300 text-[9px] font-bold uppercase tracking-wider hover:shadow-md transition-all" title="Use AI suggestion"><BotIcon className="w-3 h-3" /> AI</button>
@@ -1386,7 +1384,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                             </div>
                                         )}
                                     </div>
-                                    <button onClick={() => handleSendMessage()} disabled={!messageInput.trim()} className="bg-gradient-to-br from-indigo-600 to-indigo-700 text-white p-3 sm:p-3.5 rounded-xl sm:rounded-2xl transition-all shadow-xl shadow-indigo-500/30 active:scale-95 disabled:opacity-30 min-w-[48px] min-h-[48px] sm:min-w-0 sm:min-h-0 flex items-center justify-center hover:shadow-indigo-500/40 hover:scale-105"><SendIcon className="w-5 h-5" /></button>
+                                    <button onClick={() => handleSendMessage()} disabled={!messageInput.trim()} className="bg-indigo-600 text-white p-2 rounded-lg transition-all shadow active:scale-95 disabled:opacity-30 flex items-center justify-center hover:bg-indigo-700"><SendIcon className="w-4 h-4" /></button>
                                 </div>
                             </div>
                         </div>
@@ -1398,10 +1396,18 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
 
             {selectedConversation && isCrmOpen && (
                 <aside className={`${isCrmOpen ? 'fixed inset-0 z-[100] lg:relative lg:inset-auto lg:z-auto' : 'hidden'} lg:flex w-full lg:w-[280px] xl:w-[300px] flex-col border-l border-gray-200 dark:border-white/10 bg-white dark:bg-[#0F1115] shrink-0 overflow-y-auto custom-scrollbar animate-in slide-in-from-right duration-300`}>
-                    <MobileDrawerHeader title="Contact Info" onClose={() => setIsCrmOpen(false)} />
-                    <div className="p-4 xl:p-5 text-center flex flex-col items-center border-b border-gray-100 dark:border-white/5 bg-gradient-to-b from-white/50 to-transparent dark:from-white/[0.02] dark:to-transparent">
-                        <div className="relative mb-3">
-                            <img src={selectedConversation.contactAvatar} className="w-14 xl:w-16 h-14 xl:h-16 rounded-full object-cover shadow-xl ring-2 ring-indigo-500/10" alt="" />
+                    <div className="flex items-center justify-between px-3 py-2 border-b border-gray-100 dark:border-white/5 bg-white dark:bg-[#0F1115] sticky top-0 z-10">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400">Contact Info</span>
+                        <div className="flex items-center gap-1.5">
+                            {!isEditingCrm && (
+                                <button onClick={() => { setEditCrmName(selectedConversation.contactName); setEditCrmEmail(selectedConversation.email || ''); setEditCrmPhone(hydratedProfile?.phone || selectedConversation.phone || ''); setEditCrmLocation(hydratedProfile?.location || selectedConversation.location || ''); setIsEditingCrm(true); }} className="flex items-center gap-1 px-2 py-1 rounded-md bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-[9px] font-black uppercase tracking-wide hover:shadow transition-all"><EditIcon className="w-3 h-3" /> Edit Info</button>
+                            )}
+                            <button onClick={() => setIsCrmOpen(false)} className="lg:hidden p-1.5 rounded-md text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5"><CloseIcon className="w-4 h-4" /></button>
+                        </div>
+                    </div>
+                    <div className="p-3 xl:p-4 text-center flex flex-col items-center border-b border-gray-100 dark:border-white/5">
+                        <div className="relative mb-2">
+                            <img src={selectedConversation.contactAvatar} className="w-12 xl:w-14 h-12 xl:h-14 rounded-full object-cover shadow ring-2 ring-indigo-500/10" alt="" />
                         </div>
                         {isEditingCrm ? (
                             <div className="w-full space-y-2 text-left">
@@ -1424,9 +1430,9 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
 
                                     return (
                                         <>
-                                <h3 className="text-base xl:text-lg font-extrabold text-gray-900 dark:text-white leading-tight mb-1 uppercase tracking-tight truncate w-full px-2">{selectedConversation.contactName}</h3>
-                                <div className="flex items-center gap-1.5 text-gray-500 text-[9px] xl:text-[10px] font-bold uppercase tracking-wider mb-3"><GlobeIcon className="w-3 h-3 opacity-60" /> <span className="truncate max-w-[200px]">{hydratedProfile?.location || selectedConversation.location || 'Unknown'}</span></div>
-                                <div className="w-full space-y-2 bg-gradient-to-br from-gray-50 to-gray-100/50 dark:from-white/5 dark:to-white/[0.02] p-3 rounded-xl mb-3 text-left shadow-inner">
+                                <h3 className="text-sm font-extrabold text-gray-900 dark:text-white leading-tight mb-0.5 uppercase tracking-tight truncate w-full px-1">{selectedConversation.contactName}</h3>
+                                <div className="flex items-center gap-1 text-gray-500 text-[9px] font-bold uppercase tracking-wide mb-2"><GlobeIcon className="w-3 h-3 opacity-60" /> <span className="truncate max-w-[180px]">{hydratedProfile?.location || selectedConversation.location || 'Unknown'}</span></div>
+                                <div className="w-full space-y-1.5 bg-gray-50 dark:bg-white/[0.03] border border-gray-100 dark:border-white/5 p-2 rounded-lg mb-2 text-left">
                                     <button
                                         onClick={() => canEmail && setCrmActionSheet({ type: 'email', value: crmEmail })}
                                         disabled={!canEmail}
@@ -1444,14 +1450,13 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                         <span className="truncate">{crmPhone || 'Unknown'}</span>
                                     </button>
                                 </div>
-                                <button onClick={() => { setEditCrmName(selectedConversation.contactName); setEditCrmEmail(selectedConversation.email || ''); setEditCrmPhone(hydratedProfile?.phone || selectedConversation.phone || ''); setEditCrmLocation(hydratedProfile?.location || selectedConversation.location || ''); setIsEditingCrm(true); }} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-[9px] font-black uppercase tracking-widest hover:shadow-md transition-all"><EditIcon className="w-3 h-3" /> Edit Info</button>
                                         </>
                                     );
                                 })()}
                             </>
                         )}
                     </div>
-                    <div className="flex bg-gray-50 dark:bg-white/5 p-1 rounded-t-xl border-b border-gray-100 dark:border-white/5 sticky top-0 z-10">
+                    <div className="flex bg-gray-50 dark:bg-white/5 p-1 rounded-t-xl border-b border-gray-100 dark:border-white/5 sticky top-10 z-10">
                         <button onClick={() => setActiveContactTab('history')} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all flex items-center justify-center gap-1.5 ${activeContactTab === 'history' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}><MessageSquareIcon className="w-3 h-3" /> <span className="hidden xl:inline">History</span></button>
                         <button onClick={() => setActiveContactTab('bookings')} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all flex items-center justify-center gap-1.5 ${activeContactTab === 'bookings' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}><CalendarIcon className="w-3 h-3" /> <span className="hidden xl:inline">Bookings</span></button>
                         <button onClick={() => setActiveContactTab('notes')} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all flex items-center justify-center gap-1.5 ${activeContactTab === 'notes' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}><NoteIcon className="w-3 h-3" /> <span className="hidden xl:inline">Notes</span></button>
