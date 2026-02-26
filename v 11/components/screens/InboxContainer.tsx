@@ -18,6 +18,8 @@ interface InboxContainerProps {
   initialConversationId?: string | null;
   onConversationIdReset?: () => void;
   onBookingClick?: (date: Date) => void;
+  onBack?: () => void;
+  brandLabel?: string;
 }
 
 export const InboxContainer: React.FC<InboxContainerProps> = ({
@@ -25,6 +27,8 @@ export const InboxContainer: React.FC<InboxContainerProps> = ({
   initialConversationId,
   onConversationIdReset,
   onBookingClick,
+  onBack,
+  brandLabel,
 }) => {
   const { data: workspaces, isLoading, isError } = useWorkspaces(user.id);
 
@@ -51,6 +55,8 @@ export const InboxContainer: React.FC<InboxContainerProps> = ({
           initialConversationId={initialConversationId}
           onConversationIdReset={onConversationIdReset}
           onBookingClick={onBookingClick}
+          brandLabel={brandLabel}
+          onBrandClick={onBack}
         />
       </div>
     </Suspense>

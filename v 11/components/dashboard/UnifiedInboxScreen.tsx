@@ -215,6 +215,8 @@ interface UnifiedInboxScreenProps {
     showWorkspaceIdentity?: boolean;
     initialConversationId?: string | null;
     onConversationIdReset?: () => void;
+    brandLabel?: string;
+    onBrandClick?: () => void;
 }
 
 const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({ 
@@ -224,6 +226,8 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
     showWorkspaceIdentity = false,
     initialConversationId = null,
     onConversationIdReset,
+    brandLabel,
+    onBrandClick,
 }) => {
     const [conversations, setConversations] = useState<InboxConversation[]>([]);
     const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
@@ -1056,7 +1060,18 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
             <div className="flex flex-1 min-h-0 overflow-hidden">
             <aside style={{ width: selectedConversation ? (isMobile ? '100%' : `${listWidth}px`) : '100%' }} className={`${selectedConversation ? 'hidden md:flex' : 'flex'} flex-col border-r border-gray-200 dark:border-white/5 bg-gradient-to-b from-gray-50/80 to-white/50 dark:from-luxury-900/50 dark:to-luxury-950/30 shrink-0 transition-[width] duration-75 backdrop-blur-sm`}>
                 <div className="px-2 pt-2 pb-2 border-b border-gray-200 dark:border-white/5 space-y-2">
-                    {title ? <h2 className="text-sm font-bold tracking-tight mb-1">{title}</h2> : null}
+                    {brandLabel && (
+                        <button
+                            onClick={onBrandClick}
+                            className="flex items-center gap-2 mb-1 group w-full"
+                        >
+                            <div className="w-6 h-6 bg-indigo-600 rounded-md flex items-center justify-center shadow shrink-0 group-hover:bg-indigo-700 transition-colors">
+                                <span className="font-black text-[11px] text-white leading-none">{brandLabel[0].toUpperCase()}</span>
+                            </div>
+                            <span className="text-xs font-black uppercase tracking-tight text-gray-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{brandLabel}</span>
+                        </button>
+                    )}
+                    {!brandLabel && title ? <h2 className="text-sm font-bold tracking-tight mb-1">{title}</h2> : null}
                     {/* Social channel filter row */}
                     <div className="flex items-center gap-1.5">
                         <div className="flex-1 flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-0.5">

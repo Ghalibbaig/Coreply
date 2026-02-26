@@ -5,12 +5,12 @@ import { Workspace } from '../../../types';
 interface InboxTabProps {
     workspace?: Workspace; 
     onBookingClick?: (date: Date) => void;
-    // Fix: Added missing props for session restoration from CRM
     initialConversationId?: string | null;
     onConversationIdReset?: () => void;
+    onBack?: () => void;
 }
 
-const InboxTab: React.FC<InboxTabProps> = ({ workspace, onBookingClick, initialConversationId, onConversationIdReset }) => {
+const InboxTab: React.FC<InboxTabProps> = ({ workspace, onBookingClick, initialConversationId, onConversationIdReset, onBack }) => {
     const workspacesProp = workspace ? [workspace] : [];
     
     return (
@@ -20,9 +20,10 @@ const InboxTab: React.FC<InboxTabProps> = ({ workspace, onBookingClick, initialC
                 onBookingClick={onBookingClick} 
                 title=""
                 showWorkspaceIdentity={false}
-                // Fix: Passing missing props to UnifiedInboxScreen
                 initialConversationId={initialConversationId}
                 onConversationIdReset={onConversationIdReset}
+                brandLabel={workspace?.name}
+                onBrandClick={onBack}
             />
         </div>
     );

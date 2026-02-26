@@ -467,7 +467,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
 
         switch (mainView) {
             case 'inbox':
-                return <InboxContainer user={dashboardUser} />;
+                return <InboxContainer user={dashboardUser} brandLabel="Coreply" onBack={() => handleSetActiveView('workspaces')} />;
             case 'agents':
                 return <AgentsContainer
                     user={dashboardUser}

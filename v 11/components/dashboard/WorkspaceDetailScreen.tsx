@@ -87,7 +87,7 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
     const renderContent = () => {
         switch (activeTab) {
             case 'agents': return <AgentsTab workspace={workspace} onOpenAgent={onOpenAgent} onNewAgent={onNewAgent} onUpdateWorkspace={() => {}} onDeleteAgent={onDeleteAgent} onRenameAgent={onRenameAgent} />;
-            case 'inbox': return <InboxTab workspace={workspace} onBookingClick={handleNavigateToCalendar} initialConversationId={preSelectedConversationId} onConversationIdReset={() => setPreSelectedConversationId(null)} />;
+            case 'inbox': return <InboxTab workspace={workspace} onBookingClick={handleNavigateToCalendar} initialConversationId={preSelectedConversationId} onConversationIdReset={() => setPreSelectedConversationId(null)} onBack={() => setActiveTab(null)} />;
             case 'contacts': return <ContactsTab showToast={showToast} onOpenConversationInInbox={handleOpenConversationInInbox} />;
             case 'automations': return <AutomationsTab />;
             case 'calendar': return <CalendarTab initialDate={preSelectedDate || undefined} onDateReset={() => setPreSelectedDate(null)} />;
