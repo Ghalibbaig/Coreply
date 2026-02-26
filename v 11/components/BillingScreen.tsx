@@ -16,11 +16,28 @@ const DEFAULT_PLANS: BillingPlan[] = [
     { id: 'agency', name: 'Agency', price: '$199', features: ['50 AI Agents', '10 Workspaces', 'Unlimited conversations', 'All channels + API access', 'White-label branding', 'Dedicated account manager', 'Custom integrations', 'SSO / SAML'], isCurrent: false, cta: 'Go Agency' },
 ];
 
+interface UsageData {
+    messages_used: number;
+    voice_minutes_used: number;
+    api_calls_used: number;
+    agents_count: number;
+    plan_id: string;
+    plan_limits: {
+        max_agents: number;
+        max_messages_per_month: number;
+        max_voice_minutes: number;
+        max_storage_mb: number;
+        max_api_calls_per_month: number;
+        max_workspaces: number;
+    };
+}
+
 const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) => {
     const [isLoading, setIsLoading] = useState(false);
     const [plans, setPlans] = useState<BillingPlan[]>(DEFAULT_PLANS);
     const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
-    
+    const [usageData, setUsageData] = useState<UsageData | null>(null);
+
     useEffect(() => {
         const fetchPlans = async () => {
             const { data } = await supabase.from('billing_plans').select('*');
@@ -34,12 +51,32 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) =
                     cta: p.cta || 'Select Plan'
                 })));
             } else {
-                // Mark current plan from defaults
                 setPlans(prev => prev.map(p => ({ ...p, isCurrent: p.id === user.planId })));
             }
         };
         fetchPlans();
     }, [user.planId]);
+
+    // Fetch real usage data for the user's first workspace
+    useEffect(() => {
+        const fetchUsage = async () => {
+            // Find first workspace this user is a member of
+            const { data: membership } = await supabase
+                .from('workspace_members')
+                .select('workspace_id')
+                .eq('user_id', user.id)
+                .limit(1)
+                .maybeSingle();
+
+            if (!membership?.workspace_id) return;
+
+            const { data, error } = await supabase.rpc('get_workspace_usage_with_limits', {
+                p_workspace_id: membership.workspace_id,
+            });
+            if (!error && data) setUsageData(data as UsageData);
+        };
+        fetchUsage();
+    }, [user.id]);
 
     const handleSelectPlan = async (planId: string) => {
         setIsLoading(true);
@@ -163,33 +200,86 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) =
                     })}
                 </div>
 
-                {/* Usage Meters (if user has a plan) */}
+                {/* Usage Meters */}
                 {user.planId && (
                     <div className="mt-12 bg-white dark:bg-white/[0.03] border border-gray-200 dark:border-white/[0.06] rounded-3xl p-8">
-                        <h3 className="text-lg font-extrabold text-gray-900 dark:text-white mb-6">Current Usage</h3>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                            {[
-                                { label: 'Agents', used: 3, limit: 10, color: 'bg-indigo-500' },
-                                { label: 'Conversations', used: 1247, limit: 5000, color: 'bg-emerald-500' },
-                                { label: 'Workspaces', used: 1, limit: 3, color: 'bg-purple-500' },
-                            ].map((meter, i) => (
-                                <div key={i}>
-                                    <div className="flex items-center justify-between mb-2">
-                                        <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">{meter.label}</span>
-                                        <span className="text-sm font-bold text-gray-900 dark:text-white">{meter.used.toLocaleString()} / {meter.limit.toLocaleString()}</span>
-                                    </div>
-                                    <div className="w-full h-3 bg-gray-100 dark:bg-white/5 rounded-full overflow-hidden">
-                                        <div 
-                                            className={`h-full ${meter.color} rounded-full transition-all duration-700`} 
-                                            style={{ width: `${Math.min((meter.used / meter.limit) * 100, 100)}%` }} 
-                                        />
-                                    </div>
-                                    <p className="text-[10px] text-gray-400 mt-1 font-semibold">
-                                        {Math.round((meter.used / meter.limit) * 100)}% used
-                                    </p>
-                                </div>
-                            ))}
+                        <div className="flex items-center justify-between mb-6">
+                            <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Current Usage</h3>
+                            {usageData && (
+                                <span className="text-xs font-semibold text-gray-400 dark:text-gray-500">
+                                    Billing period: {new Date().toLocaleString('default', { month: 'long', year: 'numeric' })}
+                                </span>
+                            )}
                         </div>
+
+                        {usageData ? (() => {
+                            const lim = usageData.plan_limits;
+                            const fmt = (n: number) => n === -1 ? '∞' : n.toLocaleString();
+                            const pct = (used: number, max: number) => max === -1 ? 0 : Math.min((used / Math.max(max, 1)) * 100, 100);
+                            const meters = [
+                                {
+                                    label: 'Agents',
+                                    used: Number(usageData.agents_count),
+                                    limit: lim.max_agents,
+                                    color: 'bg-indigo-500',
+                                },
+                                {
+                                    label: 'Messages / Month',
+                                    used: usageData.messages_used,
+                                    limit: lim.max_messages_per_month,
+                                    color: 'bg-emerald-500',
+                                },
+                                {
+                                    label: 'Voice Minutes / Month',
+                                    used: usageData.voice_minutes_used,
+                                    limit: lim.max_voice_minutes,
+                                    color: 'bg-blue-500',
+                                },
+                                {
+                                    label: 'API Calls / Month',
+                                    used: usageData.api_calls_used,
+                                    limit: lim.max_api_calls_per_month,
+                                    color: 'bg-purple-500',
+                                },
+                            ];
+                            return (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                                    {meters.map((m, i) => {
+                                        const p = pct(m.used, m.limit);
+                                        const isWarning = m.limit !== -1 && p >= 80;
+                                        const isDanger  = m.limit !== -1 && p >= 95;
+                                        return (
+                                            <div key={i}>
+                                                <div className="flex items-center justify-between mb-2">
+                                                    <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">{m.label}</span>
+                                                    <span className={`text-xs font-bold ${isDanger ? 'text-red-500' : isWarning ? 'text-yellow-500' : 'text-gray-900 dark:text-white'}`}>
+                                                        {m.used.toLocaleString()} / {fmt(m.limit)}
+                                                    </span>
+                                                </div>
+                                                <div className="w-full h-3 bg-gray-100 dark:bg-white/5 rounded-full overflow-hidden">
+                                                    <div
+                                                        className={`h-full rounded-full transition-all duration-700 ${isDanger ? 'bg-red-500' : isWarning ? 'bg-yellow-500' : m.color}`}
+                                                        style={{ width: m.limit === -1 ? '0%' : `${p}%` }}
+                                                    />
+                                                </div>
+                                                <p className={`text-[10px] mt-1 font-semibold ${isDanger ? 'text-red-500' : isWarning ? 'text-yellow-500' : 'text-gray-400'}`}>
+                                                    {m.limit === -1 ? 'Unlimited' : `${Math.round(p)}% used`}
+                                                </p>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            );
+                        })() : (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                                {Array.from({ length: 4 }).map((_, i) => (
+                                    <div key={i} className="space-y-2">
+                                        <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
+                                        <div className="h-3 bg-gray-100 dark:bg-gray-800 rounded-full animate-pulse" />
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                     </div>
                 )}
             </div>

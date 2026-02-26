@@ -30,7 +30,8 @@ export const geminiLimiter = rateLimit({
 
 /**
  * Plan-based rate limit control
- * Check user's subscription plan and enforce usage limits
+ * Reads plan from workspace_plans (active subscription) or workspaces.plan_id fallback,
+ * then loads machine-readable limits from billing_plans.plan_limits.
  */
 export async function checkPlanLimits(
   req: Request,
@@ -43,42 +44,67 @@ export async function checkPlanLimits(
       return res.status(403).json({ error: 'Unauthorized' });
     }
 
-    // Get workspace subscription plan
-    const { data: workspace, error: wsError } = await supabase
+    // 1. Resolve plan id: active subscription row first, fallback to workspaces.plan_id
+    const { data: ws, error: wsError } = await supabase
       .from('workspaces')
-      .select('plan, plan_expiry, usage')
+      .select('plan_id')
       .eq('id', req.workspace_id)
       .single();
 
-    if (wsError || !workspace) {
+    if (wsError || !ws) {
       return res.status(404).json({ error: 'Workspace not found' });
     }
 
-    // Check if plan is still active
-    if (workspace.plan !== 'free' && workspace.plan_expiry) {
-      const expiryDate = new Date(workspace.plan_expiry);
-      if (expiryDate < new Date()) {
-        return res.status(402).json({ 
+    const { data: subPlan } = await supabase
+      .from('workspace_plans')
+      .select('plan, plan_expiry, status')
+      .eq('workspace_id', req.workspace_id)
+      .eq('status', 'active')
+      .maybeSingle();
+
+    // 2. Check subscription expiry
+    if (subPlan && subPlan.plan !== 'free' && subPlan.plan_expiry) {
+      if (new Date(subPlan.plan_expiry) < new Date()) {
+        return res.status(402).json({
           error: 'Subscription expired',
-          upgrade_required: true 
+          upgrade_required: true,
         });
       }
     }
 
-    // Define plan limits
-    const planLimits: Record<string, { dailyMessages: number; monthlyRequests: number }> = {
-      free: { dailyMessages: 10, monthlyRequests: 100 },
-      starter: { dailyMessages: 100, monthlyRequests: 3000 },
-      pro: { dailyMessages: 1000, monthlyRequests: 50000 },
-      enterprise: { dailyMessages: -1, monthlyRequests: -1 }, // Unlimited
+    const resolvedPlanId = subPlan?.plan || ws.plan_id || 'starter';
+
+    // 3. Load machine-readable limits from billing_plans
+    const { data: bp } = await supabase
+      .from('billing_plans')
+      .select('plan_limits')
+      .eq('id', resolvedPlanId)
+      .maybeSingle();
+
+    const defaultLimits = {
+      max_agents: 2,
+      max_messages_per_month: 1000,
+      max_voice_minutes: 0,
+      max_storage_mb: 500,
+      max_api_calls_per_month: 5000,
+      max_workspaces: 1,
     };
 
-    const limits = planLimits[workspace.plan] || planLimits.free;
+    const limits = { ...defaultLimits, ...(bp?.plan_limits || {}) };
 
-    // Store limits info for logging
-    req.user.workspace_id = req.workspace_id; // Ensure workspace_id is in request
-    res.locals.planLimits = limits;
-    res.locals.plan = workspace.plan;
+    // normalise: -1 means unlimited (enterprise/agency)
+    const planLimits = {
+      dailyMessages:   limits.max_messages_per_month === -1 ? -1 : Math.ceil(limits.max_messages_per_month / 30),
+      monthlyMessages: limits.max_messages_per_month,
+      voiceMinutes:    limits.max_voice_minutes,
+      storageMb:       limits.max_storage_mb,
+      apiCallsMonthly: limits.max_api_calls_per_month,
+      maxAgents:       limits.max_agents,
+    };
+
+    res.locals.planLimits   = planLimits;
+    res.locals.plan         = resolvedPlanId;
+    res.locals.rawPlanLimits = limits;
 
     next();
   } catch (error: any) {
@@ -88,7 +114,8 @@ export async function checkPlanLimits(
 }
 
 /**
- * Check usage quota before AI operations
+ * Check usage quota before AI operations.
+ * Uses workspace_usage.messages_used for the current billing period.
  */
 export async function checkUsageQuota(
   req: Request,
@@ -103,36 +130,45 @@ export async function checkUsageQuota(
 
     const planLimits = res.locals.planLimits;
     if (!planLimits) {
-      return res.status(500).json({ error: 'Plan limits not available' });
+      return next(); // let it pass; plan limits not available means we couldn't load them
     }
 
-    // Get today's usage
-    const today = new Date().toISOString().split('T')[0];
-    const { data: usage, error: usageError } = await supabase
-      .from('usage_logs')
-      .select('count')
+    // Skip quota check for unlimited plans
+    if (planLimits.monthlyMessages === -1) {
+      res.locals.quotaRemaining = -1;
+      return next();
+    }
+
+    // Read current-period message usage from workspace_usage table
+    const periodStart = new Date();
+    periodStart.setDate(1);
+    periodStart.setHours(0, 0, 0, 0);
+    const periodStartStr = periodStart.toISOString().split('T')[0];
+
+    const { data: usage } = await supabase
+      .from('workspace_usage')
+      .select('messages_used')
       .eq('workspace_id', req.workspace_id)
-      .eq('date', today)
-      .single();
+      .eq('period_start', periodStartStr)
+      .maybeSingle();
 
-    const dailyUsage = usage?.count || 0;
+    const messagesUsed = usage?.messages_used || 0;
 
-    // Check daily limit (unlimited for enterprise)
-    if (planLimits.dailyMessages > 0 && dailyUsage >= planLimits.dailyMessages) {
+    if (planLimits.monthlyMessages > 0 && messagesUsed >= planLimits.monthlyMessages) {
       return res.status(429).json({
-        error: 'Daily message limit reached',
-        limit: planLimits.dailyMessages,
-        used: dailyUsage,
-        reset_at: new Date(new Date().getTime() + 24 * 60 * 60 * 1000).toISOString(),
+        error: 'Monthly message limit reached',
+        limit: planLimits.monthlyMessages,
+        used: messagesUsed,
+        reset_at: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1).toISOString(),
       });
     }
 
-    // Attach quota info to response
-    res.locals.quotaRemaining = planLimits.dailyMessages - dailyUsage;
+    res.locals.quotaRemaining = planLimits.monthlyMessages - messagesUsed;
 
     next();
   } catch (error: any) {
     console.error('Usage quota check error:', error);
-    res.status(500).json({ error: 'Quota check failed' });
+    // Non-fatal: let the request through rather than blocking on a quota error
+    next();
   }
 }

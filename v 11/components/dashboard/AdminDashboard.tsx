@@ -161,8 +161,184 @@ const getPlanColor = (planId: string | null) => {
     }
 }
 
+const getPlanColor = (planId: string | null) => {
+    switch (planId) {
+        case 'agency': return 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300';
+        case 'pro': return 'bg-green-100 text-green-700 dark:bg-green-900/50 dark:text-green-300';
+        case 'starter': return 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/50 dark:text-yellow-300';
+        default: return 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300';
+    }
+}
+
+// ─── WorkspaceUsageView ───────────────────────────────────────────────────────
+// Admin view: per-workspace usage for the current billing period
+interface WorkspaceUsageRow {
+    workspace_id: string;
+    workspace_name: string;
+    plan_id: string;
+    messages_used: number;
+    voice_minutes_used: number;
+    api_calls_used: number;
+    agents_count: number;
+    period_start: string;
+    max_messages: number;
+    max_voice_minutes: number;
+    max_agents: number;
+}
+
+const UsageMiniBar: React.FC<{ used: number; max: number; color: string }> = ({ used, max, color }) => {
+    const unlimited = max === -1;
+    const pct = unlimited ? 0 : Math.min((used / Math.max(max, 1)) * 100, 100);
+    const danger  = !unlimited && pct >= 90;
+    const warning = !unlimited && pct >= 70;
+    return (
+        <div className="flex items-center gap-2">
+            <div className="flex-1 h-1.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+                <div
+                    className={`h-full rounded-full transition-all ${danger ? 'bg-red-500' : warning ? 'bg-yellow-400' : color}`}
+                    style={{ width: unlimited ? '0%' : `${pct}%` }}
+                />
+            </div>
+            <span className={`text-[10px] font-bold w-8 text-right ${danger ? 'text-red-500' : warning ? 'text-yellow-500' : 'text-gray-500 dark:text-gray-400'}`}>
+                {unlimited ? '∞' : `${Math.round(pct)}%`}
+            </span>
+        </div>
+    );
+};
+
+const WorkspaceUsageView: React.FC<{ showToast: (m: string) => void }> = ({ showToast }) => {
+    const [rows, setRows] = React.useState<WorkspaceUsageRow[]>([]);
+    const [loading, setLoading] = React.useState(true);
+    const [search, setSearch] = React.useState('');
+
+    React.useEffect(() => {
+        const load = async () => {
+            setLoading(true);
+            const { data, error } = await supabase.rpc('get_all_workspaces_usage');
+            if (error) {
+                showToast('Failed to load usage data');
+            } else {
+                setRows((data as WorkspaceUsageRow[]) || []);
+            }
+            setLoading(false);
+        };
+        load();
+    }, []);
+
+    const filtered = rows.filter(r =>
+        r.workspace_name.toLowerCase().includes(search.toLowerCase()) ||
+        r.plan_id.toLowerCase().includes(search.toLowerCase())
+    );
+
+    const period = new Date().toLocaleString('default', { month: 'long', year: 'numeric' });
+
+    return (
+        <div className="space-y-6 animate-in fade-in duration-300">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div>
+                    <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Usage Monitor</h2>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">Per-workspace API & message usage — billing period: <strong>{period}</strong></p>
+                </div>
+                <div className="relative w-full md:w-72 shrink-0">
+                    <input
+                        type="text"
+                        placeholder="Search workspace or plan..."
+                        value={search}
+                        onChange={e => setSearch(e.target.value)}
+                        className="w-full pl-9 pr-4 py-2 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+                </div>
+            </div>
+
+            {/* Summary cards */}
+            {!loading && rows.length > 0 && (() => {
+                const totalMsg  = rows.reduce((s, r) => s + r.messages_used, 0);
+                const totalVoice = rows.reduce((s, r) => s + r.voice_minutes_used, 0);
+                const totalApi  = rows.reduce((s, r) => s + r.api_calls_used, 0);
+                const nearLimit = rows.filter(r => r.max_messages > 0 && (r.messages_used / r.max_messages) >= 0.8).length;
+                return (
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                        {[
+                            { label: 'Total Messages', value: totalMsg.toLocaleString(), color: 'text-indigo-600', bg: 'bg-indigo-50 dark:bg-indigo-900/20' },
+                            { label: 'Voice Minutes', value: totalVoice.toLocaleString(), color: 'text-blue-600', bg: 'bg-blue-50 dark:bg-blue-900/20' },
+                            { label: 'API Calls', value: totalApi.toLocaleString(), color: 'text-purple-600', bg: 'bg-purple-50 dark:bg-purple-900/20' },
+                            { label: 'Near Limit', value: `${nearLimit} workspace${nearLimit !== 1 ? 's' : ''}`, color: nearLimit > 0 ? 'text-red-600' : 'text-green-600', bg: nearLimit > 0 ? 'bg-red-50 dark:bg-red-900/20' : 'bg-green-50 dark:bg-green-900/20' },
+                        ].map(c => (
+                            <div key={c.label} className={`${c.bg} rounded-xl p-4`}>
+                                <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">{c.label}</p>
+                                <p className={`text-2xl font-extrabold ${c.color}`}>{c.value}</p>
+                            </div>
+                        ))}
+                    </div>
+                );
+            })()}
+
+            {/* Table */}
+            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+                <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-left">
+                        <thead className="text-xs text-gray-500 uppercase bg-gray-50 dark:bg-gray-700/50">
+                            <tr>
+                                <th className="px-5 py-3">Workspace</th>
+                                <th className="px-5 py-3">Plan</th>
+                                <th className="px-5 py-3">Agents</th>
+                                <th className="px-5 py-3 min-w-[160px]">Messages</th>
+                                <th className="px-5 py-3 min-w-[140px]">Voice Minutes</th>
+                                <th className="px-5 py-3 min-w-[140px]">API Calls</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+                            {loading ? (
+                                Array.from({ length: 6 }).map((_, i) => (
+                                    <tr key={i}>
+                                        {Array.from({ length: 6 }).map((__, j) => (
+                                            <td key={j} className="px-5 py-4"><div className="h-4 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" /></td>
+                                        ))}
+                                    </tr>
+                                ))
+                            ) : filtered.length === 0 ? (
+                                <tr><td colSpan={6} className="px-5 py-12 text-center text-gray-400">No workspaces found</td></tr>
+                            ) : filtered.map(r => {
+                                const msgPct  = r.max_messages > 0 ? r.messages_used / r.max_messages : 0;
+                                const rowBg   = msgPct >= 0.9 ? 'bg-red-50/30 dark:bg-red-900/10' : msgPct >= 0.7 ? 'bg-yellow-50/30 dark:bg-yellow-900/10' : '';
+                                return (
+                                    <tr key={r.workspace_id} className={`hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors ${rowBg}`}>
+                                        <td className="px-5 py-3 font-semibold text-gray-900 dark:text-white">{r.workspace_name}</td>
+                                        <td className="px-5 py-3">
+                                            <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${getPlanColor(r.plan_id)}`}>{r.plan_id}</span>
+                                        </td>
+                                        <td className="px-5 py-3">
+                                            <span className={`font-semibold ${r.max_agents > 0 && Number(r.agents_count) >= r.max_agents ? 'text-red-500' : 'text-gray-700 dark:text-gray-300'}`}>
+                                                {r.agents_count} / {r.max_agents === -1 ? '∞' : r.max_agents}
+                                            </span>
+                                        </td>
+                                        <td className="px-5 py-3">
+                                            <div className="text-xs text-gray-500 mb-0.5">{r.messages_used.toLocaleString()} / {r.max_messages === -1 ? '∞' : r.max_messages.toLocaleString()}</div>
+                                            <UsageMiniBar used={r.messages_used} max={r.max_messages} color="bg-indigo-500" />
+                                        </td>
+                                        <td className="px-5 py-3">
+                                            <div className="text-xs text-gray-500 mb-0.5">{r.voice_minutes_used} / {r.max_voice_minutes === -1 ? '∞' : r.max_voice_minutes} min</div>
+                                            <UsageMiniBar used={r.voice_minutes_used} max={r.max_voice_minutes} color="bg-blue-500" />
+                                        </td>
+                                        <td className="px-5 py-3">
+                                            <div className="text-xs text-gray-500 mb-0.5">{r.api_calls_used.toLocaleString()}</div>
+                                            <UsageMiniBar used={r.api_calls_used} max={-1} color="bg-purple-500" />
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    );
+};
+// ─────────────────────────────────────────────────────────────────────────────
+
 const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLoginAs, showToast }) => {
-    const [activeView, setActiveView] = useState<'dashboard' | 'users' | 'plans' | 'settings' | 'templates' | 'announcements' | 'logs' | 'support' | 'gallery'>('dashboard');
+    const [activeView, setActiveView] = useState<'dashboard' | 'users' | 'plans' | 'settings' | 'templates' | 'announcements' | 'logs' | 'support' | 'gallery' | 'usage'>('dashboard');
     const [isCollapsed, setIsCollapsed] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     
@@ -1140,6 +1316,8 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                         </div>
                     </div>
                 );
+            case 'usage':
+                return <WorkspaceUsageView showToast={showToast} />;
             case 'settings':
                 return (
                     <div className="space-y-6 animate-in fade-in duration-300">
@@ -1307,7 +1485,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
         }
     };
     
-    const NavItem = ({ view, label, icon: Icon }: { view: 'dashboard' | 'users' | 'plans' | 'settings' | 'templates' | 'announcements' | 'logs' | 'support' | 'gallery', label: string, icon: React.FC<any> }) => (
+    const NavItem = ({ view, label, icon: Icon }: { view: 'dashboard' | 'users' | 'plans' | 'settings' | 'templates' | 'announcements' | 'logs' | 'support' | 'gallery' | 'usage', label: string, icon: React.FC<any> }) => (
         <button 
             onClick={() => setActiveView(view)} 
             className={`
@@ -1359,6 +1537,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                     {isCollapsed && <div className="h-4"></div>}
 
                     <NavItem view="templates" label="Templates" icon={LayoutIcon} />
+                    <NavItem view="usage" label="Usage Monitor" icon={BarChartIcon} />
                     <NavItem view="gallery" label="Avatar Gallery" icon={FileIcon} />
                     <NavItem view="announcements" label="Announcements" icon={MegaphoneIcon} />
                     <NavItem view="logs" label="Audit Logs" icon={ClipboardListIcon} />
