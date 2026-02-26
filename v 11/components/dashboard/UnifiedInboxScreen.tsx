@@ -34,6 +34,7 @@ import { ClockIcon } from '../icons/ClockIcon';
 import { MessageSquareIcon } from '../icons/MessageSquareIcon';
 import { BotIcon } from '../icons/BotIcon';
 import { PhoneOutgoingIcon } from '../icons/PhoneOutgoingIcon';
+import { PaperclipIcon } from '../icons/PaperclipIcon';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { GoogleGenAI } from '@google/genai';
@@ -1343,48 +1344,51 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                     <button onClick={() => setInputMode('reply')} className={`text-[9px] font-bold uppercase px-2.5 py-1 rounded-md transition-all ${inputMode === 'reply' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-500 hover:bg-white dark:hover:bg-white/5'}`}>Message</button>
                                     <button onClick={() => setInputMode('note')} className={`flex items-center gap-1 text-[9px] font-bold uppercase px-2.5 py-1 rounded-md transition-all ${inputMode === 'note' ? 'bg-yellow-500 text-white shadow-sm' : 'text-gray-500 hover:bg-white dark:hover:bg-white/5'}`}><NoteIcon className="w-3 h-3" /> Note</button>
                                 </div>
-                                <textarea value={messageInput} onChange={e => setMessageInput(e.target.value)} onKeyDown={e => { if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(); } }} placeholder={inputMode === 'note' ? "Internal team note..." : "Type your reply..."} rows={2} className="w-full bg-white dark:bg-transparent border-none text-sm p-2 px-3 min-h-[36px] max-h-[120px] resize-none outline-none dark:text-white" />
-                                <div className="flex items-center justify-between px-2 pb-2">
-                                    <div className="flex items-center gap-1.5 relative" ref={quickReplyRef}>
+                                <div className="flex items-end gap-1.5 px-2 py-1.5">
+                                    <textarea value={messageInput} onChange={e => setMessageInput(e.target.value)} onKeyDown={e => { if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(); } }} placeholder={inputMode === 'note' ? "Internal team note..." : "Type your reply..."} className="flex-1 bg-transparent border-none text-sm py-1.5 min-h-[32px] sm:min-h-[56px] max-h-[120px] resize-none outline-none dark:text-white" />
+                                    <div className="flex items-center gap-1 shrink-0 pb-0.5">
+                                        <button title="Attach file" className="p-1.5 rounded-lg text-gray-400 hover:text-indigo-500 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors"><PaperclipIcon className="w-4 h-4" /></button>
                                         {selectedConversation.ai_enabled && aiReplySuggestions.length > 0 && (
-                                            <button onClick={() => { setMessageInput(aiReplySuggestions[0]); }} className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-100 to-amber-50 dark:from-amber-900/30 dark:to-amber-800/20 border border-amber-200 dark:border-amber-600/30 text-amber-700 dark:text-amber-300 text-[9px] font-bold uppercase tracking-wider hover:shadow-md transition-all" title="Use AI suggestion"><BotIcon className="w-3 h-3" /> AI</button>
+                                            <button onClick={() => { setMessageInput(aiReplySuggestions[0]); }} className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors" title="Use AI suggestion"><BotIcon className="w-4 h-4" /></button>
                                         )}
-                                        <button onClick={() => setIsQuickReplyMenuOpen(!isQuickReplyMenuOpen)} className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-green-100 to-green-50 dark:from-green-900/30 dark:to-green-800/20 border border-green-200 dark:border-green-600/30 text-green-700 dark:text-green-300 text-[9px] font-bold uppercase tracking-wider hover:shadow-md transition-all"><MessageSquareIcon className="w-3 h-3" /> Quick Replies</button>
-                                        {isQuickReplyMenuOpen && (
-                                            <div className="absolute bottom-full left-0 mb-2 w-72 sm:w-80 bg-white dark:bg-[#1A1D23] rounded-2xl shadow-2xl border border-gray-200 dark:border-white/10 z-[120] overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
-                                                <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-white/5 bg-gradient-to-r from-green-50 to-green-100/50 dark:from-green-900/20 dark:to-green-800/10">
-                                                    <span className="text-[10px] font-black uppercase tracking-widest text-green-700 dark:text-green-400">Quick Replies</span>
-                                                    <button onClick={() => setIsManagingQuickReplies(true)} className="text-[9px] font-bold text-blue-600 dark:text-blue-400 hover:underline uppercase tracking-wider">Manage</button>
-                                                </div>
-                                                <div className="max-h-[250px] overflow-y-auto custom-scrollbar p-2 space-y-1">
-                                                    {cannedResponses.length === 0 && (
-                                                        <div className="text-center py-6 text-gray-400 text-[10px] font-bold uppercase tracking-wider">No quick replies yet</div>
+                                        <div className="relative" ref={quickReplyRef}>
+                                            <button onClick={() => setIsQuickReplyMenuOpen(!isQuickReplyMenuOpen)} className="p-1.5 rounded-lg text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors" title="Quick Replies"><MessageSquareIcon className="w-4 h-4" /></button>
+                                            {isQuickReplyMenuOpen && (
+                                                <div className="absolute bottom-full right-0 mb-2 w-72 sm:w-80 bg-white dark:bg-[#1A1D23] rounded-2xl shadow-2xl border border-gray-200 dark:border-white/10 z-[120] overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
+                                                    <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-white/5 bg-gradient-to-r from-green-50 to-green-100/50 dark:from-green-900/20 dark:to-green-800/10">
+                                                        <span className="text-[10px] font-black uppercase tracking-widest text-green-700 dark:text-green-400">Quick Replies</span>
+                                                        <button onClick={() => setIsManagingQuickReplies(true)} className="text-[9px] font-bold text-blue-600 dark:text-blue-400 hover:underline uppercase tracking-wider">Manage</button>
+                                                    </div>
+                                                    <div className="max-h-[250px] overflow-y-auto custom-scrollbar p-2 space-y-1">
+                                                        {cannedResponses.length === 0 && (
+                                                            <div className="text-center py-6 text-gray-400 text-[10px] font-bold uppercase tracking-wider">No quick replies yet</div>
+                                                        )}
+                                                        {cannedResponses.map((reply) => (
+                                                            <button key={reply.id} onClick={() => { setMessageInput(reply.content); setIsQuickReplyMenuOpen(false); }} className="w-full text-left p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 transition-all group">
+                                                                <div className="text-[10px] font-black text-gray-900 dark:text-white uppercase tracking-wider mb-0.5">{reply.title}</div>
+                                                                <div className="text-[9px] text-gray-500 dark:text-gray-400 line-clamp-2">{reply.content}</div>
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                    {selectedConversation.ai_enabled && aiReplySuggestions.length > 0 && (
+                                                        <>
+                                                            <div className="px-4 py-2 border-t border-gray-100 dark:border-white/5 bg-gradient-to-r from-amber-50 to-amber-100/50 dark:from-amber-900/20 dark:to-amber-800/10">
+                                                                <span className="text-[9px] font-black uppercase tracking-widest text-amber-700 dark:text-amber-400">AI Suggestions</span>
+                                                            </div>
+                                                            <div className="max-h-[150px] overflow-y-auto custom-scrollbar p-2 space-y-1">
+                                                                {aiReplySuggestions.map((suggestion, idx) => (
+                                                                    <button key={idx} onClick={() => { setMessageInput(suggestion); setIsQuickReplyMenuOpen(false); }} className="w-full text-left p-3 rounded-xl hover:bg-amber-50 dark:hover:bg-amber-900/10 transition-all">
+                                                                        <div className="text-[9px] text-amber-800 dark:text-amber-200 line-clamp-2">{suggestion}</div>
+                                                                    </button>
+                                                                ))}
+                                                            </div>
+                                                        </>
                                                     )}
-                                                    {cannedResponses.map((reply) => (
-                                                        <button key={reply.id} onClick={() => { setMessageInput(reply.content); setIsQuickReplyMenuOpen(false); }} className="w-full text-left p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 transition-all group">
-                                                            <div className="text-[10px] font-black text-gray-900 dark:text-white uppercase tracking-wider mb-0.5">{reply.title}</div>
-                                                            <div className="text-[9px] text-gray-500 dark:text-gray-400 line-clamp-2">{reply.content}</div>
-                                                        </button>
-                                                    ))}
                                                 </div>
-                                                {selectedConversation.ai_enabled && aiReplySuggestions.length > 0 && (
-                                                    <>
-                                                        <div className="px-4 py-2 border-t border-gray-100 dark:border-white/5 bg-gradient-to-r from-amber-50 to-amber-100/50 dark:from-amber-900/20 dark:to-amber-800/10">
-                                                            <span className="text-[9px] font-black uppercase tracking-widest text-amber-700 dark:text-amber-400">AI Suggestions</span>
-                                                        </div>
-                                                        <div className="max-h-[150px] overflow-y-auto custom-scrollbar p-2 space-y-1">
-                                                            {aiReplySuggestions.map((suggestion, idx) => (
-                                                                <button key={idx} onClick={() => { setMessageInput(suggestion); setIsQuickReplyMenuOpen(false); }} className="w-full text-left p-3 rounded-xl hover:bg-amber-50 dark:hover:bg-amber-900/10 transition-all">
-                                                                    <div className="text-[9px] text-amber-800 dark:text-amber-200 line-clamp-2">{suggestion}</div>
-                                                                </button>
-                                                            ))}
-                                                        </div>
-                                                    </>
-                                                )}
-                                            </div>
-                                        )}
+                                            )}
+                                        </div>
+                                        <button onClick={() => handleSendMessage()} disabled={!messageInput.trim()} className="bg-indigo-600 text-white p-1.5 rounded-lg transition-all shadow active:scale-95 disabled:opacity-30 flex items-center justify-center hover:bg-indigo-700"><SendIcon className="w-4 h-4" /></button>
                                     </div>
-                                    <button onClick={() => handleSendMessage()} disabled={!messageInput.trim()} className="bg-indigo-600 text-white p-2 rounded-lg transition-all shadow active:scale-95 disabled:opacity-30 flex items-center justify-center hover:bg-indigo-700"><SendIcon className="w-4 h-4" /></button>
                                 </div>
                             </div>
                         </div>
