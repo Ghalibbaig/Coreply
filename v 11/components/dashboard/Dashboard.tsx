@@ -512,8 +512,8 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
     return (
         <div className="fixed inset-0 bg-white dark:bg-[#020617] flex flex-col overflow-hidden text-gray-900 dark:text-gray-100 transition-colors duration-300">
              <Toast message={toastMessage} isVisible={isToastVisible} onClose={() => setIsToastVisible(false)} />
-             {/* ── Slim top navigation bar ── */}
-             <header className="shrink-0 h-10 flex items-center justify-between px-3 border-b border-gray-100 dark:border-white/5 bg-white dark:bg-[#0A0B0F] z-50">
+             {/* ── Slim top navigation bar — hidden inside inbox ── */}
+             <header className={`shrink-0 flex items-center justify-between px-3 border-b border-gray-100 dark:border-white/5 bg-white dark:bg-[#0A0B0F] z-50 ${mainView === 'inbox' ? 'hidden' : 'h-10'}`}>
                  {/* Left: logo */}
                  <button onClick={() => handleSetActiveView('workspaces')} className="w-7 h-7 bg-indigo-600 rounded-lg flex items-center justify-center shadow shrink-0">
                      <span className="font-black text-sm text-white leading-none">C</span>
