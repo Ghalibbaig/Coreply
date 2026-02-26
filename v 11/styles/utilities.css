@@ -17,16 +17,11 @@
   border: 1px solid rgba(255, 255, 255, 0.05);
 }
 
-/* ── Custom scrollbar (desktop Webkit) ── */
-.custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+/* ── Custom scrollbar — hidden but scrollable ── */
+.custom-scrollbar::-webkit-scrollbar { width: 0; height: 0; }
 .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(99, 102, 241, 0.2);
-  border-radius: 3px;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(99, 102, 241, 0.4);
-}
+.custom-scrollbar::-webkit-scrollbar-thumb { background: transparent; }
+.custom-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
 /* ── Hidden scrollbar ── */
 .scrollbar-none::-webkit-scrollbar { display: none; }

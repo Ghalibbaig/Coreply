@@ -2,7 +2,6 @@
 import React, { useState, useEffect, useCallback, Suspense, lazy, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
-import Sidebar from './Sidebar';
 import { Toast } from '../Toast';
 import LoadingSpinner from '../LoadingSpinner';
 import { Agent, Workspace, User, ChatbotConfig, AgentTemplate } from '../../types';
@@ -20,6 +19,13 @@ import { useNotifications } from '../../hooks/useNotifications';
 import ErrorBoundary from '../ErrorBoundary';
 import PWABanner from '../PWABanner';
 import { QK } from '../../hooks/useQueries';
+import { BriefcaseIcon } from '../icons/BriefcaseIcon';
+import { InboxIcon } from '../icons/InboxIcon';
+import { BotIcon } from '../icons/BotIcon';
+import { SettingsIcon } from '../icons/SettingsIcon';
+import { UserIcon } from '../icons/UserIcon';
+import { MoonIcon } from '../icons/MoonIcon';
+import { SunIcon } from '../icons/SunIcon';
 // Container components (data-layer wrappers for presenter screens)
 import { WorkspacesContainer, AgentsContainer, InboxContainer } from '../screens';
 
@@ -224,6 +230,29 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
     }, [workspaces, addNotification, user.id]);
 
     const showToast = (message: string) => { setToastMessage(message); setIsToastVisible(true); };
+
+    const [isNavProfileOpen, setIsNavProfileOpen] = useState(false);
+    const navProfileRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const handler = (e: MouseEvent) => {
+            if (navProfileRef.current && !navProfileRef.current.contains(e.target as Node)) setIsNavProfileOpen(false);
+        };
+        document.addEventListener('mousedown', handler);
+        return () => document.removeEventListener('mousedown', handler);
+    }, []);
+
+    const toggleTheme = () => {
+        const next = themeMode === 'dark' ? 'light' : 'dark';
+        setThemeMode(next);
+        localStorage.setItem('themeMode', next);
+        document.documentElement.classList.toggle('dark', next === 'dark');
+    };
+
+    const topNavItems: { view: MainView; label: string; Icon: React.FC<any> }[] = [
+        { view: 'workspaces', label: user.role === 'agency' ? 'Envs' : 'Workspaces', Icon: BriefcaseIcon },
+        { view: 'inbox',      label: 'Inbox',    Icon: InboxIcon },
+        { view: 'agents',     label: 'Builders', Icon: BotIcon },
+    ];
 
     const handleCreateWorkspace = async (name: string, color: string, logo: string | null) => {
         const currentPlan = dashboardUser.planId || 'starter';
@@ -481,29 +510,60 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         : null;
 
     return (
-        <div className="fixed inset-0 bg-white dark:bg-[#020617] flex flex-row overflow-hidden text-gray-900 dark:text-gray-100 transition-colors duration-300">
+        <div className="fixed inset-0 bg-white dark:bg-[#020617] flex flex-col overflow-hidden text-gray-900 dark:text-gray-100 transition-colors duration-300">
              <Toast message={toastMessage} isVisible={isToastVisible} onClose={() => setIsToastVisible(false)} />
-             <Sidebar 
-                activeView={mainView} 
-                setActiveView={handleSetActiveView} 
-                themeMode={themeMode} 
-                setThemeMode={setThemeMode} 
-                showToast={showToast} 
-                user={dashboardUser} 
-                onLogout={onLogout} 
-                mode="sidebar"
-                unreadCount={unreadCount}
-                inboxUnreadCount={inboxUnreadCount}
-                onNotificationsClick={() => setNotifOpen(true)}
-                currentWorkspaceName={currentWorkspace?.name}
-                workspaceOptions={workspaces.map(ws => ({ id: ws.id, name: ws.name, color: ws.color || '#6366f1' }))}
-                onSelectWorkspace={(workspaceId) => {
-                    setSelectedWorkspaceId(workspaceId);
-                    setSelectedAgentId(null);
-                    setMainView('workspaces');
-                    setWorkspaceScreen('detail');
-                }}
-             />
+             {/* ── Slim top navigation bar ── */}
+             <header className="shrink-0 h-10 flex items-center justify-between px-3 border-b border-gray-100 dark:border-white/5 bg-white dark:bg-[#0A0B0F] z-50">
+                 {/* Left: logo */}
+                 <button onClick={() => handleSetActiveView('workspaces')} className="w-7 h-7 bg-indigo-600 rounded-lg flex items-center justify-center shadow shrink-0">
+                     <span className="font-black text-sm text-white leading-none">C</span>
+                 </button>
+                 {/* Center: nav items */}
+                 <nav className="flex items-center gap-0.5">
+                     {topNavItems.map(({ view, label, Icon }) => (
+                         <button
+                             key={view}
+                             onClick={() => handleSetActiveView(view)}
+                             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wide transition-all ${
+                                 mainView === view
+                                     ? 'bg-indigo-600 text-white shadow'
+                                     : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5'
+                             }`}
+                         >
+                             <Icon className="w-3.5 h-3.5 shrink-0" />
+                             <span className="hidden sm:inline">{label}</span>
+                             {view === 'inbox' && inboxUnreadCount > 0 && (
+                                 <span className="ml-0.5 min-w-[16px] h-4 bg-red-500 text-white text-[8px] font-bold rounded-full flex items-center justify-center px-1">{inboxUnreadCount > 9 ? '9+' : inboxUnreadCount}</span>
+                             )}
+                         </button>
+                     ))}
+                 </nav>
+                 {/* Right: theme + notifications + avatar */}
+                 <div className="flex items-center gap-1">
+                     <button onClick={toggleTheme} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
+                         {themeMode === 'dark' ? <SunIcon className="w-4 h-4" /> : <MoonIcon className="w-4 h-4" />}
+                     </button>
+                     <button onClick={() => setNotifOpen(true)} className="relative p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
+                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
+                         {(unreadCount > 0 || inboxUnreadCount > 0) && (
+                             <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-red-500 text-white text-[7px] font-bold rounded-full flex items-center justify-center">{Math.max(unreadCount, inboxUnreadCount) > 9 ? '9+' : Math.max(unreadCount, inboxUnreadCount)}</span>
+                         )}
+                     </button>
+                     <div className="relative" ref={navProfileRef}>
+                         <button onClick={() => setIsNavProfileOpen(p => !p)} className="flex items-center gap-1.5 p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
+                             <img src={dashboardUser.avatar} className="w-6 h-6 rounded-full object-cover border border-white/10" alt="" />
+                         </button>
+                         {isNavProfileOpen && (
+                             <div className="absolute top-full right-0 mt-1 w-44 bg-white dark:bg-[#1A1D23] border border-gray-100 dark:border-white/10 rounded-xl shadow-2xl py-1 z-[200] animate-in fade-in zoom-in-95 origin-top-right">
+                                 <button onClick={() => { handleSetActiveView('profile'); setIsNavProfileOpen(false); }} className="w-full text-left px-3 py-2 text-[10px] font-black uppercase tracking-widest text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-2"><UserIcon className="w-3.5 h-3.5 text-indigo-400" /> Profile</button>
+                                 <button onClick={() => { handleSetActiveView('settings'); setIsNavProfileOpen(false); }} className="w-full text-left px-3 py-2 text-[10px] font-black uppercase tracking-widest text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-2"><SettingsIcon className="w-3.5 h-3.5 text-indigo-400" /> Settings</button>
+                                 <div className="h-px bg-gray-100 dark:bg-white/5 my-0.5" />
+                                 <button onClick={onLogout} className="w-full text-left px-3 py-2 text-[10px] font-black uppercase tracking-widest text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2">Logout</button>
+                             </div>
+                         )}
+                     </div>
+                 </div>
+             </header>
                  <div className="flex-1 flex flex-col overflow-hidden relative">
                 <WorkspaceDataProvider workspaceId={selectedWorkspaceId}>
                     <Suspense fallback={<LoadingSpinner message="Loading workspace..." />}>
