@@ -1056,15 +1056,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
             <div className="flex flex-1 min-h-0 overflow-hidden">
             <aside style={{ width: selectedConversation ? (isMobile ? '100%' : `${listWidth}px`) : '100%' }} className={`${selectedConversation ? 'hidden md:flex' : 'flex'} flex-col border-r border-gray-200 dark:border-white/5 bg-gradient-to-b from-gray-50/80 to-white/50 dark:from-luxury-900/50 dark:to-luxury-950/30 shrink-0 transition-[width] duration-75 backdrop-blur-sm`}>
                 <div className="px-3 pt-3 pb-2 border-b border-gray-200 dark:border-white/5 space-y-2">
-                    {showWorkspaceIdentity && activeWorkspace ? (
-                        <div className="flex items-center gap-2 mb-1">
-                            <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 shadow relative overflow-hidden">
-                                <div className="absolute inset-0 opacity-20" style={{ backgroundColor: activeWorkspace.color || '#6366f1' }}></div>
-                                <span className="font-black text-sm" style={{ color: activeWorkspace.color || '#6366f1' }}>{activeWorkspace.name[0]}</span>
-                            </div>
-                            <h2 className="text-xs font-black text-gray-900 dark:text-white truncate uppercase tracking-tight">{activeWorkspace.name}</h2>
-                        </div>
-                    ) : title ? <h2 className="text-sm font-bold tracking-tight mb-1">{title}</h2> : null}
+                    {title ? <h2 className="text-sm font-bold tracking-tight mb-1">{title}</h2> : null}
                     {/* Social channel filter row */}
                     <div className="flex items-center gap-1.5">
                         <div className="flex-1 flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-0.5">

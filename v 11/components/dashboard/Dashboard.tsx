@@ -12,7 +12,7 @@ import { CloseIcon } from '../icons/CloseIcon';
 import { TrashIcon } from '../icons/TrashIcon';
 import { AlertTriangleIcon } from '../icons/AlertTriangleIcon';
 import { DEFAULT_CONFIG } from '../../data/mock';
-import IntegrationQuickAccess from '../IntegrationQuickAccess';
+
 import OnboardingWizard, { OnboardingData } from '../OnboardingWizard';
 import NotificationCenter from '../NotificationCenter';
 import { useNotifications } from '../../hooks/useNotifications';
@@ -564,7 +564,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                      </div>
                  </div>
              </header>
-                 <div className="flex-1 flex flex-col overflow-hidden relative">
+                 <div className="flex-1 min-h-0 flex flex-col overflow-hidden relative">
                 <WorkspaceDataProvider workspaceId={selectedWorkspaceId}>
                     <Suspense fallback={<LoadingSpinner message="Loading workspace..." />}>
                         <ErrorBoundary>
@@ -660,9 +660,6 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
 
              {/* PWA Install / Update Banner */}
              <PWABanner />
-
-             {/* 🚀 Modern Quick Access Menu - Always Visible */}
-             <IntegrationQuickAccess />
 
              {/* Notification Center Slide-in Panel */}
              <NotificationCenter

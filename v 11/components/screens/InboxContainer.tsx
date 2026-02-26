@@ -45,12 +45,14 @@ export const InboxContainer: React.FC<InboxContainerProps> = ({
 
   return (
     <Suspense fallback={<InboxListSkeleton count={8} />}>
-      <UnifiedInboxScreen
-        workspaces={workspaces ?? []}
-        initialConversationId={initialConversationId}
-        onConversationIdReset={onConversationIdReset}
-        onBookingClick={onBookingClick}
-      />
+      <div className="h-full w-full">
+        <UnifiedInboxScreen
+          workspaces={workspaces ?? []}
+          initialConversationId={initialConversationId}
+          onConversationIdReset={onConversationIdReset}
+          onBookingClick={onBookingClick}
+        />
+      </div>
     </Suspense>
   );
 };
