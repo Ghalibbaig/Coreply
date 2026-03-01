@@ -371,29 +371,27 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                         </div>
 
                         <div className={`flex-1 h-full relative z-10 flex flex-col transition-all duration-700 ease-in-out overflow-hidden lg:pl-36 ${isSidebarOpen ? 'lg:pr-[340px]' : 'pr-0'}`}>
-                            <div className="fixed z-20 zoom-in-95 duration-700 pointer-events-none inset-0">
-                                <div 
-                                    className={`pointer-events-auto transition-all duration-500 ease-in-out fixed ${isLivePreview ? 'bottom-10' : 'top-1/2 -translate-y-1/2'}`}
-                                    style={{
-                                        [config.launcherPosition === 'Left' ? 'left' : 'right']: 
-                                            config.launcherPosition === 'Left' 
-                                                ? 'calc(144px + 2.5rem)' 
-                                                : isSidebarOpen 
-                                                    ? 'calc(340px + 2.5rem)' 
-                                                    : '2.5rem'
-                                    }}
-                                >
-                                    <ChatbotPreview
-                                        key={`${selectedChannel}-${agent.id}`}
-                                        isMinimized={previewDevice === 'tablet' ? true : isVoiceCallMinimized}
-                                        onMinimize={(v) => { if (previewDevice !== 'tablet') setIsVoiceCallMinimized(v); }}
-                                        channel={selectedChannel}
-                                        viewMode={previewDevice === 'tablet' ? 'mobile' : previewDevice}
-                                        agentId={agent.id}
-                                        workspaceId={agent.workspaceId || agent.workspace_id}
-                                        isParentSidebarOpen={isSidebarOpen}
-                                    />
-                                </div>
+                            <div 
+                                className={`pointer-events-auto transition-all duration-500 ease-in-out fixed z-20 ${isLivePreview ? 'bottom-10' : 'top-1/2 -translate-y-1/2'}`}
+                                style={{
+                                    ...(config.launcherPosition === 'Left' 
+                                        ? { left: 'calc(144px + 2.5rem)', right: 'auto' }
+                                        : isSidebarOpen 
+                                            ? { right: 'calc(340px + 2.5rem)', left: 'auto' }
+                                            : { right: '2.5rem', left: 'auto' }
+                                    )
+                                }}
+                            >
+                                <ChatbotPreview
+                                    key={`${selectedChannel}-${agent.id}`}
+                                    isMinimized={previewDevice === 'tablet' ? true : isVoiceCallMinimized}
+                                    onMinimize={(v) => { if (previewDevice !== 'tablet') setIsVoiceCallMinimized(v); }}
+                                    channel={selectedChannel}
+                                    viewMode={previewDevice === 'tablet' ? 'mobile' : previewDevice}
+                                    agentId={agent.id}
+                                    workspaceId={agent.workspaceId || agent.workspace_id}
+                                    isParentSidebarOpen={isSidebarOpen}
+                                />
                             </div>
                         </div>
                         
