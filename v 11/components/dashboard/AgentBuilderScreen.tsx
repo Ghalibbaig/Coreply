@@ -373,14 +373,18 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                         <div className={`flex-1 h-full relative z-10 flex flex-col transition-all duration-700 ease-in-out overflow-hidden lg:pl-36 ${isSidebarOpen ? 'lg:pr-[340px]' : 'pr-0'}`}>
                             <div 
                                 className={`pointer-events-auto transition-all duration-500 ease-in-out fixed z-20 ${isLivePreview ? 'bottom-10' : 'top-1/2 -translate-y-1/2'}`}
-                                style={{
-                                    ...(config.launcherPosition === 'Left' 
-                                        ? { left: 'calc(144px + 2.5rem)', right: 'auto' }
-                                        : isSidebarOpen 
+                                style={(() => {
+                                    const position = config.launcherPosition || 'Right';
+                                    console.log('[AgentBuilder] Launcher Position:', position, 'Agent:', agent.name, 'Sidebar:', isSidebarOpen);
+                                    
+                                    if (position === 'Left') {
+                                        return { left: 'calc(144px + 2.5rem)', right: 'auto' };
+                                    } else {
+                                        return isSidebarOpen 
                                             ? { right: 'calc(340px + 2.5rem)', left: 'auto' }
-                                            : { right: '2.5rem', left: 'auto' }
-                                    )
-                                }}
+                                            : { right: '2.5rem', left: 'auto' };
+                                    }
+                                })()}
                             >
                                 <ChatbotPreview
                                     key={`${selectedChannel}-${agent.id}`}

@@ -573,6 +573,18 @@ const SocialChannelPreview: React.FC<{ channel: string; viewMode: string; mode: 
 const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', agentId, workspaceId, onMinimize, isMinimized, mode = 'builder', onBookingClick, onGreetingVisibilityChange }) => {
     const { config } = useConfig();
 
+    // Debug logging for launcher position
+    useEffect(() => {
+        console.log('[ChatbotPreview] Config loaded:', {
+            agentId,
+            launcherPosition: config.launcherPosition,
+            layout: config.layout,
+            assistantName: config.assistantName,
+            mode,
+            channel
+        });
+    }, [config.launcherPosition, config.layout, config.assistantName, agentId, mode, channel]);
+
     const [messages, setMessages] = useState<TranscriptEntry[]>([]);
     const [inputValue, setInputValue] = useState('');
     const [activeTab, setActiveTab] = useState<'chat' | 'voice' | 'history' | 'bookings'>('chat');
