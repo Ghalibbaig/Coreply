@@ -53,17 +53,18 @@ const WorkspaceCard: React.FC<{
     return (
         <div 
             onClick={onOpen}
-            className="group relative cursor-pointer transition-all duration-300"
+            className={`group relative cursor-pointer transition-all duration-300 ${isMenuOpen ? 'z-50' : 'z-0'}`}
         >
-            <div className="bg-white dark:bg-gradient-to-br dark:from-[#0F1115] dark:via-[#13151A] dark:to-[#0F1115] border border-gray-100 dark:border-white/[0.08] rounded-[28px] p-5 sm:p-6 flex flex-col h-[210px] sm:h-[220px] relative transition-all duration-500 group-hover:-translate-y-2 group-hover:border-indigo-500/40 group-hover:shadow-[0_20px_60px_rgba(99,102,241,0.15)] dark:group-hover:shadow-[0_20px_60px_rgba(99,102,241,0.25)] before:absolute before:inset-0 before:rounded-[28px] before:bg-gradient-to-br before:from-white/[0.02] before:to-transparent before:opacity-0 group-hover:before:opacity-100 before:transition-opacity before:pointer-events-none">
-                <div className="absolute top-0 right-0 w-32 h-32 blur-[60px] opacity-[0.15] pointer-events-none rounded-full animate-pulse" style={{ backgroundColor: brandColor }}></div>
-                <div className="absolute -top-12 -right-12 w-24 h-24 blur-[80px] opacity-[0.08] pointer-events-none rounded-full" style={{ backgroundColor: brandColor }}></div>
+            {/* Pulse glow BEHIND the card border */}
+            <div className="absolute -inset-[3px] rounded-[30px] opacity-0 group-hover:opacity-60 transition-opacity duration-500 blur-[12px] animate-pulse pointer-events-none" style={{ backgroundColor: brandColor }}></div>
+            <div className="bg-white dark:bg-gradient-to-br dark:from-[#0F1115] dark:via-[#13151A] dark:to-[#0F1115] border border-gray-100 dark:border-white/[0.08] rounded-[28px] p-5 sm:p-6 flex flex-col h-[210px] sm:h-[220px] relative transition-all duration-500 group-hover:-translate-y-2 group-hover:border-indigo-500/40 group-hover:shadow-[0_20px_60px_rgba(99,102,241,0.15)] dark:group-hover:shadow-[0_20px_60px_rgba(99,102,241,0.25)]">
+                <div className="absolute top-0 right-0 w-32 h-32 blur-[60px] opacity-[0.12] pointer-events-none rounded-full" style={{ backgroundColor: brandColor }}></div>
                 
                 <div className="flex-grow relative z-10">
                     <div className="flex items-start justify-between mb-4">
                         <div className="flex items-center gap-3">
-                            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center relative overflow-hidden shrink-0 border border-gray-100 dark:border-white/[0.08] shadow-lg group-hover:scale-110 transition-transform duration-500">
-                                <div className="absolute inset-0 bg-gradient-to-br opacity-20 group-hover:opacity-30 transition-opacity" style={{ backgroundColor: brandColor }}></div>
+                            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center relative overflow-hidden shrink-0 shadow-lg group-hover:scale-110 transition-transform duration-500" style={{ border: `1.5px solid ${brandColor}40` }}>
+                                <div className="absolute inset-0 opacity-30 group-hover:opacity-50 transition-opacity" style={{ backgroundColor: brandColor }}></div>
                                 <div className="absolute inset-0 bg-gradient-to-tr from-white/10 to-transparent"></div>
                                 {workspace.logo ? (
                                     <img src={workspace.logo} alt="logo" className="w-full h-full object-cover rounded-xl relative z-10" />
@@ -71,8 +72,8 @@ const WorkspaceCard: React.FC<{
                                     <BriefcaseIcon className="w-5 h-5 relative z-10" style={{ color: brandColor }} />
                                 )}
                             </div>
-                            <div className="min-w-0">
-                                <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white truncate uppercase tracking-tight leading-none group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{workspace.name}</h3>
+                            <div className="min-w-0 flex-1 overflow-hidden">
+                                <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white truncate uppercase tracking-tight leading-none group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors max-w-[120px] sm:max-w-[140px]">{workspace.name}</h3>
                                 <span className="text-[9px] sm:text-[10px] font-black tracking-widest uppercase text-indigo-500 dark:text-indigo-400/90 mt-1 block">{workspace.role}</span>
                             </div>
                         </div>
@@ -81,25 +82,25 @@ const WorkspaceCard: React.FC<{
                                 <MenuVerticalIcon className="w-4 h-4" />
                              </button>
                              {isMenuOpen && (
-                                <div className="absolute top-full right-0 mt-2 w-48 bg-white dark:bg-[#1A1D23] border border-gray-200 dark:border-white/10 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.3)] z-[100] py-2 overflow-hidden animate-in fade-in zoom-in-95 origin-top-right">
+                                <div className="absolute top-full right-0 mt-2 w-44 bg-white dark:bg-[#1A1D23] border border-gray-200 dark:border-white/10 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.3)] z-[200] py-2 animate-in fade-in zoom-in-95 origin-top-right">
                                     <button 
                                         onMouseDown={(e) => { e.stopPropagation(); onOpen(); }} 
-                                        className="w-full text-left px-4 py-2.5 text-[10px] font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-3 transition-colors uppercase tracking-widest"
+                                        className="w-full text-left px-4 py-2.5 text-[10px] font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-2.5 transition-colors uppercase tracking-widest whitespace-nowrap"
                                     >
-                                        <InboxIcon className="w-4 h-4 text-indigo-500" /> Open Studio
+                                        <InboxIcon className="w-4 h-4 text-indigo-500 shrink-0" /> Open Studio
                                     </button>
                                     <button 
                                         onMouseDown={(e) => { e.stopPropagation(); onEdit(); setOpenKebabMenuId(null); }} 
-                                        className="w-full text-left px-4 py-2.5 text-[10px] font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-3 transition-colors uppercase tracking-widest"
+                                        className="w-full text-left px-4 py-2.5 text-[10px] font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-2.5 transition-colors uppercase tracking-widest whitespace-nowrap"
                                     >
-                                        <EditIcon className="w-4 h-4 text-indigo-500" /> Settings
+                                        <EditIcon className="w-4 h-4 text-indigo-500 shrink-0" /> Settings
                                     </button>
                                     <div className="h-px bg-gray-100 dark:bg-white/5 my-1.5 mx-2"></div>
                                     <button 
                                         onMouseDown={(e) => { e.stopPropagation(); onDelete(); }} 
-                                        className="w-full text-left px-4 py-2.5 text-[10px] font-black text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 flex items-center gap-3 transition-colors uppercase tracking-widest"
+                                        className="w-full text-left px-4 py-2.5 text-[10px] font-black text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 flex items-center gap-2.5 transition-colors uppercase tracking-widest whitespace-nowrap"
                                     >
-                                        <TrashIcon className="w-4 h-4" /> Delete
+                                        <TrashIcon className="w-4 h-4 shrink-0" /> Delete
                                     </button>
                                 </div>
                              )}

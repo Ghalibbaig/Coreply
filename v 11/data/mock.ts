@@ -36,6 +36,7 @@ export const DEFAULT_CONFIG: ChatbotConfig = {
   preChatDisclaimer: 'Your personal data is collected in the course of providing remote chat assistance.',
   requireName: true,
   requireEmail: true,
+  requirePhone: false,
 
   enableChat: true,
   enableVoice: true,

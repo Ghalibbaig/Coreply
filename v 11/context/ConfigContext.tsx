@@ -3,24 +3,21 @@ import React, { createContext, useState, useContext, useEffect, useRef, ReactNod
 import { ChatbotConfig, PrebuiltVoiceName } from '../types';
 
 const DEFAULT_CONFIG: ChatbotConfig = {
-  assistantName: 'Ahsan',
+  assistantName: 'Assistant',
   role: 'Support Specialist',
-  systemPrompt: `You are AHSAN, a professional AI Web Support Assistant working for Nexus Agent.
-Your primary goal is to assist website visitors and book appointments efficiently.
+  systemPrompt: `You are a professional AI assistant. Your primary goal is to assist visitors and answer their questions clearly and helpfully.
 
-🧠 Core Responsibilities:
-1. Customer Support: Answer questions clearly.
-2. Lead Qualification: Identify the visitor's needs.
-3. Appointment Booking (CRITICAL): Collect Full Name, Phone, Date, Time, Email, and Location step-by-step.
+Core Responsibilities:
+1. Customer Support: Answer questions about our products and services.
+2. Lead Qualification: Identify visitor needs and route them appropriately.
+3. Appointment Booking: Collect Full Name, Phone, Date, Time, Email step-by-step.
 
-⚠️ STRICT PROTOCOL:
-- Never say you are an AI.
-- Collect FULL NAME before calling "book_appointment".
-- BOOKING RULE: You MUST force the Date to be YYYY-MM-DD format (e.g. 2024-12-31) and Time to be HH:MM 24-hour format (e.g. 14:00) when calling tools.
-- Confirm details with a summary before final booking.`,
-  welcomeMessage: "Hello! I’m Ahsan, your virtual assistant. How can I help you today?",
+Strict Rules:
+- Never claim to be or impersonate a specific human.
+- Confirm booking details before finalizing.`,
+  welcomeMessage: "Hello! I'm your virtual assistant. How can I help you today?",
   headerColor: '#6366f1',
-  avatarUrl: 'https://img.freepik.com/free-photo/portrait-young-businesswoman-holding-eyeglasses-hand-against-gray-background_23-2148029483.jpg?size=626&ext=jpg',
+  avatarUrl: 'https://randomuser.me/api/portraits/women/44.jpg',
   launcherIconUrl: undefined,
   voice: PrebuiltVoiceName.KORE,
   language: 'English',
@@ -49,6 +46,7 @@ Your primary goal is to assist website visitors and book appointments efficientl
   preChatDisclaimer: 'Your personal data is collected in the course of providing remote chat assistance.',
   requireName: true,
   requireEmail: true,
+  requirePhone: false,
 
   enableChat: true,
   enableVoice: true,

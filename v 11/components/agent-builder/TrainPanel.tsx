@@ -1,6 +1,5 @@
 
 import React, { useState, useRef } from 'react';
-import { GoogleGenAI, Modality } from '@google/genai';
 import { KnowledgeSource, PrebuiltVoiceName, FAQItem } from '../../types';
 import { GlobeIcon } from '../icons/GlobeIcon';
 import { FileIcon } from '../icons/FileIcon';
@@ -10,6 +9,8 @@ import { CheckCircleIcon } from '../icons/CheckCircleIcon';
 import { SpeakerIcon } from '../icons/SpeakerIcon';
 import { decode, decodeAudioData } from '../../utils/audioUtils';
 import { useConfig } from '../../context/ConfigContext';
+import { useWorkspaceData } from '../../context/WorkspaceDataContext';
+import { supabase } from '../../lib/supabase';
 import { CloseIcon } from '../icons/CloseIcon';
 import { PlusIcon } from '../icons/PlusIcon';
 import { EditIcon } from '../icons/EditIcon';
@@ -23,6 +24,7 @@ interface TrainPanelProps {
 
 const TrainPanel: React.FC<TrainPanelProps> = ({ onSave }) => {
   const { config, setConfig } = useConfig();
+  const { workspaceId } = useWorkspaceData();
   const [activeTab, setActiveTab] = useState<'persona' | 'knowledge'>('knowledge');
   
   // Knowledge State
@@ -60,51 +62,61 @@ const TrainPanel: React.FC<TrainPanelProps> = ({ onSave }) => {
     if (!config.systemPrompt) return;
     setIsEnhancing(true);
     try {
-        const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-        const response = await ai.models.generateContent({
-            model: 'gemini-3-flash-preview',
-            contents: `Rewrite the following system prompt for an AI assistant to be more professional, detailed, and robust. Maintain the core intent but improve clarity and persona instructions:\n\n"${config.systemPrompt}"`
-        });
-        if (response.text) {
-            setConfig(prev => ({ ...prev, systemPrompt: response.text.trim() }));
-        }
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token || '';
+      const res = await fetch('/api/gemini/ai/enhance-prompt', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+          ...(workspaceId ? { 'X-Workspace-ID': workspaceId } : {}),
+        },
+        body: JSON.stringify({ systemPrompt: config.systemPrompt }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Enhancement failed');
+      if (data.enhancedPrompt) {
+        setConfig(prev => ({ ...prev, systemPrompt: data.enhancedPrompt }));
+      }
     } catch (err) {
-        console.error("Failed to enhance prompt", err);
+      console.error('Failed to enhance prompt', err);
     } finally {
-        setIsEnhancing(false);
+      setIsEnhancing(false);
     }
   };
   
   const handlePreviewVoice = async () => {
-      if (isPlayingVoice) return;
-      setIsPlayingVoice(true);
-      try {
-        const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-        const ttsResponse = await ai.models.generateContent({
-            model: "gemini-2.5-flash-preview-tts",
-            contents: [{ parts: [{ text: `Hello! I am ${config.voice}, your AI assistant. I am ready to help your customers.` }] }],
-            config: {
-                responseModalities: [Modality.AUDIO],
-                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: config.voice } } },
-            },
-        });
-        
-        const base64Audio = ttsResponse.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-        if (base64Audio) {
-            const outputAudioContext = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 24000 });
-            const audioBuffer = await decodeAudioData(decode(base64Audio), outputAudioContext, 24000, 1);
-            const source = outputAudioContext.createBufferSource();
-            source.buffer = audioBuffer;
-            source.connect(outputAudioContext.destination);
-            source.start();
-            source.onended = () => setIsPlayingVoice(false);
-        } else {
-            setIsPlayingVoice(false);
-        }
-      } catch (err) {
-          console.error("Voice preview failed", err);
-          setIsPlayingVoice(false);
+    if (isPlayingVoice) return;
+    setIsPlayingVoice(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token || '';
+      const res = await fetch('/api/gemini/ai/preview-voice', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+          ...(workspaceId ? { 'X-Workspace-ID': workspaceId } : {}),
+        },
+        body: JSON.stringify({ voiceName: config.voice }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Voice preview failed');
+      if (data.audioData) {
+        const outputAudioContext = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 24000 });
+        const audioBuffer = await decodeAudioData(decode(data.audioData), outputAudioContext, 24000, 1);
+        const source = outputAudioContext.createBufferSource();
+        source.buffer = audioBuffer;
+        source.connect(outputAudioContext.destination);
+        source.start();
+        source.onended = () => setIsPlayingVoice(false);
+      } else {
+        setIsPlayingVoice(false);
       }
+    } catch (err) {
+      console.error('Voice preview failed', err);
+      setIsPlayingVoice(false);
+    }
   };
 
   // Shared fetcher

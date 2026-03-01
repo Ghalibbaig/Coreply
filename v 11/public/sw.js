@@ -100,9 +100,24 @@ async function networkFirst(request, cacheName) {
       cache.put(request, response.clone());
     }
     return response;
-  } catch {
+  } catch (error) {
     const cached = await caches.match(request);
     if (cached) return cached;
+    
+    // In development, return a network error response instead of throwing
+    // This prevents console spam when dev server is offline
+    const url = new URL(request.url);
+    if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
+      console.warn(`[SW] Dev server offline, cannot fetch: ${request.url}`);
+      // Return a failed response instead of throwing
+      return new Response('Dev server offline', {
+        status: 503,
+        statusText: 'Service Unavailable',
+        headers: { 'Content-Type': 'text/plain' }
+      });
+    }
+    
+    // For production, still throw the error for critical resources
     throw new Error('Offline and no cached response');
   }
 }

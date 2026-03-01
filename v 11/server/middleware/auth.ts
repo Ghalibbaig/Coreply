@@ -41,25 +41,45 @@ export async function verifyAuth(
       return res.status(401).json({ error: 'Invalid or expired token' });
     }
 
-    // Get one workspace membership for the authenticated user
-    const { data: userWorkspace, error: wsError } = await supabase
-      .from('workspace_members')
-      .select('workspace_id')
-      .eq('user_id', data.user.id)
-      .limit(1)
-      .maybeSingle();
+    // Resolve workspace: prefer explicit header, fall back to first membership
+    const requestedWorkspaceId = req.headers['x-workspace-id'] as string | undefined;
+    let resolvedWorkspaceId: string;
 
-    if (wsError || !userWorkspace) {
-      return res.status(403).json({ error: 'User workspace not found' });
+    if (requestedWorkspaceId) {
+      // Verify the user is actually a member of the requested workspace
+      const { data: memberCheck, error: memberErr } = await supabase
+        .from('workspace_members')
+        .select('workspace_id')
+        .eq('user_id', data.user.id)
+        .eq('workspace_id', requestedWorkspaceId)
+        .maybeSingle();
+
+      if (memberErr || !memberCheck) {
+        return res.status(403).json({ error: 'No access to requested workspace' });
+      }
+      resolvedWorkspaceId = memberCheck.workspace_id;
+    } else {
+      // Backward-compat: use first workspace membership
+      const { data: userWorkspace, error: wsError } = await supabase
+        .from('workspace_members')
+        .select('workspace_id')
+        .eq('user_id', data.user.id)
+        .limit(1)
+        .maybeSingle();
+
+      if (wsError || !userWorkspace) {
+        return res.status(403).json({ error: 'User workspace not found' });
+      }
+      resolvedWorkspaceId = userWorkspace.workspace_id;
     }
 
     // Attach user and workspace to request
     req.user = {
       id: data.user.id,
       email: data.user.email || '',
-      workspace_id: userWorkspace.workspace_id
+      workspace_id: resolvedWorkspaceId
     };
-    req.workspace_id = userWorkspace.workspace_id;
+    req.workspace_id = resolvedWorkspaceId;
 
     next();
   } catch (error: any) {

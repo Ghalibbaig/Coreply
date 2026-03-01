@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useConfig } from '../context/ConfigContext';
+import { AgentNode, FlowEdge, NODE_TEMPLATE_REGISTRY, createNodeFromTemplate } from '../utils/flowTypes';
 import { PlusIcon } from './icons/PlusIcon';
 import { ChevronDownIcon } from './icons/ChevronDownIcon';
 import { UserIcon } from './icons/UserIcon';
@@ -19,7 +20,7 @@ import { WhatsAppIcon } from './icons/WhatsAppIcon';
 import { FacebookIcon } from './icons/FacebookIcon';
 import { InstagramIcon } from './icons/InstagramIcon';
 import { TikTokIcon } from './icons/TikTokIcon';
-import { SendIcon } from './icons/SendIcon';
+import { TelegramIcon } from './icons/TelegramIcon';
 import { InboxIcon } from './icons/InboxIcon';
 import { supabase } from '../lib/supabase';
 
@@ -67,7 +68,7 @@ const SOCIAL_HANDLES = [
     {
         key: 'telegram',
         label: 'Telegram Bot',
-        Icon: SendIcon,
+        Icon: TelegramIcon,
         credentials: [
             { key: 'botToken', label: 'Bot Token', placeholder: '123456:ABC-DEF...', type: 'password' as const },
             { key: 'botUsername', label: 'Bot Username', placeholder: '@your_bot', type: 'text' as const },
@@ -88,29 +89,57 @@ const SOCIAL_HANDLES = [
     },
 ];
 
+// Stable portrait URLs sourced from randomuser.me (open API, no ToS issues)
 const PRESET_AVATARS = [
-    "https://img.freepik.com/free-photo/portrait-young-businesswoman-holding-eyeglasses-hand-against-gray-background_23-2148029483.jpg?size=626&ext=jpg",
-    "https://img.freepik.com/free-photo/young-beautiful-woman-wearing-eyeglasses-white-shirt_273609-11853.jpg",
-    "https://img.freepik.com/free-photo/smiling-businesswoman-holding-clipboard_23-2148160037.jpg",
-    "https://img.freepik.com/free-photo/portrait-handsome-young-man-glasses_23-2148943808.jpg",
-    "https://img.freepik.com/free-photo/female-worker-with-helmet-safety-vest_23-2148339414.jpg",
-    "https://img.freepik.com/free-photo/confident-businessman-portrait-smiling_23-2148813251.jpg",
-    "https://img.freepik.com/free-photo/charming-female-chef-uniform-holding-tablet_23-2148750436.jpg",
-    "https://img.freepik.com/free-photo/friendly-waiter-uniform-holding-clipboard_23-2148750444.jpg",
-    "https://img.freepik.com/free-photo/portrait-smiling-male-worker-factory_23-2148339396.jpg",
-    "https://img.freepik.com/free-photo/portrait-smiling-female-nurse-uniform_23-2148750484.jpg",
-    "https://img.freepik.com/free-photo/successful-medical-professional-white-coat_23-2148750478.jpg",
-    "https://img.freepik.com/free-photo/portrait-confident-businessman_23-2148813255.jpg",
-    "https://img.freepik.com/free-photo/portrait-smiling-male-waiter-apron_23-2148750446.jpg",
-    "https://img.freepik.com/free-photo/portrait-smiling-female-artist-studio_23-2148750456.jpg",
-    "https://img.freepik.com/free-photo/portrait-successful-businessman-suit_23-2148813264.jpg",
-    "https://img.freepik.com/free-photo/portrait-beautiful-businesswoman-wearing-glasses_23-2148029486.jpg",
-    "https://img.freepik.com/free-photo/portrait-smiling-male-chef-uniform_23-2148750431.jpg",
-    "https://img.freepik.com/free-photo/smiling-businessman-portrait_23-2148813253.jpg",
-    "https://img.freepik.com/free-photo/portrait-female-doctor-hospital_23-2148750480.jpg",
-    "https://img.freepik.com/free-photo/portrait-smiling-male-worker_23-2148339400.jpg",
-    "https://img.freepik.com/free-photo/charming-female-doctor-white-coat_23-2148750474.jpg"
+    "https://randomuser.me/api/portraits/women/44.jpg",
+    "https://randomuser.me/api/portraits/women/68.jpg",
+    "https://randomuser.me/api/portraits/women/83.jpg",
+    "https://randomuser.me/api/portraits/men/32.jpg",
+    "https://randomuser.me/api/portraits/women/14.jpg",
+    "https://randomuser.me/api/portraits/men/75.jpg",
+    "https://randomuser.me/api/portraits/women/90.jpg",
+    "https://randomuser.me/api/portraits/men/12.jpg",
+    "https://randomuser.me/api/portraits/men/26.jpg",
+    "https://randomuser.me/api/portraits/women/4.jpg",
+    "https://randomuser.me/api/portraits/men/58.jpg",
+    "https://randomuser.me/api/portraits/women/33.jpg",
+    "https://randomuser.me/api/portraits/men/41.jpg",
+    "https://randomuser.me/api/portraits/women/62.jpg",
+    "https://randomuser.me/api/portraits/men/19.jpg",
+    "https://randomuser.me/api/portraits/women/22.jpg",
+    "https://randomuser.me/api/portraits/men/55.jpg",
+    "https://randomuser.me/api/portraits/women/77.jpg",
+    "https://randomuser.me/api/portraits/men/88.jpg",
+    "https://randomuser.me/api/portraits/women/50.jpg",
+    "https://randomuser.me/api/portraits/men/3.jpg"
 ];
+
+// Default field values for a handle config entry — single source of truth
+const DEFAULT_HANDLE_FIELDS = {
+    welcomeMessage: '',
+    tone: 'Professional',
+    businessHours: 'Always On',
+    fallback: 'Human Handoff',
+    commentsPolicy: 'dm_only',
+    verificationStatus: 'pending',
+    webhookUrl: '',
+    phoneNumberId: '',
+    accessToken: '',
+    webhookVerifyToken: '',
+    pageId: '',
+    pageAccessToken: '',
+    appSecret: '',
+    instagramBusinessId: '',
+    appId: '',
+    webhookSecret: '',
+    botToken: '',
+    botUsername: '',
+    smtpHost: '',
+    smtpPort: '',
+    smtpUser: '',
+    smtpPassword: '',
+    imapHost: '',
+} as const;
 
 // Maps builder handle keys → server channel_type strings
 const CHANNEL_TYPE_MAP: Record<string, string> = {
@@ -143,7 +172,7 @@ const AccordionSection: React.FC<{ title: string, children: React.ReactNode, ico
                 </div>
                 <ChevronDownIcon className={`w-3.5 h-3.5 text-gray-300 transition-transform duration-500 ${isOpen ? 'rotate-180' : ''}`} />
             </button>
-            {isOpen && <div className="pt-5 space-y-6 animate-in fade-in slide-in-from-top-2 duration-500">{children}</div>}
+            {isOpen && <div className="pt-5 space-y-6 fade-in slide-in-from-top-2 duration-500">{children}</div>}
         </div>
     );
 };
@@ -357,6 +386,7 @@ const WebDesigner: React.FC = () => {
                         <>
                             <ToggleRow label="Require Name" checked={!!config.requireName} onChange={v => setConfig(p => ({...p, requireName: v}))} />
                             <ToggleRow label="Require Email" checked={!!config.requireEmail} onChange={v => setConfig(p => ({...p, requireEmail: v}))} />
+                            <ToggleRow label="Require Phone" checked={!!config.requirePhone} onChange={v => setConfig(p => ({...p, requirePhone: v}))} />
                             <div>
                                 <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Form Title</label>
                                 <input
@@ -402,7 +432,7 @@ const WebDesigner: React.FC = () => {
     );
 };
 
-const ModuleSettings: React.FC<{ workspaceId?: string }> = ({ workspaceId }) => {
+const ModuleSettings: React.FC<{ workspaceId?: string; showToast?: (msg: string) => void }> = ({ workspaceId, showToast }) => {
     const { config, setConfig } = useConfig();
     const [testStates, setTestStates] = React.useState<Record<string, 'idle' | 'testing' | 'ok' | 'fail'>>({});
     const [saveStates, setSaveStates] = React.useState<Record<string, 'idle' | 'saving' | 'saved' | 'error'>>({});
@@ -433,8 +463,9 @@ const ModuleSettings: React.FC<{ workspaceId?: string }> = ({ workspaceId }) => 
             });
             const result = await resp.json();
             setTestStates(prev => ({ ...prev, [handleKey]: result.valid ? 'ok' : 'fail' }));
-        } catch {
+        } catch (err: any) {
             setTestStates(prev => ({ ...prev, [handleKey]: 'fail' }));
+            showToast?.(`Test failed: ${err?.message || 'Connection error'}`);
         }
         setTimeout(() => setTestStates(prev => ({ ...prev, [handleKey]: 'idle' })), 3500);
     };
@@ -485,39 +516,27 @@ const ModuleSettings: React.FC<{ workspaceId?: string }> = ({ workspaceId }) => 
             } else {
                 setSaveStates(prev => ({ ...prev, [handleKey]: 'error' }));
             }
-        } catch {
+        } catch (err: any) {
             setSaveStates(prev => ({ ...prev, [handleKey]: 'error' }));
+            showToast?.(`Save failed: ${err?.message || 'Could not save credentials'}`);
         }
         setTimeout(() => setSaveStates(prev => ({ ...prev, [handleKey]: 'idle' })), 4000);
     };
 
     const getHandleConfig = (handleKey: string) => {
-        const existing = config.integrationConfig?.[handleKey] || {};
+        const existing = (config.integrationConfig?.[handleKey] || {}) as Record<string, unknown>;
+        const defaults: Record<string, string> = {
+            ...DEFAULT_HANDLE_FIELDS,
+            welcomeMessage: `Hi! Thanks for reaching out on ${handleKey}.`,
+        };
+        const fields = Object.fromEntries(
+            Object.keys(defaults).map(k => [k, (existing[k] as string) || defaults[k]])
+        );
         return {
             connected: config.activeIntegrations.includes(handleKey),
-            welcomeMessage: existing.welcomeMessage || `Hi! Thanks for reaching out on ${handleKey}.`,
-            tone: existing.tone || 'Professional',
-            businessHours: existing.businessHours || 'Always On',
-            fallback: existing.fallback || 'Human Handoff',
-            commentsPolicy: existing.commentsPolicy || 'dm_only',
-            verificationStatus: existing.verificationStatus || 'pending',
-            webhookUrl: existing.webhookUrl || '',
-            phoneNumberId: existing.phoneNumberId || '',
-            accessToken: existing.accessToken || '',
-            webhookVerifyToken: existing.webhookVerifyToken || '',
-            pageId: existing.pageId || '',
-            pageAccessToken: existing.pageAccessToken || '',
-            appSecret: existing.appSecret || '',
-            instagramBusinessId: existing.instagramBusinessId || '',
-            appId: existing.appId || '',
-            webhookSecret: existing.webhookSecret || '',
-            botToken: existing.botToken || '',
-            botUsername: existing.botUsername || '',
-            smtpHost: existing.smtpHost || '',
-            smtpPort: existing.smtpPort || '',
-            smtpUser: existing.smtpUser || '',
-            smtpPassword: existing.smtpPassword || '',
-            imapHost: existing.imapHost || '',
+            ...fields,
+            ...(existing.credentialsStoredSecurely !== undefined && { credentialsStoredSecurely: existing.credentialsStoredSecurely }),
+            ...(existing.savedWebhookUrl !== undefined && { savedWebhookUrl: existing.savedWebhookUrl }),
         };
     };
 
@@ -532,32 +551,14 @@ const ModuleSettings: React.FC<{ workspaceId?: string }> = ({ workspaceId }) => 
             const integrationConfig = {
                 ...prev.integrationConfig,
                 [handleKey]: {
+                    welcomeMessage: `Hi! Thanks for reaching out on ${handleKey}.`,
+                    ...DEFAULT_HANDLE_FIELDS,
                     ...existing,
                     connected,
-                    welcomeMessage: existing.welcomeMessage || `Hi! Thanks for reaching out on ${handleKey}.`,
-                    tone: existing.tone || 'Professional',
-                    businessHours: existing.businessHours || 'Always On',
-                    fallback: existing.fallback || 'Human Handoff',
-                    commentsPolicy: existing.commentsPolicy || 'dm_only',
-                    verificationStatus: existing.verificationStatus || (connected && !isAlreadyConnected ? 'pending' : (existing.verificationStatus || 'pending')),
-                    webhookUrl: existing.webhookUrl || '',
-                    phoneNumberId: existing.phoneNumberId || '',
-                    accessToken: existing.accessToken || '',
-                    webhookVerifyToken: existing.webhookVerifyToken || '',
-                    pageId: existing.pageId || '',
-                    pageAccessToken: existing.pageAccessToken || '',
-                    appSecret: existing.appSecret || '',
-                    instagramBusinessId: existing.instagramBusinessId || '',
-                    appId: existing.appId || '',
-                    webhookSecret: existing.webhookSecret || '',
-                    botToken: existing.botToken || '',
-                    botUsername: existing.botUsername || '',
-                    smtpHost: existing.smtpHost || '',
-                    smtpPort: existing.smtpPort || '',
-                    smtpUser: existing.smtpUser || '',
-                    smtpPassword: existing.smtpPassword || '',
-                    imapHost: existing.imapHost || '',
-                }
+                    verificationStatus: connected && !isAlreadyConnected
+                        ? 'pending'
+                        : (existing.verificationStatus || 'pending'),
+                },
             };
 
             return { ...prev, activeIntegrations, integrationConfig };
@@ -816,7 +817,129 @@ const ModuleSettings: React.FC<{ workspaceId?: string }> = ({ workspaceId }) => 
     );
 }
 
-const BuilderPanel: React.FC<{ channel: AgentChannel; workspaceId?: string }> = ({ channel, workspaceId }) => {
+// ─── Flow Tab ────────────────────────────────────────────────────────────────
+
+export const CHANNEL_TRIGGER_MAP: Record<string, string> = {
+    whatsapp: 'WhatsApp Incoming',
+    instagram: 'Instagram DM',
+    facebook: 'Facebook Message',
+    telegram: 'Telegram Message',
+};
+
+export function buildFlowFromAgentConfig(config: any): { nodes: AgentNode[]; edges: FlowEdge[] } {
+    const nodes: AgentNode[] = [];
+    const edges: FlowEdge[] = [];
+
+    const activeChannels = (config.activeIntegrations || []).filter(
+        (ch: string) => CHANNEL_TRIGGER_MAP[ch],
+    );
+
+    const colSpacing = 300;
+    const rowSpacing = 160;
+    const totalTriggers = Math.max(activeChannels.length, 1);
+    const canvasH = totalTriggers * rowSpacing;
+    const triggerX = 60;
+    const centerY = Math.max(canvasH / 2 - 60, 60);
+
+    // ── Column 1: Channel triggers ──────────────────────────────────────────
+    const triggerIds: string[] = [];
+
+    if (activeChannels.length === 0) {
+        const tmpl = NODE_TEMPLATE_REGISTRY.find(t => t.label === 'New Message');
+        if (tmpl) {
+            const node = createNodeFromTemplate(tmpl, { x: triggerX, y: centerY });
+            nodes.push(node);
+            triggerIds.push(node.id);
+        }
+    } else {
+        activeChannels.forEach((ch: string, i: number) => {
+            const label = CHANNEL_TRIGGER_MAP[ch];
+            const tmpl = NODE_TEMPLATE_REGISTRY.find(t => t.label === label);
+            if (!tmpl) return;
+            const node = createNodeFromTemplate(tmpl, { x: triggerX, y: 60 + i * rowSpacing });
+            nodes.push(node);
+            triggerIds.push(node.id);
+        });
+    }
+
+    // ── Column 2: AI Generate ───────────────────────────────────────────────
+    const llmTmpl = NODE_TEMPLATE_REGISTRY.find(t => t.label === 'AI Generate');
+    if (!llmTmpl || triggerIds.length === 0) return { nodes, edges };
+
+    const llmNode = createNodeFromTemplate(llmTmpl, { x: triggerX + colSpacing, y: centerY });
+    llmNode.config = { ...llmNode.config, model: config.llmModel || 'gemini-3-flash-preview' };
+    if (config.systemPrompt) llmNode.label = 'AI Reply';
+    nodes.push(llmNode);
+
+    for (const tid of triggerIds) {
+        edges.push({
+            id: `e_${tid}_llm`,
+            sourceNodeId: tid,
+            sourcePinId: 'message',
+            targetNodeId: llmNode.id,
+            targetPinId: 'prompt',
+            dataType: 'string',
+        });
+    }
+
+    // ── Column 3: Booking intent check ─────────────────────────────────────
+    const condTmpl = NODE_TEMPLATE_REGISTRY.find(t => t.label === 'If / Else');
+    if (!condTmpl) return { nodes, edges };
+
+    const condNode = createNodeFromTemplate(condTmpl, { x: triggerX + colSpacing * 2, y: centerY });
+    condNode.label = 'Booking Intent?';
+    condNode.config = { ...condNode.config, field: 'intent', operator: 'equals', compareTo: 'booking' };
+    nodes.push(condNode);
+
+    edges.push({
+        id: 'e_llm_cond',
+        sourceNodeId: llmNode.id,
+        sourcePinId: 'response',
+        targetNodeId: condNode.id,
+        targetPinId: 'value',
+        dataType: 'string',
+    });
+
+    // ── Column 4a: Send Reply (false branch) ────────────────────────────────
+    const replyTmpl = NODE_TEMPLATE_REGISTRY.find(t => t.label === 'Send Reply');
+    if (replyTmpl) {
+        const replyNode = createNodeFromTemplate(replyTmpl, { x: triggerX + colSpacing * 3, y: centerY - 100 });
+        nodes.push(replyNode);
+        edges.push({
+            id: 'e_cond_reply',
+            sourceNodeId: condNode.id,
+            sourcePinId: 'false',
+            targetNodeId: replyNode.id,
+            targetPinId: 'message',
+            dataType: 'any',
+        });
+    }
+
+    // ── Column 4b: Human Handoff / Booking (true branch) ───────────────────
+    const anyHandoff = (config.activeIntegrations || []).some(
+        (ch: string) => config.integrationConfig?.[ch]?.fallback === 'Human Handoff',
+    );
+    const handoffTmpl = NODE_TEMPLATE_REGISTRY.find(t => t.type === 'human_handoff');
+    if (handoffTmpl) {
+        const handoffNode = createNodeFromTemplate(handoffTmpl, { x: triggerX + colSpacing * 3, y: centerY + 80 });
+        handoffNode.label = anyHandoff ? 'Human Handoff' : 'Book Appointment';
+        nodes.push(handoffNode);
+        edges.push({
+            id: 'e_cond_handoff',
+            sourceNodeId: condNode.id,
+            sourcePinId: 'true',
+            targetNodeId: handoffNode.id,
+            targetPinId: 'trigger',
+            dataType: 'any',
+        });
+    }
+
+    return { nodes, edges };
+}
+
+// ─── BuilderPanel ─────────────────────────────────────────────────────────────
+
+const BuilderPanel: React.FC<{ channel: AgentChannel; workspaceId?: string; showToast?: (msg: string) => void }> = ({ channel, workspaceId, showToast }) => {
     const [tab, setTab] = useState<'designer' | 'modules'>('designer');
     return (
         <div className="flex flex-col h-full">
@@ -825,7 +948,7 @@ const BuilderPanel: React.FC<{ channel: AgentChannel; workspaceId?: string }> = 
                 <button onClick={() => setTab('modules')} className={`flex-1 py-3 text-[10px] font-black uppercase tracking-[0.2em] rounded-2xl transition-all ${tab === 'modules' ? 'bg-white dark:bg-indigo-600 text-indigo-600 dark:text-white shadow-xl' : 'text-gray-400'}`}>Brain</button>
             </div>
             <div className="flex-1 px-6 py-8 overflow-y-auto scrollbar-hide">
-                {tab === 'designer' ? <WebDesigner /> : <ModuleSettings workspaceId={workspaceId} />}
+                {tab === 'designer' ? <WebDesigner /> : <ModuleSettings workspaceId={workspaceId} showToast={showToast} />}
             </div>
         </div>
     );

@@ -601,6 +601,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     const [isFormSubmitted, setIsFormSubmitted] = useState(false);
     const [guestName, setGuestName] = useState('');
     const [guestEmail, setGuestEmail] = useState('');
+    const [guestPhone, setGuestPhone] = useState('');
     const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
 
     const [historyList, setHistoryList] = useState<any[]>([]);
@@ -767,9 +768,10 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
             setGuestEmail(email);
             setGuestName(name);
             
+            const phone = guestPhone.trim() || undefined;
             await supabase.from('contacts').upsert({
                 workspace_id: workspaceId || 'preview-ws',
-                name: name, email: email, status: 'New', last_contacted: new Date().toISOString(), tags: ['Web Lead']
+                name: name, email: email, ...(phone ? { phone } : {}), status: 'New', last_contacted: new Date().toISOString(), tags: ['Web Lead']
             }, { onConflict: 'email' });
 
             const { data: existingConv } = await supabase.from('inbox_conversations').select('*').eq('agent_id', agentId).eq('email', email).order('updated_at', { ascending: false }).limit(1).maybeSingle();
@@ -979,7 +981,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                     <div className="relative" ref={menuRef}>
                         <button onClick={() => setIsHeaderMenuOpen(!isHeaderMenuOpen)} className={`min-w-[44px] min-h-[44px] w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full bg-white text-gray-900 shadow-lg hover:scale-105 transition-all ${isHeaderMenuOpen ? 'ring-2 ring-indigo-500' : ''}`}><MenuVerticalIcon className="w-4 h-4" /></button>
                         {isHeaderMenuOpen && (
-                            <div className="absolute top-full right-0 mt-2 w-48 bg-white dark:bg-[#1A1D23] rounded-xl shadow-2xl border border-gray-100 dark:border-white/10 py-1 overflow-hidden animate-in fade-in zoom-in-95 origin-top-right">
+                            <div className="absolute top-full right-0 mt-2 w-48 bg-white dark:bg-[#1A1D23] rounded-xl shadow-2xl border border-gray-100 dark:border-white/10 py-1 overflow-hidden fade-in zoom-in-95 origin-top-right">
                                 <button onClick={handleNewChat} className="w-full text-left px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 flex items-center gap-2 transition-colors"><PlusIcon className="w-4 h-4" /> New Chat</button>
                             </div>
                         )}
@@ -1006,8 +1008,14 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                     <input type="email" value={guestEmail} onChange={e => setGuestEmail(e.target.value)} className="w-full bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-2xl p-4 text-sm font-bold outline-none dark:text-white" placeholder="john@example.com" />
                                 </div>
                             )}
+                            {config.requirePhone && (
+                                <div>
+                                    <label className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Phone Number</label>
+                                    <input type="tel" value={guestPhone} onChange={e => setGuestPhone(e.target.value)} className="w-full bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-2xl p-4 text-sm font-bold outline-none dark:text-white" placeholder="+1 234 567 8900" />
+                                </div>
+                            )}
                         </div>
-                        <button disabled={(config.requireName && !guestName) || (config.requireEmail && !guestEmail) || isTyping} onClick={() => handleStartConversation()} className="mt-auto w-full bg-indigo-600 text-white font-black py-4 rounded-2xl uppercase text-[10px] tracking-[0.2em] shadow-xl active:scale-95 disabled:opacity-50 transition-all flex items-center justify-center gap-2" style={{ backgroundColor: config.headerColor }}>{isTyping && <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>}Start Conversation</button>
+                        <button disabled={(config.requireName && !guestName) || (config.requireEmail && !guestEmail) || (config.requirePhone && !guestPhone) || isTyping} onClick={() => handleStartConversation()} className="mt-auto w-full bg-indigo-600 text-white font-black py-4 rounded-2xl uppercase text-[10px] tracking-[0.2em] shadow-xl active:scale-95 disabled:opacity-50 transition-all flex items-center justify-center gap-2" style={{ backgroundColor: config.headerColor }}>{isTyping && <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>}Start Conversation</button>
                     </div>
                 ) : (
                     activeTab === 'chat' ? (

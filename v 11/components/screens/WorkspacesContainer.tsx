@@ -6,8 +6,9 @@
  */
 
 import React, { Suspense, lazy } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, useQuery } from '@tanstack/react-query';
 import { useWorkspaces, QK } from '../../hooks/useQueries';
+import { supabase } from '../../lib/supabase';
 import { WorkspacesSkeleton } from '../dashboard/skeletons/DashboardSkeletons';
 import type { User, Workspace } from '../../types';
 
@@ -32,6 +33,23 @@ export const WorkspacesContainer: React.FC<WorkspacesContainerProps> = ({
 }) => {
   const qc = useQueryClient();
   const { data: workspaces, isLoading, isError, error } = useWorkspaces(user.id);
+
+  // Separate agent count query — more reliable than Supabase join
+  const wsIds = (workspaces ?? []).map(w => w.id);
+  const { data: agentRows } = useQuery({
+    queryKey: ['agent-counts', wsIds.join('_')],
+    enabled: wsIds.length > 0,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { data } = await supabase.from('agents').select('id, workspace_id').in('workspace_id', wsIds);
+      return data || [];
+    },
+  });
+
+  const workspacesWithCounts: Workspace[] = (workspaces ?? []).map(ws => ({
+    ...ws,
+    agents: (agentRows || []).filter((a: any) => a.workspace_id === ws.id),
+  }));
 
   // Optimistically refresh after a create / delete event from parent
   const invalidate = () => qc.invalidateQueries({ queryKey: QK.workspaces });
@@ -63,7 +81,7 @@ export const WorkspacesContainer: React.FC<WorkspacesContainerProps> = ({
   return (
     <Suspense fallback={<WorkspacesSkeleton />}>
       <WorkspacesScreen
-        workspaces={workspaces ?? []}
+        workspaces={workspacesWithCounts}
         user={user}
         onOpenWorkspace={onOpenWorkspace}
         onNewWorkspace={onNewWorkspace}

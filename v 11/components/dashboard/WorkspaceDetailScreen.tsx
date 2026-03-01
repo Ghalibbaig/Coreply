@@ -34,30 +34,46 @@ interface WorkspaceDetailScreenProps {
     onRenameAgent: (agentId: string, newName: string) => void;
     onUpdateGlobalPlan: (planId: string) => void;
     showToast: (message: string) => void;
+    onInboxTabChange?: (active: boolean) => void;
 }
 
 const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({ 
-    workspace, onOpenAgent, onNewAgent, onBack, onDeleteAgent, onRenameAgent, showToast 
+    workspace, onOpenAgent, onNewAgent, onBack, onDeleteAgent, onRenameAgent, showToast, onInboxTabChange 
 }) => {
     const [activeTab, setActiveTab] = useState<TabName | null>(null);
+
+    useEffect(() => {
+        onInboxTabChange?.(activeTab === 'inbox');
+    }, [activeTab, onInboxTabChange]);
     const [settingsView, setSettingsView] = useState<SettingsViewType>('team');
     const [preSelectedDate, setPreSelectedDate] = useState<Date | null>(null);
     const [preSelectedConversationId, setPreSelectedConversationId] = useState<string | null>(null);
 
-    // Deep-linking support for URL parameters
+    // Deep-linking support for URL parameters — read once then clear so they
+    // don't re-trigger on the next workspace open.
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
         const tabParam = params.get('tab') as TabName;
         const viewParam = params.get('view') as SettingsViewType;
-        
+
+        let didNavigate = false;
+
         if (tabParam && ['agents', 'inbox', 'settings', 'calendar', 'forms', 'tasks', 'contacts', 'automations', 'analytics', 'branding'].includes(tabParam)) {
             setActiveTab(tabParam);
+            didNavigate = true;
         }
-        
+
         if (viewParam && ['team', 'channels', 'llm', 'voice'].includes(viewParam)) {
             setSettingsView(viewParam);
-            // Auto-navigate to settings if view is specified
             setActiveTab('settings');
+            didNavigate = true;
+        }
+
+        // Clear deep-link params from the URL so they don't trigger again
+        // on the next workspace open (avoids "always lands on Team" bug).
+        if (didNavigate) {
+            const clean = window.location.pathname;
+            window.history.replaceState({}, '', clean);
         }
     }, []);
 
@@ -102,7 +118,8 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
 
     return (
         <div className="w-full h-full flex flex-col bg-white dark:bg-[#020617] animate-in fade-in duration-300">
-            <main className="flex-1 overflow-y-auto custom-scrollbar p-6">
+            <main className={`flex-1 ${activeTab === 'inbox' ? 'overflow-hidden p-0' : 'overflow-y-auto custom-scrollbar p-6'}`}>
+                {activeTab !== 'inbox' && (
                 <div className="max-w-6xl mx-auto mb-4">
                     <button
                         onClick={() => {
@@ -127,6 +144,7 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
                         </div>
                     </button>
                 </div>
+                )}
 
                 {!activeTab ? (
                     <div className="max-w-6xl mx-auto">
@@ -154,7 +172,7 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
                         </div>
                     </div>
                 ) : (
-                    <div className="h-full">
+                    <div className={activeTab === 'inbox' ? 'h-full' : 'h-full'}>
                         {renderContent()}
                     </div>
                 )}

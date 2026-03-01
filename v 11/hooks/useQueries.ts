@@ -33,8 +33,9 @@ export function useWorkspaces(userId?: string) {
       const { data, error } = await supabase
         .from('workspaces')
         .select(`
-          id, name, logo_url, accent_color, created_at,
-          workspace_members!inner(user_id, role)
+          id, name, logo_url, accent_color, plan_id, created_at,
+          workspace_members!inner(user_id, role),
+          agents(id)
         `)
         .eq('workspace_members.user_id', userId!)
         .order('created_at', { ascending: false });
@@ -42,6 +43,8 @@ export function useWorkspaces(userId?: string) {
       return (data || []).map((ws: any) => ({
         ...ws,
         color: ws.accent_color || '#6366f1',
+        currentPlanId: ws.plan_id || 'free',
+        agents: ws.agents || [],
       })) as Workspace[];
     },
   });

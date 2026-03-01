@@ -57,6 +57,7 @@ export const InboxContainer: React.FC<InboxContainerProps> = ({
           onBookingClick={onBookingClick}
           brandLabel={brandLabel}
           onBrandClick={onBack}
+          showWorkspaceSelector={true}
         />
       </div>
     </Suspense>

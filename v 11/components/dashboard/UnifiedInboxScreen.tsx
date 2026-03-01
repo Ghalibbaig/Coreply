@@ -9,6 +9,7 @@ import { FacebookIcon } from '../icons/FacebookIcon';
 import { InstagramIcon } from '../icons/InstagramIcon';
 import { VoiceIcon } from '../icons/VoiceIcon';
 import { TikTokIcon } from '../icons/TikTokIcon';
+import { TelegramIcon } from '../icons/TelegramIcon';
 import { SendIcon } from '../icons/SendIcon';
 import { InboxIcon } from '../icons/InboxIcon';
 import { ChevronDownIcon } from '../icons/ChevronDownIcon';
@@ -88,7 +89,7 @@ const SOCIAL_HANDLE_FILTERS: Array<{ label: string; value: string; Icon: React.F
     { label: 'Facebook', value: 'facebook', Icon: FacebookIcon, activeClass: 'bg-[#1877F2] text-white shadow-lg shadow-blue-500/30', inactiveClass: 'bg-white/80 dark:bg-white/[0.03] text-[#1877F2] border border-blue-200 dark:border-blue-500/20', isDefault: true },
     { label: 'Instagram', value: 'instagram', Icon: InstagramIcon, activeClass: 'bg-gradient-to-r from-[#fdf497] via-[#fd5949] via-[#d6249f] to-[#285AEB] text-white shadow-lg shadow-pink-500/30', inactiveClass: 'bg-white/80 dark:bg-white/[0.03] text-[#d6249f] border border-pink-200 dark:border-pink-500/20', isDefault: true },
     { label: 'TikTok', value: 'tiktok', Icon: TikTokIcon, activeClass: 'bg-black text-white shadow-lg shadow-black/30', inactiveClass: 'bg-white/80 dark:bg-white/[0.03] text-black dark:text-white border border-gray-300 dark:border-white/20' },
-    { label: 'Telegram', value: 'telegram', Icon: SendIcon, activeClass: 'bg-[#229ED9] text-white shadow-lg shadow-sky-500/30', inactiveClass: 'bg-white/80 dark:bg-white/[0.03] text-[#229ED9] border border-sky-200 dark:border-sky-500/20' },
+    { label: 'Telegram', value: 'telegram', Icon: TelegramIcon, activeClass: 'bg-[#229ED9] text-white shadow-lg shadow-sky-500/30', inactiveClass: 'bg-white/80 dark:bg-white/[0.03] text-[#229ED9] border border-sky-200 dark:border-sky-500/20' },
     { label: 'FB Comments', value: 'facebook_comments', Icon: FacebookIcon, activeClass: 'bg-blue-600 text-white shadow-lg shadow-blue-500/30', inactiveClass: 'bg-white/80 dark:bg-white/[0.03] text-blue-600 dark:text-blue-300 border border-blue-200 dark:border-blue-500/20' },
     { label: 'IG Comments', value: 'instagram_comments', Icon: InstagramIcon, activeClass: 'bg-fuchsia-600 text-white shadow-lg shadow-fuchsia-500/30', inactiveClass: 'bg-white/80 dark:bg-white/[0.03] text-fuchsia-600 dark:text-fuchsia-300 border border-fuchsia-200 dark:border-fuchsia-500/20' },
     { label: 'Comments', value: 'comments', Icon: MessageSquareIcon, activeClass: 'bg-indigo-500 text-white shadow-lg shadow-indigo-500/30', inactiveClass: 'bg-white/80 dark:bg-white/[0.03] text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/20' },
@@ -98,13 +99,15 @@ const InboxChatMessage: React.FC<{
     message: InboxMessage; 
     onDeleteRequest: (id: string) => void;
     contactAvatar?: string;
-}> = ({ message, onDeleteRequest, contactAvatar }) => {
+    contactName?: string;
+    agentName?: string;
+}> = ({ message, onDeleteRequest, contactAvatar, contactName, agentName }) => {
     const isUser = message.role === 'user';
     const isNote = message.type === 'note';
 
     if (isNote) {
         return (
-            <div className="flex items-center justify-center my-6 px-4 group relative animate-in fade-in zoom-in-95 duration-300">
+            <div className="flex items-center justify-center my-2 px-4 group relative animate-in fade-in zoom-in-95 duration-300">
                 <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-500/20 rounded-xl px-5 py-3 max-w-[85%] text-sm text-yellow-800 dark:text-yellow-200/80 flex items-start gap-3 shadow-sm relative">
                     <NoteIcon className="w-4 h-4 text-yellow-600 dark:text-yellow-500 shrink-0 mt-0.5" />
                     <div>
@@ -127,16 +130,34 @@ const InboxChatMessage: React.FC<{
     }
 
     return (
-         <div className={`flex items-end gap-2 sm:gap-3 my-1 sm:my-1.5 ${isUser ? 'justify-end' : 'justify-start'} animate-in slide-in-from-bottom-2 duration-300 group`}>
+         <div className={`flex items-end gap-2 sm:gap-3 my-0.5 ${isUser ? 'justify-end' : 'justify-start'} animate-in slide-in-from-bottom-2 duration-300 group`}>
             {!isUser && (
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-[9px] sm:text-[10px] font-black bg-gradient-to-br from-indigo-600 to-indigo-700 text-white shadow-lg shrink-0 uppercase ring-2 ring-white/20 dark:ring-[#0F1115]">
-                    AI
+                <div className="flex flex-col items-center gap-0.5 shrink-0">
+                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-[9px] sm:text-[10px] font-black bg-gradient-to-br from-indigo-600 to-indigo-700 text-white shadow-lg uppercase ring-2 ring-white/20 dark:ring-[#0F1115]">
+                        {agentName ? agentName.charAt(0).toUpperCase() : 'AI'}
+                    </div>
                 </div>
             )}
             
             <div className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} max-w-[80%] sm:max-w-[75%] relative`}>
-                <div className={`px-4 sm:px-5 py-3 sm:py-3.5 text-xs sm:text-sm leading-relaxed shadow-lg font-medium relative transition-all ${isUser ? 'bg-gradient-to-br from-indigo-600 to-indigo-700 text-white rounded-[20px] rounded-tr-sm shadow-indigo-500/30' : 'bg-white dark:bg-gradient-to-br dark:from-[#1A1D23] dark:to-[#1F2229] text-gray-900 dark:text-gray-100 border border-gray-100 dark:border-white/10 rounded-[20px] rounded-tl-sm'}`}>
-                    <p className="whitespace-pre-wrap">{message.text}</p>
+                {/* Sender name above bubble */}
+                <span className={`text-[9px] font-black uppercase tracking-wider mb-0.5 px-1 ${isUser ? 'text-indigo-400' : 'text-gray-400'}`}>
+                    {isUser ? (contactName || 'Customer') : (agentName || 'AI Agent')}
+                </span>
+                <div className={`px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm leading-snug shadow-lg font-medium relative transition-all ${isUser ? 'bg-gradient-to-br from-indigo-600 to-indigo-700 text-white rounded-[20px] rounded-tr-sm shadow-indigo-500/30' : 'bg-white dark:bg-gradient-to-br dark:from-[#1A1D23] dark:to-[#1F2229] text-gray-900 dark:text-gray-100 border border-gray-100 dark:border-white/10 rounded-[20px] rounded-tl-sm'}`}>
+                    {message.type === 'file' && /^https?:\/\//.test(message.text) ? (
+                        /\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i.test(message.text) ? (
+                            <img src={message.text} alt="attachment" className="max-w-[220px] rounded-xl object-cover shadow-sm" />
+                        ) : (
+                            <a href={message.text} target="_blank" rel="noreferrer" className="flex items-center gap-2 underline opacity-90 hover:opacity-100 break-all">
+                                <span>📎</span><span className="text-xs">{message.text.split('/').pop()?.split('?')[0] || 'File'}</span>
+                            </a>
+                        )
+                    ) : message.type === 'file' ? (
+                        <p className="whitespace-pre-wrap opacity-80">{message.text}</p>
+                    ) : (
+                        <p className="whitespace-pre-wrap">{message.text}</p>
+                    )}
                     
                     <button 
                         onClick={() => onDeleteRequest(message.id)} 
@@ -151,9 +172,17 @@ const InboxChatMessage: React.FC<{
                 </div>
             </div>
 
-            {isUser && contactAvatar && (
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full overflow-hidden shrink-0 border border-gray-100 dark:border-white/10 shadow-lg">
-                    <img src={contactAvatar} alt="User" className="w-full h-full object-cover" />
+            {isUser && (
+                <div className="flex flex-col items-center gap-0.5 shrink-0">
+                    {contactAvatar ? (
+                        <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full overflow-hidden border border-gray-100 dark:border-white/10 shadow-lg">
+                            <img src={contactAvatar} alt="User" className="w-full h-full object-cover" />
+                        </div>
+                    ) : (
+                        <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-[9px] font-black bg-gradient-to-br from-gray-400 to-gray-500 text-white shadow-lg uppercase ring-2 ring-white/20 dark:ring-[#0F1115]">
+                            {(contactName || 'C').charAt(0).toUpperCase()}
+                        </div>
+                    )}
                 </div>
             )}
         </div>
@@ -213,6 +242,7 @@ interface UnifiedInboxScreenProps {
     onBookingClick?: (date: Date) => void;
     title?: string;
     showWorkspaceIdentity?: boolean;
+    showWorkspaceSelector?: boolean;
     initialConversationId?: string | null;
     onConversationIdReset?: () => void;
     brandLabel?: string;
@@ -224,11 +254,13 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
     onBookingClick, 
     title = "Unified Inbox",
     showWorkspaceIdentity = false,
+    showWorkspaceSelector = false,
     initialConversationId = null,
     onConversationIdReset,
     brandLabel,
     onBrandClick,
 }) => {
+    const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
     const [conversations, setConversations] = useState<InboxConversation[]>([]);
     const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
     const [messageInput, setMessageInput] = useState('');
@@ -237,6 +269,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
     const [isLoading, setIsLoading] = useState(true);
     const [isMessagesLoading, setIsMessagesLoading] = useState(false);
     const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
+    const [currentUserName, setCurrentUserName] = useState<string>('You');
     
     const [recentBookings, setRecentBookings] = useState<any[]>([]);
     const [isStatusMenuOpen, setIsStatusMenuOpen] = useState(false);
@@ -248,7 +281,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
     
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     const [contactHistory, setContactHistory] = useState<any[]>([]);
-    const [activeContactTab, setActiveContactTab] = useState<'history' | 'bookings' | 'notes' | 'timeline'>('history');
+    const [activeContactTab, setActiveContactTab] = useState<'history' | 'bookings' | 'timeline'>('history');
 
     // AI & Filter Features
     const [agents, setAgents] = useState<Agent[]>([]);
@@ -273,6 +306,16 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
     });
 
     // Flush offline queue when we come back online
+    // Fetch current user's display name once on mount
+    useEffect(() => {
+        supabase.auth.getUser().then(({ data: { user } }) => {
+            if (user) {
+                const name = user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'You';
+                setCurrentUserName(name);
+            }
+        });
+    }, []);
+
     const flushOfflineQueue = useCallback(async (queue: typeof offlineQueue) => {
         if (!queue.length) return;
         const remaining: typeof offlineQueue = [];
@@ -342,6 +385,8 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
     const statusMenuRef = useRef<HTMLDivElement>(null);
     const chatScrollRef = useRef<HTMLDivElement>(null);
     const quickReplyRef = useRef<HTMLDivElement>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const avatarInputRef = useRef<HTMLInputElement>(null);
     const relatedConversationIdsRef = useRef<string[]>([]);
     const crmFeedbackTimeoutRef = useRef<number | null>(null);
     // Pagination
@@ -445,6 +490,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
 
             return (data || []).map((c: any) => ({
                 id: c.id,
+                workspaceId: c.workspace_id,
                 contactName: c.contact_name || 'Visitor',
                 contactAvatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${c.contact_name}`,
                 lastMessagePreview: c.last_message_preview || 'New conversation',
@@ -517,10 +563,9 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
         setConversations(prev => prev.map(c => c.id === selectedConversationId ? { ...c, unread: false } : c));
     }, [selectedConversationId]);
 
-    // AUTO-GENERATE AI SUGGESTIONS on conversation open
+    // Clear stale suggestions when switching conversations
     useEffect(() => {
-        if (!selectedConversation || selectedConversation.messages.length === 0 || !selectedConversation.ai_enabled) return;
-        generateAiSuggestions();
+        setAiReplySuggestions([]);
     }, [selectedConversation?.id]);
 
     const generateAiSuggestions = async () => {
@@ -894,6 +939,82 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
         setIsEditingCrm(false);
     };
 
+    const handleDeleteMessage = async () => {
+        if (!messageToDelete || !selectedConversationId) return;
+        setIsDeleting(true);
+        try {
+            await supabase.from('inbox_messages').delete().eq('id', messageToDelete);
+            setConversations(prev => prev.map(c =>
+                c.id === selectedConversationId
+                    ? { ...c, messages: c.messages.filter(m => m.id !== messageToDelete) }
+                    : c
+            ));
+            setMessageToDelete(null);
+        } catch (err) { console.error(err); } finally { setIsDeleting(false); }
+    };
+
+    const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file || !selectedConversation) return;
+        e.target.value = '';
+        // Optimistic local preview
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            const dataUrl = ev.target?.result as string;
+            setConversations(prev => prev.map(c => c.id === selectedConversation.id ? { ...c, contactAvatar: dataUrl } : c));
+        };
+        reader.readAsDataURL(file);
+        // Upload to Supabase storage
+        try {
+            const ext = file.name.split('.').pop() || 'jpg';
+            const path = `avatars/${selectedConversation.id}.${ext}`;
+            const { data: upData, error: upErr } = await supabase.storage.from('inbox-avatars').upload(path, file, { upsert: true, contentType: file.type });
+            if (!upErr && upData) {
+                const { data: urlData } = supabase.storage.from('inbox-avatars').getPublicUrl(path);
+                const publicUrl = urlData.publicUrl;
+                await supabase.from('inbox_conversations').update({ contact_avatar: publicUrl }).eq('id', selectedConversation.id);
+                setConversations(prev => prev.map(c => c.id === selectedConversation.id ? { ...c, contactAvatar: publicUrl } : c));
+            }
+        } catch {}
+    };
+
+    const handleSendFile = async (file: File) => {
+        if (!selectedConversationId) return;
+        try {
+            const ext = file.name.split('.').pop() || 'bin';
+            const path = `${selectedConversationId}/${Date.now()}.${ext}`;
+            const { data: upData, error: upErr } = await supabase.storage.from('inbox-files').upload(path, file, { contentType: file.type });
+            let messageContent: string;
+            if (!upErr && upData) {
+                const { data: urlData } = supabase.storage.from('inbox-files').getPublicUrl(path);
+                messageContent = urlData.publicUrl;
+            } else {
+                // Fallback: just note the filename
+                messageContent = `[Attachment: ${file.name}]`;
+            }
+            const type = 'file';
+            const tempId = `temp-${Date.now()}`;
+            setConversations(prev => prev.map(c =>
+                c.id === selectedConversationId
+                    ? { ...c, messages: [...c.messages, { id: tempId, role: 'agent', text: messageContent, type, timestamp: new Date().toISOString() }] }
+                    : c
+            ));
+            setTimeout(() => { if (chatScrollRef.current) chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight; }, 50);
+            await supabase.from('inbox_messages').insert({ conversation_id: selectedConversationId, role: 'agent', content: messageContent, type });
+            await supabase.from('inbox_conversations').update({ last_message_preview: `📎 ${file.name}` }).eq('id', selectedConversationId);
+        } catch (err) { console.error('File send error', err); }
+    };
+
+    const deleteCrmNote = async (idx: number) => {
+        if (!selectedConversation) return;
+        // Remove by index from the notes string
+        const notesList = (selectedConversation.notes || '').split('\n').filter(Boolean);
+        notesList.splice(idx, 1);
+        const updatedNotes = notesList.join('\n');
+        await supabase.from('inbox_conversations').update({ notes: updatedNotes }).eq('id', selectedConversation.id);
+        setConversations(prev => prev.map(c => c.id === selectedConversation.id ? { ...c, notes: updatedNotes } : c));
+    };
+
     const addCrmNote = async () => {
         if (!crmNoteInput.trim() || !selectedConversation) return;
         // Save as internal note message
@@ -1018,6 +1139,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
 
     const filteredConversations = useMemo(() => {
         const list = conversations.filter(c => {
+            if (showWorkspaceSelector && selectedWorkspaceId && c.workspaceId !== selectedWorkspaceId) return false;
             const matchesSearch = c.contactName.toLowerCase().includes(searchQuery.toLowerCase()) || c.lastMessagePreview.toLowerCase().includes(searchQuery.toLowerCase());
             const matchesStatus = statusFilter === 'All' || c.status === statusFilter;
             const matchesPriority = priorityFilter === 'All' || c.priority === priorityFilter;
@@ -1041,7 +1163,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
         });
 
         return list;
-    }, [conversations, searchQuery, statusFilter, priorityFilter, channelFilter, agentFilter, agents]);
+    }, [conversations, searchQuery, statusFilter, priorityFilter, channelFilter, agentFilter, agents, showWorkspaceSelector, selectedWorkspaceId]);
 
     return (
         <div className="flex flex-col h-full bg-white dark:bg-luxury-950 text-gray-900 dark:text-gray-200 overflow-hidden relative">
@@ -1072,6 +1194,34 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                         </button>
                     )}
                     {!brandLabel && title ? <h2 className="text-sm font-bold tracking-tight mb-1">{title}</h2> : null}
+                    {/* Workspace selector pills — master inbox only */}
+                    {showWorkspaceSelector && workspaces.length > 1 && (
+                        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-0.5">
+                            <button
+                                onClick={() => setSelectedWorkspaceId(null)}
+                                className={`shrink-0 px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wide transition-all ${
+                                    !selectedWorkspaceId
+                                        ? 'bg-indigo-600 text-white shadow shadow-indigo-500/30'
+                                        : 'bg-gray-100 dark:bg-white/5 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
+                                }`}
+                            >
+                                All
+                            </button>
+                            {workspaces.map(ws => (
+                                <button
+                                    key={ws.id}
+                                    onClick={() => setSelectedWorkspaceId(ws.id)}
+                                    className={`shrink-0 px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wide transition-all ${
+                                        selectedWorkspaceId === ws.id
+                                            ? 'bg-indigo-600 text-white shadow shadow-indigo-500/30'
+                                            : 'bg-gray-100 dark:bg-white/5 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
+                                    }`}
+                                >
+                                    {ws.name}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                     {/* Social channel filter row */}
                     <div className="flex items-center gap-1.5">
                         <div className="flex-1 flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-0.5">
@@ -1288,7 +1438,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                             </div>
                             <button onClick={() => setIsCrmOpen(!isCrmOpen)} className={`flex p-1.5 rounded-lg transition-all ${isCrmOpen ? 'text-indigo-500 bg-indigo-50 dark:bg-indigo-500/10' : 'text-gray-400 hover:text-indigo-600'}`}><PanelLeftCloseIcon className={`w-4 h-4 transition-transform ${isCrmOpen ? '' : 'rotate-180'}`} /></button>
                         </header>
-                        <div ref={chatScrollRef} className="flex-1 overflow-y-auto p-3 sm:p-4 bg-white dark:bg-luxury-950 custom-scrollbar scroll-smooth">
+                        <div ref={chatScrollRef} className="flex-1 overflow-y-auto p-2 sm:p-3 bg-white dark:bg-luxury-950 custom-scrollbar scroll-smooth">
                             {/* ── Load older messages ── */}
                             {hasOlderMessages && !isMessagesLoading && (
                                 <div className="flex justify-center mb-4">
@@ -1324,12 +1474,14 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                                 data-index={virtualItem.index}
                                                 ref={msgVirtualizer.measureElement}
                                                 style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${virtualItem.start}px)` }}
-                                                className="pb-2"
+                                                className="pb-0.5"
                                             >
                                                 <InboxChatMessage
                                                     message={msg}
                                                     onDeleteRequest={setMessageToDelete}
                                                     contactAvatar={selectedConversation?.contactAvatar}
+                                                    contactName={selectedConversation?.contactName}
+                                                    agentName={msg.role === 'agent' ? currentUserName : undefined}
                                                 />
                                             </div>
                                         );
@@ -1338,18 +1490,48 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                             )}
                         </div>
                         <div className="px-3 py-2 border-t border-gray-100 dark:border-white/5 shrink-0 bg-white dark:bg-luxury-950">
-                            <div className="border border-gray-200 dark:border-white/10 rounded-xl overflow-hidden">
-                                <div className="flex items-center gap-1 px-2 pt-1.5 pb-1 border-b border-gray-100 dark:border-white/5 bg-gray-50 dark:bg-white/[0.02]">
+                            <input ref={fileInputRef} type="file" accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx" className="hidden" onChange={e => { const file = e.target.files?.[0]; if (file) handleSendFile(file); e.target.value = ''; }} />
+                            <div className="border border-gray-200 dark:border-white/10 rounded-xl">
+                                <div className="flex items-center gap-1 px-2 pt-1.5 pb-1 border-b border-gray-100 dark:border-white/5 bg-gray-50 dark:bg-white/[0.02] rounded-t-xl">
                                     <button onClick={() => setInputMode('reply')} className={`text-[9px] font-bold uppercase px-2.5 py-1 rounded-md transition-all ${inputMode === 'reply' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-500 hover:bg-white dark:hover:bg-white/5'}`}>Message</button>
                                     <button onClick={() => setInputMode('note')} className={`flex items-center gap-1 text-[9px] font-bold uppercase px-2.5 py-1 rounded-md transition-all ${inputMode === 'note' ? 'bg-yellow-500 text-white shadow-sm' : 'text-gray-500 hover:bg-white dark:hover:bg-white/5'}`}><NoteIcon className="w-3 h-3" /> Note</button>
                                 </div>
-                                <div className="flex items-end gap-1.5 px-2 py-1.5">
+                                <div className="flex items-end gap-1.5 px-2 py-1.5 rounded-b-xl">
                                     <textarea value={messageInput} onChange={e => setMessageInput(e.target.value)} onKeyDown={e => { if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(); } }} placeholder={inputMode === 'note' ? "Internal team note..." : "Type your reply..."} className="flex-1 bg-transparent border-none text-sm py-1.5 min-h-[32px] sm:min-h-[56px] max-h-[120px] resize-none outline-none dark:text-white" />
                                     <div className="flex items-center gap-1 shrink-0 pb-0.5">
-                                        <button title="Attach file" className="p-1.5 rounded-lg text-gray-400 hover:text-indigo-500 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors"><PaperclipIcon className="w-4 h-4" /></button>
-                                        {selectedConversation.ai_enabled && aiReplySuggestions.length > 0 && (
-                                            <button onClick={() => { setMessageInput(aiReplySuggestions[0]); }} className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors" title="Use AI suggestion"><BotIcon className="w-4 h-4" /></button>
-                                        )}
+                                        <button title="Attach file" onClick={() => fileInputRef.current?.click()} className="p-1.5 rounded-lg text-gray-400 hover:text-indigo-500 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors"><PaperclipIcon className="w-4 h-4" /></button>
+                                        <div className="relative">
+                                            <button
+                                                onClick={() => {
+                                                    if (aiReplySuggestions.length > 0) {
+                                                        setMessageInput(aiReplySuggestions[0]);
+                                                        setAiReplySuggestions([]);
+                                                    } else {
+                                                        generateAiSuggestions();
+                                                    }
+                                                }}
+                                                disabled={isGeneratingSuggestions}
+                                                className={`p-1.5 rounded-lg transition-colors relative ${isGeneratingSuggestions ? 'text-amber-400 animate-pulse' : aiReplySuggestions.length > 0 ? 'text-amber-500 bg-amber-50 dark:bg-amber-900/20 ring-1 ring-amber-400/40' : 'text-gray-400 hover:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20'}`}
+                                                title={isGeneratingSuggestions ? 'Generating…' : aiReplySuggestions.length > 0 ? 'Use AI suggestion' : 'Suggest reply with AI'}
+                                            >
+                                                <SparklesIcon className="w-4 h-4" />
+                                            </button>
+                                            {aiReplySuggestions.length > 1 && (
+                                                <div className="absolute bottom-full right-0 mb-2 w-72 bg-white dark:bg-[#1A1D23] rounded-2xl shadow-2xl border border-amber-200 dark:border-amber-500/20 z-[120] overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
+                                                    <div className="px-4 py-2.5 border-b border-amber-100 dark:border-amber-500/10 bg-gradient-to-r from-amber-50 to-yellow-50 dark:from-amber-900/20 dark:to-yellow-900/10 flex items-center justify-between">
+                                                        <span className="text-[9px] font-black uppercase tracking-widest text-amber-700 dark:text-amber-400 flex items-center gap-1.5"><SparklesIcon className="w-3 h-3"/>AI Suggestions</span>
+                                                        <button onClick={() => setAiReplySuggestions([])} className="text-amber-500 hover:text-amber-700 text-[9px] font-bold">✕</button>
+                                                    </div>
+                                                    <div className="p-2 space-y-1 max-h-[220px] overflow-y-auto custom-scrollbar">
+                                                        {aiReplySuggestions.map((s, i) => (
+                                                            <button key={i} onClick={() => { setMessageInput(s); setAiReplySuggestions([]); }} className="w-full text-left p-3 rounded-xl hover:bg-amber-50 dark:hover:bg-amber-900/10 transition-all">
+                                                                <p className="text-xs text-gray-800 dark:text-gray-200 leading-snug">{s}</p>
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
                                         <div className="relative" ref={quickReplyRef}>
                                             <button onClick={() => setIsQuickReplyMenuOpen(!isQuickReplyMenuOpen)} className="p-1.5 rounded-lg text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors" title="Quick Replies"><MessageSquareIcon className="w-4 h-4" /></button>
                                             {isQuickReplyMenuOpen && (
@@ -1369,20 +1551,6 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                                             </button>
                                                         ))}
                                                     </div>
-                                                    {selectedConversation.ai_enabled && aiReplySuggestions.length > 0 && (
-                                                        <>
-                                                            <div className="px-4 py-2 border-t border-gray-100 dark:border-white/5 bg-gradient-to-r from-amber-50 to-amber-100/50 dark:from-amber-900/20 dark:to-amber-800/10">
-                                                                <span className="text-[9px] font-black uppercase tracking-widest text-amber-700 dark:text-amber-400">AI Suggestions</span>
-                                                            </div>
-                                                            <div className="max-h-[150px] overflow-y-auto custom-scrollbar p-2 space-y-1">
-                                                                {aiReplySuggestions.map((suggestion, idx) => (
-                                                                    <button key={idx} onClick={() => { setMessageInput(suggestion); setIsQuickReplyMenuOpen(false); }} className="w-full text-left p-3 rounded-xl hover:bg-amber-50 dark:hover:bg-amber-900/10 transition-all">
-                                                                        <div className="text-[9px] text-amber-800 dark:text-amber-200 line-clamp-2">{suggestion}</div>
-                                                                    </button>
-                                                                ))}
-                                                            </div>
-                                                        </>
-                                                    )}
                                                 </div>
                                             )}
                                         </div>
@@ -1406,8 +1574,12 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                             )}
                             <button onClick={() => setIsCrmOpen(false)} className="lg:hidden p-1.5 rounded-md text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5"><CloseIcon className="w-4 h-4" /></button>
                         </div>
-                        <div className="relative mb-2">
+                        <div className="relative mb-2 group/avatar cursor-pointer" onClick={() => avatarInputRef.current?.click()}>
                             <img src={selectedConversation.contactAvatar} className="w-12 xl:w-14 h-12 xl:h-14 rounded-full object-cover shadow ring-2 ring-indigo-500/10" alt="" />
+                            <div className="absolute inset-0 rounded-full bg-black/40 opacity-0 group-hover/avatar:opacity-100 flex items-center justify-center transition-opacity">
+                                <EditIcon className="w-3.5 h-3.5 text-white" />
+                            </div>
+                            <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
                         </div>
                         {isEditingCrm ? (
                             <div className="w-full space-y-2 text-left">
@@ -1459,11 +1631,11 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                     <div className="flex bg-gray-50 dark:bg-white/5 p-1 rounded-t-xl border-b border-gray-100 dark:border-white/5 sticky top-0 z-10">
                         <button onClick={() => setActiveContactTab('history')} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all flex items-center justify-center gap-1 ${activeContactTab === 'history' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}><MessageSquareIcon className="w-3 h-3" /> <span>History</span></button>
                         <button onClick={() => setActiveContactTab('bookings')} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all flex items-center justify-center gap-1 ${activeContactTab === 'bookings' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}><CalendarIcon className="w-3 h-3" /> <span>Bookings</span></button>
-                        <button onClick={() => setActiveContactTab('notes')} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all flex items-center justify-center gap-1 ${activeContactTab === 'notes' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}><NoteIcon className="w-3 h-3" /> <span>Notes</span></button>
                         <button onClick={() => setActiveContactTab('timeline')} title="Message Timeline" className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all flex items-center justify-center gap-1 ${activeContactTab === 'timeline' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}>⏱ <span>Timeline</span></button>
                     </div>
                     <div className="flex-1 overflow-y-auto p-5 space-y-6">
                         {activeContactTab === 'history' && (
+                            <>
                             <div className="space-y-3 animate-in fade-in duration-300">
                                 {contactHistory.map(hist => (
                                     <div key={hist.id} className={`p-3 bg-gray-50 dark:bg-white/5 rounded-xl border transition-all ${hist.id === selectedConversationId ? 'border-indigo-500 shadow-sm' : 'border-transparent'}`}>
@@ -1471,7 +1643,33 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                         <p className="text-xs text-gray-700 dark:text-gray-300 truncate font-medium">{hist.last_message_preview}</p>
                                     </div>
                                 ))}
+                                {contactHistory.length === 0 && <p className="text-center text-[10px] uppercase font-bold text-gray-400 py-4">No Previous Conversations</p>}
                             </div>
+
+                            {/* ── Notes Section ── */}
+                            <div className="space-y-3 pt-4 border-t border-gray-200 dark:border-white/10">
+                                <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest flex items-center gap-1.5"><NoteIcon className="w-3 h-3" /> Notes</p>
+                                <div className="flex gap-2">
+                                    <textarea value={crmNoteInput} onChange={e => setCrmNoteInput(e.target.value)} placeholder="Add a note..." className="flex-1 px-3 py-2 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-xs font-medium text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 resize-none min-h-[56px]" />
+                                </div>
+                                <button onClick={addCrmNote} disabled={!crmNoteInput.trim()} className="w-full bg-indigo-600 text-white text-[10px] font-black uppercase tracking-widest py-2 rounded-lg shadow-lg disabled:opacity-30 transition-all active:scale-95">Add Note</button>
+                                {selectedConversation.notes ? (
+                                    <div className="space-y-2">
+                                        {selectedConversation.notes.split('\n').filter(Boolean).reverse().map((note, idx, arr) => {
+                                            const originalIdx = arr.length - 1 - idx;
+                                            return (
+                                                <div key={idx} className="p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-xl border border-yellow-200 dark:border-yellow-500/20 group/note relative">
+                                                    <p className="text-xs text-yellow-800 dark:text-yellow-200 font-medium whitespace-pre-wrap pr-6">{note}</p>
+                                                    <button onClick={() => deleteCrmNote(originalIdx)} className="absolute top-2 right-2 opacity-0 group-hover/note:opacity-100 p-1 rounded-lg text-yellow-600 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all" title="Delete note"><TrashIcon className="w-3 h-3" /></button>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                ) : (
+                                    <p className="text-center text-[10px] uppercase font-bold text-gray-400 py-2">No Notes Yet</p>
+                                )}
+                            </div>
+                            </>
                         )}
                         {activeContactTab === 'bookings' && (
                             <div className="space-y-4 animate-in fade-in duration-300">
@@ -1482,24 +1680,6 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                     </div>
                                 ))}
                                 {recentBookings.length === 0 && <p className="text-center text-[10px] uppercase font-bold text-gray-400">No Bookings</p>}
-                            </div>
-                        )}
-                        {activeContactTab === 'notes' && (
-                            <div className="space-y-3 animate-in fade-in duration-300">
-                                <div className="flex gap-2">
-                                    <textarea value={crmNoteInput} onChange={e => setCrmNoteInput(e.target.value)} placeholder="Add a note..." className="flex-1 px-3 py-2 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-xs font-medium text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 resize-none min-h-[60px]" />
-                                </div>
-                                <button onClick={addCrmNote} disabled={!crmNoteInput.trim()} className="w-full bg-indigo-600 text-white text-[10px] font-black uppercase tracking-widest py-2 rounded-lg shadow-lg disabled:opacity-30 transition-all active:scale-95">Add Note</button>
-                                {selectedConversation.notes && (
-                                    <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-white/5">
-                                        {selectedConversation.notes.split('\n').filter(Boolean).reverse().map((note, idx) => (
-                                            <div key={idx} className="p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-xl border border-yellow-200 dark:border-yellow-500/20">
-                                                <p className="text-xs text-yellow-800 dark:text-yellow-200 font-medium whitespace-pre-wrap">{note}</p>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                                {!selectedConversation.notes && <p className="text-center text-[10px] uppercase font-bold text-gray-400 pt-4">No Notes Yet</p>}
                             </div>
                         )}
                         {activeContactTab === 'timeline' && (
@@ -1546,6 +1726,20 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                         )}
                     </div>
                 </aside>
+            )}
+
+            {messageToDelete && (
+                <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/80 backdrop-blur-xl p-4 animate-in fade-in duration-200">
+                    <div className="bg-white dark:bg-[#0B0C10] w-full max-w-sm rounded-[32px] shadow-2xl border border-red-500/30 p-8 text-center">
+                        <div className="w-14 h-14 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center mx-auto mb-4 text-red-500"><TrashIcon className="w-6 h-6" /></div>
+                        <h3 className="text-lg font-black text-gray-900 dark:text-white mb-2 uppercase tracking-tight">Delete Message?</h3>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mb-6">This message will be permanently removed.</p>
+                        <div className="flex gap-3">
+                            <button onClick={() => setMessageToDelete(null)} className="flex-1 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest text-gray-500 hover:bg-gray-100 dark:hover:bg-white/5 transition-all">Cancel</button>
+                            <button onClick={handleDeleteMessage} disabled={isDeleting} className="flex-1 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest bg-red-600 hover:bg-red-700 text-white transition-all disabled:opacity-50">{isDeleting ? '...' : 'Delete'}</button>
+                        </div>
+                    </div>
+                </div>
             )}
 
             {conversationToDelete && (

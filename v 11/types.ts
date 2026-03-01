@@ -58,6 +58,7 @@ export interface ChatbotConfig {
   preChatDisclaimer: string;
   requireName: boolean;
   requireEmail: boolean;
+  requirePhone: boolean;
   
   // Navigation Toggles
   enableChat: boolean;
@@ -108,6 +109,7 @@ export interface AgentTemplate {
 
 export interface Agent {
     id: string;
+    workspace_id?: string;
     name: string;
     category: 'Customer Support' | 'Sales Bot' | 'WhatsApp Bot' | 'Website Bot' | 'Custom Bot';
     status: 'Live' | 'Draft' | 'Training';
@@ -137,7 +139,7 @@ export interface Workspace {
 export interface InboxMessage {
     id: string;
     role: 'user' | 'agent' | 'system';
-    type?: 'text' | 'note';
+    type?: 'text' | 'note' | 'file';
     text: string;
     timestamp: string;
 }
@@ -147,6 +149,7 @@ export type TicketStatus = 'New' | 'Open' | 'Pending' | 'Needs Reply' | 'Resolve
 
 export interface InboxConversation {
     id: string;
+    workspaceId?: string;
     contactName: string;
     contactAvatar: string;
     lastMessagePreview: string;

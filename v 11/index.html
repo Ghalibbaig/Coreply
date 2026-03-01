@@ -68,7 +68,11 @@
 
   <!-- PWA: Service Worker Registration + Install Prompt -->
   <script>
-    if ('serviceWorker' in navigator) {
+    // Only register service worker in production (not on localhost)
+    // In development, skip SW to avoid errors when dev server is offline
+    const isDev = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    
+    if ('serviceWorker' in navigator && !isDev) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js').then(reg => {
           console.log('[SW] Registered', reg.scope);
@@ -84,6 +88,16 @@
           });
         }).catch(err => console.warn('[SW] Registration failed:', err));
       });
+    } else if (isDev && 'serviceWorker' in navigator) {
+      // Unregister any existing service workers in development
+      navigator.serviceWorker.getRegistrations().then(registrations => {
+        registrations.forEach(reg => {
+          reg.unregister().then(() => {
+            console.log('[SW] Unregistered in development mode');
+          });
+        });
+      });
+      console.log('[SW] Service worker disabled in development mode (localhost)');
     }
 
     // Capture beforeinstallprompt so React can trigger it on demand

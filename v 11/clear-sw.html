@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clear Service Worker</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 600px;
+      margin: 100px auto;
+      padding: 20px;
+      text-align: center;
+    }
+    .status {
+      padding: 20px;
+      border-radius: 8px;
+      margin: 20px 0;
+    }
+    .loading { background: #fef3c7; color: #92400e; }
+    .success { background: #d1fae5; color: #065f46; }
+    .error { background: #fee2e2; color: #991b1b; }
+    button {
+      background: #3b82f6;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    button:hover { background: #2563eb; }
+  </style>
+</head>
+<body>
+  <h1>🧹 Clear Service Worker</h1>
+  <div id="status" class="status loading">
+    ⏳ Clearing service workers...
+  </div>
+  
+  <script>
+    const statusEl = document.getElementById('status');
+    
+    async function clearServiceWorkers() {
+      try {
+        if (!('serviceWorker' in navigator)) {
+          statusEl.className = 'status error';
+          statusEl.textContent = '❌ Service Workers not supported in this browser';
+          return;
+        }
+
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        
+        if (registrations.length === 0) {
+          statusEl.className = 'status success';
+          statusEl.textContent = '✅ No service workers found (already clean)';
+          setTimeout(() => {
+            window.location.href = '/';
+          }, 2000);
+          return;
+        }
+
+        statusEl.textContent = `🔄 Found ${registrations.length} service worker(s), unregistering...`;
+        
+        for (const registration of registrations) {
+          await registration.unregister();
+          console.log('Unregistered:', registration.scope);
+        }
+
+        // Clear all caches
+        const cacheNames = await caches.keys();
+        for (const cacheName of cacheNames) {
+          await caches.delete(cacheName);
+          console.log('Deleted cache:', cacheName);
+        }
+
+        statusEl.className = 'status success';
+        statusEl.innerHTML = `
+          ✅ Successfully cleared ${registrations.length} service worker(s) and all caches!
+          <br><br>
+          <small>Redirecting to home page in 2 seconds...</small>
+        `;
+
+        setTimeout(() => {
+          window.location.href = '/';
+        }, 2000);
+
+      } catch (error) {
+        statusEl.className = 'status error';
+        statusEl.innerHTML = `
+          ❌ Error: ${error.message}
+          <br><br>
+          <button onclick="location.reload()">Try Again</button>
+        `;
+        console.error('Clear SW error:', error);
+      }
+    }
+
+    // Auto-run on page load
+    clearServiceWorkers();
+  </script>
+</body>
+</html>

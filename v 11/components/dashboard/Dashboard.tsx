@@ -75,6 +75,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
     const [editedWorkspaceName, setEditedWorkspaceName] = useState('');
     const [editedWorkspaceColor, setEditedWorkspaceColor] = useState(PRESET_COLORS[0]);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isWorkspaceInboxActive, setIsWorkspaceInboxActive] = useState(false);
     const notifiedMessageIdsRef = useRef<Set<string>>(new Set());
     const [inboxUnreadCount, setInboxUnreadCount] = useState(0);
     const [soundEnabled, setSoundEnabled] = useState<boolean>(() => localStorage.getItem('notif_sound') !== 'false');
@@ -365,6 +366,27 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         finally { setIsSubmitting(false); }
     };
 
+    const handleDeleteWorkspace = async (ws: Workspace) => {
+        if (!window.confirm(`Delete "${ws.name}"? This cannot be undone.`)) return;
+        setIsSubmitting(true);
+        try {
+            // Delete agents first
+            const agentIds = (ws.agents || []).map(a => a.id);
+            if (agentIds.length > 0) {
+                await supabase.from('agents').delete().in('id', agentIds);
+            }
+            const { error } = await supabase.from('workspaces').delete().eq('id', ws.id);
+            if (error) throw error;
+            showToast(`"${ws.name}" deleted.`);
+            fetchDashboardData();
+            queryClient.invalidateQueries({ queryKey: QK.workspaces });
+        } catch (e: any) {
+            showToast(`Delete failed: ${e.message}`);
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
     const confirmDeleteAgent = async () => {
         if (!agentToDelete) return;
         const agentId = agentToDelete;
@@ -456,12 +478,13 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                 workspace={ws} 
                 onOpenAgent={(id) => { setSelectedAgentId(id); setWorkspaceScreen('builder'); }} 
                 onNewAgent={() => handleCreateAgent(ws.id)} 
-                onBack={() => setWorkspaceScreen('list')} 
+                onBack={() => { setWorkspaceScreen('list'); setIsWorkspaceInboxActive(false); }} 
                 onUpdateWorkspace={() => {}} 
                 onDeleteAgent={(id) => setAgentToDelete(id)} 
                 onRenameAgent={handleRenameAgent} 
                 onUpdateGlobalPlan={() => {}} 
-                showToast={showToast} 
+                showToast={showToast}
+                onInboxTabChange={setIsWorkspaceInboxActive}
             />;
         }
 
@@ -499,7 +522,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                             setEditedWorkspaceName(ws.name);
                             setEditedWorkspaceColor(ws.color || PRESET_COLORS[0]);
                         }}
-                        onDeleteWorkspace={() => {}}
+                        onDeleteWorkspace={(ws) => handleDeleteWorkspace(ws)}
                         showToast={showToast}
                     />;
         }
@@ -513,7 +536,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         <div className="fixed inset-0 bg-white dark:bg-[#020617] flex flex-col overflow-hidden text-gray-900 dark:text-gray-100 transition-colors duration-300">
              <Toast message={toastMessage} isVisible={isToastVisible} onClose={() => setIsToastVisible(false)} />
              {/* ── Slim top navigation bar — hidden inside inbox ── */}
-             <header className={`shrink-0 flex items-center justify-between px-3 border-b border-gray-100 dark:border-white/5 bg-white dark:bg-[#0A0B0F] z-50 ${mainView === 'inbox' ? 'hidden' : 'h-10'}`}>
+             <header className={`shrink-0 flex items-center justify-between px-3 border-b border-gray-100 dark:border-white/5 bg-white dark:bg-[#0A0B0F] z-50 ${(mainView === 'inbox' || isWorkspaceInboxActive) ? 'hidden' : 'h-10'}`}>
                  {/* Left: logo */}
                  <button onClick={() => handleSetActiveView('workspaces')} className="w-7 h-7 bg-indigo-600 rounded-lg flex items-center justify-center shadow shrink-0">
                      <span className="font-black text-sm text-white leading-none">C</span>
@@ -532,9 +555,6 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                          >
                              <Icon className="w-3.5 h-3.5 shrink-0" />
                              <span className="hidden sm:inline">{label}</span>
-                             {view === 'inbox' && inboxUnreadCount > 0 && (
-                                 <span className="ml-0.5 min-w-[16px] h-4 bg-red-500 text-white text-[8px] font-bold rounded-full flex items-center justify-center px-1">{inboxUnreadCount > 9 ? '9+' : inboxUnreadCount}</span>
-                             )}
                          </button>
                      ))}
                  </nav>

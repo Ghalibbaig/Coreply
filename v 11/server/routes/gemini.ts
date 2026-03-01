@@ -9,6 +9,8 @@ import {
 } from '../middleware/auth.js';
 import { geminiLimiter, checkPlanLimits, checkUsageQuota } from '../middleware/rateLimiter.js';
 import { UniversalLLMAdapter } from '../adapters/llmAdapter.js';
+import { LLMKeyManager } from '../services/llmKeyManager.js';
+import { AgentService } from '../services/AgentService.js';
 
 const router = Router();
 
@@ -140,20 +142,26 @@ router.post(
   async (req: Request, res: Response) => {
     try {
       const supabase = getSupabase();
-      const { message, conversationHistory = [], session_id } = req.body;
+      const { message, conversationHistory = [], session_id, sandbox } = req.body;
 
       if (!message || message.trim().length === 0) {
         return res.status(400).json({ error: 'Message cannot be empty' });
       }
 
-      // Get agent config for system prompt
-      const { data: agent, error: agentError } = await supabase
-        .from('agents')
-        .select('config')
-        .eq('id', req.agent_id)
-        .single();
+      // Sandbox mode: return synthetic response without calling the LLM
+      if (sandbox === true) {
+        return res.json({
+          success: true,
+          response: `[SANDBOX] Echo: ${message}`,
+          provider: 'sandbox',
+          model: 'mock',
+          tokens_used: 0,
+        });
+      }
 
-      if (agentError || !agent) {
+      // Get agent config — uses in-memory TTL cache (AgentService)
+      const agent = await AgentService.getConfig(req.agent_id!);
+      if (!agent) {
         return res.status(404).json({ error: 'Agent not found' });
       }
 
@@ -195,21 +203,22 @@ router.post(
         }
       }
 
-      // Log usage
+      // Log usage — cost_credits derived from actual token count (1 credit per 1 000 tokens)
+      const tokensUsed = aiResponse.usage?.totalTokens;
       await logUsage({
         workspace_id: req.workspace_id!,
         user_id: req.user!.id,
         agent_id: req.agent_id!,
         action: 'gemini_chat',
         status: 'success',
-        cost_credits: 1,
+        cost_credits: tokensUsed ? Math.ceil(tokensUsed / 1000) : 1,
         metadata: {
           session_id,
           provider: aiResponse.provider,
           model: aiResponse.model,
           message_length: message.length,
           response_length: responseText.length,
-          tokens: aiResponse.usage?.totalTokens
+          tokens_used: tokensUsed,
         },
       });
 
@@ -299,6 +308,96 @@ router.get(
     } catch (error: any) {
       console.error('Usage retrieval error:', error);
       res.status(500).json({ error: error.message });
+    }
+  }
+);
+
+/**
+ * POST /api/gemini/ai/enhance-prompt
+ * Server-side prompt enhancement — replaces direct frontend GoogleGenAI call
+ * Requires auth; uses workspace's configured LLM provider
+ */
+router.post(
+  '/ai/enhance-prompt',
+  geminiLimiter,
+  verifyAuth,
+  async (req: Request, res: Response) => {
+    try {
+      const { systemPrompt } = req.body;
+      if (!systemPrompt || !systemPrompt.trim()) {
+        return res.status(400).json({ error: 'systemPrompt is required' });
+      }
+
+      const aiResponse = await UniversalLLMAdapter.chat(
+        req.workspace_id!,
+        [
+          {
+            role: 'user',
+            content: `Rewrite the following system prompt for an AI assistant to be more professional, detailed, and robust. Maintain the core intent but improve clarity and persona instructions:\n\n"${systemPrompt}"`
+          }
+        ],
+        'You are an expert AI prompt engineer.'
+      );
+
+      res.json({ success: true, enhancedPrompt: aiResponse.content.trim() });
+    } catch (error: any) {
+      console.error('enhance-prompt error:', error);
+      res.status(500).json({ error: 'Failed to enhance prompt', details: error.message });
+    }
+  }
+);
+
+/**
+ * POST /api/gemini/ai/preview-voice
+ * Server-side TTS preview using Gemini — replaces direct frontend GoogleGenAI call
+ * Requires workspace Gemini API key; returns base64 audio PCM data
+ */
+router.post(
+  '/ai/preview-voice',
+  geminiLimiter,
+  verifyAuth,
+  async (req: Request, res: Response) => {
+    try {
+      const { voiceName, text } = req.body;
+      if (!voiceName) return res.status(400).json({ error: 'voiceName is required' });
+
+      const llmConfig = await LLMKeyManager.getAPIKey(req.workspace_id!, 'google');
+      if (!llmConfig) {
+        return res.status(400).json({ error: 'No Google API key configured. Please add one in Settings → AI Model.' });
+      }
+
+      const previewText = text || `Hello! I am ${voiceName}, your AI assistant. I am ready to help your customers.`;
+
+      const ttsRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${llmConfig.apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: previewText }] }],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
+            }
+          })
+        }
+      );
+
+      if (!ttsRes.ok) {
+        const errBody: any = await ttsRes.json().catch(() => ({}));
+        return res.status(502).json({ error: 'TTS API error', details: errBody?.error?.message || ttsRes.statusText });
+      }
+
+      const ttsData: any = await ttsRes.json();
+      const base64Audio = ttsData?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+      if (!base64Audio) {
+        return res.status(500).json({ error: 'No audio data returned by TTS API' });
+      }
+
+      res.json({ success: true, audioData: base64Audio });
+    } catch (error: any) {
+      console.error('preview-voice error:', error);
+      res.status(500).json({ error: 'Failed to generate voice preview', details: error.message });
     }
   }
 );
