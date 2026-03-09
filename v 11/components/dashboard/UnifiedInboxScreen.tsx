@@ -886,11 +886,17 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
     const handleDeleteConversation = async (id: string) => {
         setIsDeleting(true);
         try {
-            await Promise.all([
+            const [messagesDelete, eventsDelete] = await Promise.all([
                 supabase.from('inbox_messages').delete().eq('conversation_id', id),
                 supabase.from('calendar_events').delete().eq('conversation_id', id)
             ]);
-            await supabase.from('inbox_conversations').delete().eq('id', id);
+
+            if (messagesDelete.error) throw messagesDelete.error;
+            if (eventsDelete.error) throw eventsDelete.error;
+
+            const conversationDelete = await supabase.from('inbox_conversations').delete().eq('id', id);
+            if (conversationDelete.error) throw conversationDelete.error;
+
             setConversations(prev => prev.filter(c => c.id !== id));
             setSelectedConversationIds(prev => {
                 if (!prev.has(id)) return prev;
@@ -900,7 +906,10 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
             });
             if (selectedConversationId === id) setSelectedConversationId(null);
             setConversationToDelete(null);
-        } catch (err) {} finally { setIsDeleting(false); }
+            await queryClient.invalidateQueries({ queryKey: ['inbox-conversations', workspaceIdsKey] });
+        } catch (err) {
+            console.error('Failed to delete conversation:', err);
+        } finally { setIsDeleting(false); }
     };
 
     const toggleAiForChat = async (enabled: boolean) => {
@@ -966,13 +975,16 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
         if (!messageToDelete || !selectedConversationId) return;
         setIsDeleting(true);
         try {
-            await supabase.from('inbox_messages').delete().eq('id', messageToDelete);
+            const messageDelete = await supabase.from('inbox_messages').delete().eq('id', messageToDelete);
+            if (messageDelete.error) throw messageDelete.error;
+
             setConversations(prev => prev.map(c =>
                 c.id === selectedConversationId
                     ? { ...c, messages: c.messages.filter(m => m.id !== messageToDelete) }
                     : c
             ));
             setMessageToDelete(null);
+            await queryClient.invalidateQueries({ queryKey: ['inbox-conversations', workspaceIdsKey] });
         } catch (err) { console.error(err); } finally { setIsDeleting(false); }
     };
 
@@ -993,13 +1005,16 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
         setIsDeleting(true);
         try {
             const idsToDelete = Array.from(selectedIds);
-            await supabase.from('inbox_messages').delete().in('id', idsToDelete);
+            const messagesDelete = await supabase.from('inbox_messages').delete().in('id', idsToDelete);
+            if (messagesDelete.error) throw messagesDelete.error;
+
             setConversations(prev => prev.map(c =>
                 c.id === selectedConversationId
                     ? { ...c, messages: c.messages.filter(m => !selectedIds.has(m.id)) }
                     : c
             ));
             setSelectedIds(new Set());
+            await queryClient.invalidateQueries({ queryKey: ['inbox-conversations', workspaceIdsKey] });
         } catch (err) { console.error(err); } finally { setIsDeleting(false); }
     };
 
@@ -1261,11 +1276,15 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
         setIsDeleting(true);
         try {
             const idsToDelete = Array.from(selectedConversationIds);
-            await Promise.all([
+            const [messagesDelete, eventsDelete, conversationsDelete] = await Promise.all([
                 supabase.from('inbox_messages').delete().in('conversation_id', idsToDelete),
                 supabase.from('calendar_events').delete().in('conversation_id', idsToDelete),
                 supabase.from('inbox_conversations').delete().in('id', idsToDelete)
             ]);
+
+            if (messagesDelete.error) throw messagesDelete.error;
+            if (eventsDelete.error) throw eventsDelete.error;
+            if (conversationsDelete.error) throw conversationsDelete.error;
 
             setConversations(prev => prev.filter(c => !selectedConversationIds.has(c.id)));
             if (selectedConversationId && selectedConversationIds.has(selectedConversationId)) {
@@ -1273,6 +1292,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
             }
             setSelectedConversationIds(new Set());
             setIsConversationSelectMode(false);
+            await queryClient.invalidateQueries({ queryKey: ['inbox-conversations', workspaceIdsKey] });
         } catch (err) {
             console.error('Failed to bulk delete conversations:', err);
         } finally {

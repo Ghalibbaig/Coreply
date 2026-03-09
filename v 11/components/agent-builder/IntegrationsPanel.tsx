@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { GoogleIcon } from '../icons/GoogleIcon';
 import { ShopifyIcon } from '../icons/ShopifyIcon';
 import { WooCommerceIcon } from '../icons/WooCommerceIcon';
@@ -194,6 +194,44 @@ const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast }) => {
     const [selectedIntegration, setSelectedIntegration] = useState<IntegrationDefinition | null>(null);
     const [formValues, setFormValues] = useState<Record<string, string>>({});
     const [isSaving, setIsSaving] = useState(false);
+    const [isOAuthConnecting, setIsOAuthConnecting] = useState(false);
+
+    useEffect(() => {
+        const onMessage = (event: MessageEvent) => {
+            if (event.origin !== window.location.origin) return;
+            const data = event.data as any;
+            if (!data || data.type !== 'meta_oauth_result') return;
+            if (!data.success || !data.integrationId || !data.credentials) return;
+
+            const integrationId = data.integrationId as string;
+            const nextIntegrations = Array.from(new Set([...config.activeIntegrations, integrationId]));
+            const nextConfig = {
+                ...config.integrationConfig,
+                [integrationId]: {
+                    ...data.credentials,
+                    _securelyStored: true,
+                    connected: true,
+                },
+            };
+
+            setConfig(prev => ({
+                ...prev,
+                activeIntegrations: nextIntegrations,
+                integrationConfig: nextConfig,
+            }));
+
+            if (selectedIntegration?.id === integrationId) {
+                setFormValues(data.credentials);
+                setSelectedIntegration(null);
+            }
+
+            setIsOAuthConnecting(false);
+            showToast(`${integrationId === 'facebook' ? 'Facebook Messenger' : 'Instagram Messaging'} connected via Meta OAuth`);
+        };
+
+        window.addEventListener('message', onMessage);
+        return () => window.removeEventListener('message', onMessage);
+    }, [config.activeIntegrations, config.integrationConfig, selectedIntegration?.id, setConfig, showToast]);
 
     const handleIntegrationClick = (integration: IntegrationDefinition) => {
         const isConnected = config.activeIntegrations.includes(integration.id);
@@ -227,6 +265,34 @@ const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast }) => {
             // Open setup modal, preload existing values if any
             setFormValues(config.integrationConfig[integration.id] || {});
             setSelectedIntegration(integration);
+        }
+    };
+
+    const handleMetaOAuthConnect = async (provider: 'facebook' | 'instagram') => {
+        try {
+            setIsOAuthConnecting(true);
+            const { data: { session } } = await supabase.auth.getSession();
+            const token = session?.access_token;
+            if (!token) {
+                showToast('Please sign in again to connect Meta channels');
+                setIsOAuthConnecting(false);
+                return;
+            }
+
+            const popupUrl = `/api/channels/oauth/meta/start?provider=${provider}&token=${encodeURIComponent(token)}`;
+            const width = 640;
+            const height = 760;
+            const left = Math.max(0, Math.round((window.screen.width - width) / 2));
+            const top = Math.max(0, Math.round((window.screen.height - height) / 2));
+            window.open(
+                popupUrl,
+                'meta_oauth_connect',
+                `popup=yes,width=${width},height=${height},left=${left},top=${top}`
+            );
+        } catch (err) {
+            console.error('Failed to start Meta OAuth', err);
+            setIsOAuthConnecting(false);
+            showToast('Could not start Meta OAuth. Please use manual credentials below.');
         }
     };
 
@@ -361,6 +427,21 @@ const handleConfirmConnection = async (e: React.FormEvent) => {
                                     ))}
                                 </ol>
                             </div>
+
+                            {(selectedIntegration.id === 'facebook' || selectedIntegration.id === 'instagram') && (
+                                <div className="mb-8 rounded-2xl border border-blue-200/70 dark:border-blue-500/20 bg-blue-50/70 dark:bg-blue-900/10 p-4">
+                                    <p className="text-[11px] font-black uppercase tracking-wider text-blue-700 dark:text-blue-300 mb-3">Quick Connect</p>
+                                    <p className="text-sm text-blue-800/90 dark:text-blue-200/90 mb-4">Authenticate directly with Meta and auto-fill credentials securely.</p>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleMetaOAuthConnect(selectedIntegration.id as 'facebook' | 'instagram')}
+                                        disabled={isOAuthConnecting}
+                                        className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-black uppercase tracking-wider hover:bg-blue-700 disabled:opacity-60"
+                                    >
+                                        {isOAuthConnecting ? 'Opening Meta Login...' : 'Connect with Facebook'}
+                                    </button>
+                                </div>
+                            )}
 
                             <form id="integration-form" onSubmit={handleConfirmConnection} className="space-y-5">
                                 <h4 className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest mb-2 flex items-center gap-2">

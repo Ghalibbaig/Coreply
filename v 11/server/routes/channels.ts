@@ -1,10 +1,32 @@
 import express, { Request, Response, Router } from 'express';
+import crypto from 'crypto';
 import { ChannelKeyManager, type ChannelType, type ChannelCredentials } from '../services/channelKeyManager.js';
 import { MessagingAdapter, type MessagePayload } from '../adapters/messagingAdapter.js';
 import { verifyAuth } from '../middleware/auth.js';
-import { supabase } from '../lib/supabase.js';
+import { getSupabase, supabase } from '../lib/supabase.js';
 
 const router: Router = express.Router();
+
+type MetaProvider = 'facebook' | 'instagram';
+
+interface MetaOAuthState {
+  userId: string;
+  workspaceId: string;
+  provider: MetaProvider;
+  createdAt: number;
+}
+
+const META_OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
+const metaOAuthState = new Map<string, MetaOAuthState>();
+
+function cleanupMetaOAuthState() {
+  const now = Date.now();
+  for (const [key, value] of metaOAuthState.entries()) {
+    if (now - value.createdAt > META_OAUTH_STATE_TTL_MS) {
+      metaOAuthState.delete(key);
+    }
+  }
+}
 
 // ============================================================================
 // CHANNEL CONFIGURATION ENDPOINTS
@@ -281,6 +303,225 @@ router.post('/send', verifyAuth, async (req: Request, res: Response) => {
       error: 'Failed to send message',
       details: error instanceof Error ? error.message : 'Unknown error'
     });
+  }
+});
+
+// ============================================================================
+// META OAUTH QUICK CONNECT (FACEBOOK / INSTAGRAM)
+// ============================================================================
+
+router.get('/oauth/meta/start', async (req: Request, res: Response) => {
+  try {
+    cleanupMetaOAuthState();
+
+    const provider = req.query.provider as MetaProvider;
+    const token = req.query.token as string;
+
+    if (!provider || !['facebook', 'instagram'].includes(provider)) {
+      return res.status(400).json({ error: 'Invalid provider' });
+    }
+
+    if (!token) {
+      return res.status(401).json({ error: 'Missing token' });
+    }
+
+    const appId = process.env.META_APP_ID;
+    const appSecret = process.env.META_APP_SECRET;
+    const baseUrl = process.env.BASE_URL;
+
+    if (!appId || !appSecret || !baseUrl) {
+      return res.status(500).json({ error: 'Missing META_APP_ID, META_APP_SECRET, or BASE_URL' });
+    }
+
+    const sb = getSupabase();
+    const { data: userData, error: userErr } = await sb.auth.getUser(token);
+    if (userErr || !userData.user) {
+      return res.status(401).json({ error: 'Invalid or expired token' });
+    }
+
+    const requestedWorkspaceId = req.query.workspace_id as string | undefined;
+    let workspaceId = requestedWorkspaceId || '';
+
+    if (requestedWorkspaceId) {
+      const { data: membership, error: memberErr } = await sb
+        .from('workspace_members')
+        .select('workspace_id')
+        .eq('user_id', userData.user.id)
+        .eq('workspace_id', requestedWorkspaceId)
+        .maybeSingle();
+
+      if (memberErr || !membership) {
+        return res.status(403).json({ error: 'No access to requested workspace' });
+      }
+      workspaceId = membership.workspace_id;
+    } else {
+      const { data: membership, error: memberErr } = await sb
+        .from('workspace_members')
+        .select('workspace_id')
+        .eq('user_id', userData.user.id)
+        .limit(1)
+        .maybeSingle();
+
+      if (memberErr || !membership) {
+        return res.status(403).json({ error: 'Workspace not found' });
+      }
+      workspaceId = membership.workspace_id;
+    }
+
+    const state = crypto.randomBytes(24).toString('hex');
+    metaOAuthState.set(state, {
+      userId: userData.user.id,
+      workspaceId,
+      provider,
+      createdAt: Date.now(),
+    });
+
+    const redirectUri = `${baseUrl}/api/channels/oauth/meta/callback`;
+    const scopes = provider === 'instagram'
+      ? 'pages_show_list,pages_manage_metadata,pages_read_engagement,instagram_basic,instagram_manage_messages,business_management'
+      : 'pages_show_list,pages_manage_metadata,pages_messaging,business_management';
+
+    const params = new URLSearchParams({
+      client_id: appId,
+      redirect_uri: redirectUri,
+      state,
+      response_type: 'code',
+      scope: scopes,
+    });
+
+    return res.redirect(`https://www.facebook.com/v18.0/dialog/oauth?${params.toString()}`);
+  } catch (error) {
+    console.error('Meta OAuth start error:', error);
+    return res.status(500).json({ error: 'Failed to start Meta OAuth' });
+  }
+});
+
+router.get('/oauth/meta/callback', async (req: Request, res: Response) => {
+  try {
+    cleanupMetaOAuthState();
+
+    const code = req.query.code as string;
+    const state = req.query.state as string;
+
+    if (!code || !state) {
+      return res.status(400).send('Missing code or state');
+    }
+
+    const stateData = metaOAuthState.get(state);
+    metaOAuthState.delete(state);
+
+    if (!stateData) {
+      return res.status(400).send('OAuth state expired or invalid');
+    }
+
+    const appId = process.env.META_APP_ID;
+    const appSecret = process.env.META_APP_SECRET;
+    const baseUrl = process.env.BASE_URL;
+
+    if (!appId || !appSecret || !baseUrl) {
+      return res.status(500).send('Server missing Meta OAuth env variables');
+    }
+
+    const redirectUri = `${baseUrl}/api/channels/oauth/meta/callback`;
+
+    const tokenParams = new URLSearchParams({
+      client_id: appId,
+      redirect_uri: redirectUri,
+      client_secret: appSecret,
+      code,
+    });
+
+    const tokenResp = await fetch(`https://graph.facebook.com/v18.0/oauth/access_token?${tokenParams.toString()}`);
+    const tokenData = await tokenResp.json() as { access_token?: string; error?: { message?: string } };
+
+    if (!tokenResp.ok || !tokenData.access_token) {
+      return res.status(400).send(tokenData.error?.message || 'Failed to exchange OAuth code');
+    }
+
+    const userToken = tokenData.access_token;
+    const pagesResp = await fetch(`https://graph.facebook.com/v18.0/me/accounts?fields=id,name,access_token,instagram_business_account&access_token=${encodeURIComponent(userToken)}`);
+    const pagesData = await pagesResp.json() as { data?: Array<{ id: string; name: string; access_token: string; instagram_business_account?: { id: string } }>; error?: { message?: string } };
+
+    if (!pagesResp.ok || !pagesData.data || pagesData.data.length === 0) {
+      return res.status(400).send(pagesData.error?.message || 'No Facebook Pages found for this account');
+    }
+
+    const selectedPage = stateData.provider === 'instagram'
+      ? pagesData.data.find((p) => Boolean(p.instagram_business_account?.id))
+      : pagesData.data[0];
+
+    if (!selectedPage) {
+      return res.status(400).send('No Instagram-enabled Facebook Page found');
+    }
+
+    const verifyToken = crypto.randomBytes(18).toString('hex');
+
+    if (stateData.provider === 'facebook') {
+      await ChannelKeyManager.saveChannelConfig(
+        stateData.workspaceId,
+        'facebook_messenger',
+        'Facebook Messenger',
+        {
+          page_access_token: selectedPage.access_token,
+          app_id: appId,
+          app_secret: appSecret,
+          page_id: selectedPage.id,
+          verify_token: verifyToken,
+        }
+      );
+    } else {
+      await ChannelKeyManager.saveChannelConfig(
+        stateData.workspaceId,
+        'instagram_messaging',
+        'Instagram Messaging',
+        {
+          page_access_token: selectedPage.access_token,
+          instagram_account_id: selectedPage.instagram_business_account!.id,
+          page_id: selectedPage.id,
+        }
+      );
+    }
+
+    const channelId = stateData.provider;
+    const resultPayload = JSON.stringify({
+      type: 'meta_oauth_result',
+      provider: stateData.provider,
+      success: true,
+      credentials: stateData.provider === 'facebook'
+        ? {
+            page_access_token: selectedPage.access_token,
+            app_id: appId,
+            app_secret: appSecret,
+            page_id: selectedPage.id,
+            verify_token: verifyToken,
+          }
+        : {
+            page_access_token: selectedPage.access_token,
+            instagram_account_id: selectedPage.instagram_business_account!.id,
+            page_id: selectedPage.id,
+          },
+      integrationId: channelId,
+    });
+
+    return res.send(`<!doctype html>
+<html>
+  <body style="font-family: Arial, sans-serif; padding: 24px;">
+    <h2>Connected successfully</h2>
+    <p>You can close this window.</p>
+    <script>
+      (function () {
+        var payload = ${resultPayload};
+        if (window.opener) {
+          window.opener.postMessage(payload, window.location.origin);
+        }
+        setTimeout(function () { window.close(); }, 200);
+      })();
+    </script>
+  </body>
+</html>`);
+  } catch (error) {
+    console.error('Meta OAuth callback error:', error);
+    return res.status(500).send('Failed to complete Meta OAuth');
   }
 });
 
