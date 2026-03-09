@@ -141,26 +141,6 @@ const DEFAULT_HANDLE_FIELDS = {
     imapHost: '',
 } as const;
 
-// Maps builder handle keys → server channel_type strings
-const CHANNEL_TYPE_MAP: Record<string, string> = {
-    whatsapp:  'whatsapp_business_api',
-    facebook:  'facebook_messenger',
-    instagram: 'instagram_messaging',
-    telegram:  'telegram_bot',
-    email:     'email_smtp',
-    tiktok:    'tiktok',
-};
-
-// Credential field keys per channel (used for API validation + secure save)
-const CHANNEL_CRED_KEYS: Record<string, string[]> = {
-    whatsapp:  ['phoneNumberId', 'accessToken', 'webhookVerifyToken'],
-    facebook:  ['pageId', 'pageAccessToken', 'appSecret'],
-    instagram: ['instagramBusinessId', 'accessToken', 'appSecret'],
-    tiktok:    ['appId', 'appSecret', 'webhookSecret'],
-    telegram:  ['botToken', 'botUsername', 'webhookSecret'],
-    email:     ['smtpHost', 'smtpPort', 'smtpUser', 'smtpPassword', 'imapHost'],
-};
-
 const AccordionSection: React.FC<{ title: string, children: React.ReactNode, icon?: React.ReactNode, defaultOpen?: boolean }> = ({ title, children, icon, defaultOpen = false }) => {
     const [isOpen, setIsOpen] = useState(defaultOpen);
     return (
@@ -488,96 +468,8 @@ const WebDesigner: React.FC = () => {
     );
 };
 
-const ModuleSettings: React.FC<{ workspaceId?: string; showToast?: (msg: string) => void }> = ({ workspaceId, showToast }) => {
+const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
     const { config, setConfig } = useConfig();
-    const [testStates, setTestStates] = React.useState<Record<string, 'idle' | 'testing' | 'ok' | 'fail'>>({});
-    const [saveStates, setSaveStates] = React.useState<Record<string, 'idle' | 'saving' | 'saved' | 'error'>>({});
-
-    const runTestConnection = async (handleKey: string) => {
-        setTestStates(prev => ({ ...prev, [handleKey]: 'testing' }));
-        const hConfig = (config.integrationConfig?.[handleKey] || {}) as Record<string, unknown>;
-        const credKeys = CHANNEL_CRED_KEYS[handleKey] || [];
-        const credentials: Record<string, string> = {};
-        for (const k of credKeys) {
-            const v = hConfig[k];
-            if (typeof v === 'string' && v.trim()) credentials[k] = v;
-        }
-        if (Object.keys(credentials).length === 0) {
-            setTestStates(prev => ({ ...prev, [handleKey]: 'fail' }));
-            setTimeout(() => setTestStates(prev => ({ ...prev, [handleKey]: 'idle' })), 3500);
-            return;
-        }
-        try {
-            const { data: { session } } = await supabase.auth.getSession();
-            const resp = await fetch('/api/channels/validate', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-                },
-                body: JSON.stringify({ channel_type: CHANNEL_TYPE_MAP[handleKey] ?? handleKey, credentials }),
-            });
-            const result = await resp.json();
-            setTestStates(prev => ({ ...prev, [handleKey]: result.valid ? 'ok' : 'fail' }));
-        } catch (err: any) {
-            setTestStates(prev => ({ ...prev, [handleKey]: 'fail' }));
-            showToast?.(`Test failed: ${err?.message || 'Connection error'}`);
-        }
-        setTimeout(() => setTestStates(prev => ({ ...prev, [handleKey]: 'idle' })), 3500);
-    };
-
-    const saveChannelCreds = async (handleKey: string, handleLabel: string) => {
-        setSaveStates(prev => ({ ...prev, [handleKey]: 'saving' }));
-        const hConfig = (config.integrationConfig?.[handleKey] || {}) as Record<string, unknown>;
-        const credKeys = CHANNEL_CRED_KEYS[handleKey] || [];
-        const credentials: Record<string, string> = {};
-        for (const k of credKeys) {
-            const v = hConfig[k];
-            if (typeof v === 'string' && v.trim()) credentials[k] = v;
-        }
-        if (Object.keys(credentials).length === 0) {
-            setSaveStates(prev => ({ ...prev, [handleKey]: 'error' }));
-            setTimeout(() => setSaveStates(prev => ({ ...prev, [handleKey]: 'idle' })), 3500);
-            return;
-        }
-        try {
-            const { data: { session } } = await supabase.auth.getSession();
-            const resp = await fetch('/api/channels/config', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-                },
-                body: JSON.stringify({
-                    channel_type: CHANNEL_TYPE_MAP[handleKey] ?? handleKey,
-                    display_name: handleLabel,
-                    credentials,
-                    ...(workspaceId ? { workspace_id: workspaceId } : {}),
-                }),
-            });
-            const result = await resp.json();
-            if (result.success) {
-                setSaveStates(prev => ({ ...prev, [handleKey]: 'saved' }));
-                setConfig(prev => ({
-                    ...prev,
-                    integrationConfig: {
-                        ...prev.integrationConfig,
-                        [handleKey]: {
-                            ...(prev.integrationConfig?.[handleKey] || {}),
-                            credentialsStoredSecurely: true,
-                            savedWebhookUrl: result.config?.webhook_url || prev.integrationConfig?.[handleKey]?.savedWebhookUrl || '',
-                        },
-                    },
-                }));
-            } else {
-                setSaveStates(prev => ({ ...prev, [handleKey]: 'error' }));
-            }
-        } catch (err: any) {
-            setSaveStates(prev => ({ ...prev, [handleKey]: 'error' }));
-            showToast?.(`Save failed: ${err?.message || 'Could not save credentials'}`);
-        }
-        setTimeout(() => setSaveStates(prev => ({ ...prev, [handleKey]: 'idle' })), 4000);
-    };
 
     const getHandleConfig = (handleKey: string) => {
         const existing = (config.integrationConfig?.[handleKey] || {}) as Record<string, unknown>;
@@ -647,6 +539,11 @@ const ModuleSettings: React.FC<{ workspaceId?: string; showToast?: (msg: string)
         setConfig(prev => ({ ...prev, greetingButtons: prev.greetingButtons.map(b => b.id === id ? { ...b, text } : b) }));
     };
 
+    const scopedHandleKey = SOCIAL_HANDLES.some(h => h.key === channel) ? channel : null;
+    const visibleHandles = scopedHandleKey
+        ? SOCIAL_HANDLES.filter(handle => handle.key === scopedHandleKey)
+        : SOCIAL_HANDLES;
+
     return (
         <div className="space-y-6 text-left">
             <AccordionSection title="Greeting Message" icon={<MessageSquareIcon className="w-4 h-4" />} defaultOpen={true}>
@@ -684,9 +581,16 @@ const ModuleSettings: React.FC<{ workspaceId?: string; showToast?: (msg: string)
                 </div>
             </AccordionSection>
 
-            <AccordionSection title="Social Handles" icon={<GlobeIcon className="w-4 h-4" />} defaultOpen={true}>
+            <AccordionSection title={scopedHandleKey ? `${String(scopedHandleKey).toUpperCase()} Channel` : 'Social Handles'} icon={<GlobeIcon className="w-4 h-4" />} defaultOpen={true}>
                 <div className="space-y-4">
-                    {SOCIAL_HANDLES.map(handle => {
+                    <div className="rounded-2xl border border-indigo-100 dark:border-indigo-500/20 bg-indigo-50/70 dark:bg-indigo-900/10 p-3.5">
+                        <p className="text-[9px] font-black text-indigo-600 dark:text-indigo-300 uppercase tracking-widest">Connection Scope</p>
+                        <p className="mt-1 text-[10px] font-bold text-indigo-700/80 dark:text-indigo-200/80">
+                            Credentials and webhook URLs are workspace-level connections. This panel controls agent enablement and per-channel behavior.
+                        </p>
+                    </div>
+
+                    {visibleHandles.map(handle => {
                         const handleConfig = getHandleConfig(handle.key);
                         const HandleIcon = handle.Icon;
                         return (
@@ -699,14 +603,9 @@ const ModuleSettings: React.FC<{ workspaceId?: string; showToast?: (msg: string)
                                         <div>
                                         <p className="text-xs font-black text-gray-900 dark:text-white uppercase tracking-wide">{handle.label}</p>
                                         <p className={`text-[10px] font-bold uppercase tracking-wider ${
-                                            testStates[handle.key] === 'ok' ? 'text-emerald-500' :
-                                            testStates[handle.key] === 'fail' ? 'text-red-500' :
                                             handleConfig.connected ? 'text-gray-500' : 'text-gray-400'
                                         }`}>
-                                            {testStates[handle.key] === 'testing' ? 'Testing...' :
-                                             testStates[handle.key] === 'ok' ? '✓ Connected & Verified' :
-                                             testStates[handle.key] === 'fail' ? '✗ Check Credentials' :
-                                             handleConfig.connected ? `Connected · ${String(handleConfig.verificationStatus).toUpperCase()}` : 'Not Connected'}
+                                            {handleConfig.connected ? `Enabled · ${String(handleConfig.verificationStatus).toUpperCase()}` : 'Disabled'}
                                         </p>
                                         {(handleConfig as any).credentialsStoredSecurely && (
                                             <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 text-[8px] font-black uppercase tracking-wider">🔒 Secured</span>
@@ -714,91 +613,23 @@ const ModuleSettings: React.FC<{ workspaceId?: string; showToast?: (msg: string)
                                         </div>
                                     </div>
                                     <div className="flex items-center gap-1.5">
-                                        {handleConfig.connected && (
-                                            <>
-                                            <button
-                                                onClick={() => runTestConnection(handle.key)}
-                                                disabled={testStates[handle.key] === 'testing'}
-                                                className="px-2.5 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-300 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-900/20 dark:hover:text-emerald-400 disabled:opacity-50"
-                                            >
-                                                {testStates[handle.key] === 'testing' ? (
-                                                    <div className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                                                ) : 'Test'}
-                                            </button>
-                                            <button
-                                                onClick={() => saveChannelCreds(handle.key, handle.label)}
-                                                disabled={saveStates[handle.key] === 'saving'}
-                                                title="Save credentials securely to channel_configs table"
-                                                className={`px-2.5 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all disabled:opacity-50 ${
-                                                    saveStates[handle.key] === 'saved' ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400' :
-                                                    saveStates[handle.key] === 'error' ? 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400' :
-                                                    'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/30'
-                                                }`}
-                                            >
-                                                {saveStates[handle.key] === 'saving' ? (
-                                                    <div className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                                                ) : saveStates[handle.key] === 'saved' ? '✓ Saved' :
-                                                   saveStates[handle.key] === 'error' ? '✗ Error' : '🔒'}
-                                            </button>
-                                            </>
-                                        )}
                                         <button
                                             onClick={() => setHandleConnection(handle.key, !handleConfig.connected)}
                                             className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${handleConfig.connected ? 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-300' : 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20'}`}
                                         >
-                                            {handleConfig.connected ? 'Disconnect' : 'Connect'}
+                                            {handleConfig.connected ? 'Disable' : 'Enable'}
                                         </button>
                                     </div>
                                 </div>
 
                                 {handleConfig.connected && (
                                     <div className="grid grid-cols-1 gap-3">
-                                        <div className="grid grid-cols-1 gap-3">
-                                            {handle.credentials.map(field => (
-                                                <div key={field.key}>
-                                                    <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">{field.label}</label>
-                                                    <input
-                                                        type={field.type}
-                                                        value={handleConfig[field.key as keyof typeof handleConfig] as string}
-                                                        onChange={(e) => updateHandleField(handle.key, field.key, e.target.value)}
-                                                        placeholder={field.placeholder}
-                                                        className="w-full bg-white dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-xl p-3 text-[11px] font-semibold outline-none"
-                                                    />
-                                                </div>
-                                            ))}
+                                        <div className="bg-indigo-50/70 dark:bg-indigo-900/10 border border-indigo-100 dark:border-indigo-500/20 rounded-xl px-3 py-2.5">
+                                            <p className="text-[9px] font-black text-indigo-700 dark:text-indigo-300 uppercase tracking-widest">Connection Setup</p>
+                                            <p className="mt-1 text-[10px] font-bold text-indigo-700/80 dark:text-indigo-200/80">
+                                                Configure credentials and webhook in the Integrations tab. This section controls only behavior and routing for this agent.
+                                            </p>
                                         </div>
-
-                                        {['whatsapp', 'facebook', 'instagram', 'telegram', 'tiktok', 'email'].includes(handle.key) && (
-                                            <div>
-                                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">
-                                                    {handle.key === 'email' ? 'Inbound Email Webhook URL' : 'Webhook Endpoint URL'}
-                                                </label>
-                                                {(handleConfig as any).savedWebhookUrl ? (
-                                                    <div className="flex gap-2">
-                                                        <input
-                                                            readOnly
-                                                            value={(handleConfig as any).savedWebhookUrl}
-                                                            className="flex-1 bg-gray-100 dark:bg-white/[0.03] border border-gray-200 dark:border-white/10 rounded-xl px-3 py-2 text-[10px] font-mono text-gray-600 dark:text-gray-400 outline-none select-all cursor-text"
-                                                        />
-                                                        <button
-                                                            onClick={() => navigator.clipboard.writeText((handleConfig as any).savedWebhookUrl)}
-                                                            className="px-3 py-2 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 text-[10px] font-black rounded-xl hover:bg-indigo-100 dark:hover:bg-indigo-900/30 transition-all whitespace-nowrap"
-                                                        >
-                                                            Copy
-                                                        </button>
-                                                    </div>
-                                                ) : (
-                                                    <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40 rounded-xl px-3 py-2.5 text-[9px] text-amber-700 dark:text-amber-400 font-bold">
-                                                        ⚠ Enter your credentials above, then click 🔒 to save and generate your unique webhook URL.
-                                                    </div>
-                                                )}
-                                                <p className="text-[9px] text-gray-400 mt-1.5 px-0.5">
-                                                    {(handleConfig as any).savedWebhookUrl
-                                                        ? `Paste this URL in your ${handle.label} Developer Console as the webhook callback URL.`
-                                                        : `After saving, paste the generated URL into your ${handle.label} developer dashboard.`}
-                                                </p>
-                                            </div>
-                                        )}
 
                                         <div>
                                             <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Welcome Message</label>
@@ -995,16 +826,32 @@ export function buildFlowFromAgentConfig(config: any): { nodes: AgentNode[]; edg
 
 // ─── BuilderPanel ─────────────────────────────────────────────────────────────
 
-const BuilderPanel: React.FC<{ channel: AgentChannel; workspaceId?: string; showToast?: (msg: string) => void }> = ({ channel, workspaceId, showToast }) => {
+const BuilderPanel: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
     const [tab, setTab] = useState<'designer' | 'modules'>('designer');
+    const isWebVisualChannel = channel === 'web' || channel === 'chat';
+
     return (
         <div className="flex flex-col h-full">
             <div className="p-1 mx-6 mt-6 bg-gray-100 dark:bg-white/5 rounded-[20px] flex shrink-0 border border-gray-200 dark:border-white/5">
-                <button onClick={() => setTab('designer')} className={`flex-1 py-3 text-[10px] font-black uppercase tracking-[0.2em] rounded-2xl transition-all ${tab === 'designer' ? 'bg-white dark:bg-indigo-600 text-indigo-600 dark:text-white shadow-xl' : 'text-gray-400'}`}>Designer</button>
-                <button onClick={() => setTab('modules')} className={`flex-1 py-3 text-[10px] font-black uppercase tracking-[0.2em] rounded-2xl transition-all ${tab === 'modules' ? 'bg-white dark:bg-indigo-600 text-indigo-600 dark:text-white shadow-xl' : 'text-gray-400'}`}>Brain</button>
+                <button onClick={() => setTab('designer')} className={`flex-1 py-3 text-[10px] font-black uppercase tracking-[0.2em] rounded-2xl transition-all ${tab === 'designer' ? 'bg-white dark:bg-indigo-600 text-indigo-600 dark:text-white shadow-xl' : 'text-gray-400'}`}>Web UI</button>
+                <button onClick={() => setTab('modules')} className={`flex-1 py-3 text-[10px] font-black uppercase tracking-[0.2em] rounded-2xl transition-all ${tab === 'modules' ? 'bg-white dark:bg-indigo-600 text-indigo-600 dark:text-white shadow-xl' : 'text-gray-400'}`}>Behavior</button>
             </div>
             <div className="flex-1 px-6 py-8 overflow-y-auto scrollbar-hide">
-                {tab === 'designer' ? <WebDesigner /> : <ModuleSettings workspaceId={workspaceId} showToast={showToast} />}
+                {tab === 'designer' ? (
+                    isWebVisualChannel ? (
+                        <WebDesigner />
+                    ) : (
+                        <div className="rounded-3xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/[0.02] p-6">
+                            <p className="text-[10px] font-black text-indigo-600 dark:text-indigo-300 uppercase tracking-[0.2em]">Shared Designer</p>
+                            <h3 className="mt-2 text-sm font-black text-gray-900 dark:text-white uppercase tracking-wide">{String(channel).toUpperCase()} uses the global widget style</h3>
+                            <p className="mt-2 text-xs font-bold text-gray-500 dark:text-gray-300 leading-relaxed">
+                                Visual layout controls are shared from Website Chat. Use the Behavior panel for channel-specific tone, fallback, business hours, and comments policy.
+                            </p>
+                        </div>
+                    )
+                ) : (
+                    <ModuleSettings channel={channel} />
+                )}
             </div>
         </div>
     );

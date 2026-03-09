@@ -446,7 +446,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                                 <h2 className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-[0.2em]">Appearance Config</h2>
                             </div>
                             <div className="flex-1 overflow-y-auto custom-scrollbar">
-                                <BuilderPanel channel={selectedChannel} workspaceId={agent.workspaceId || agent.workspace_id} showToast={showToast} />
+                                <BuilderPanel channel={selectedChannel} />
                             </div>
                         </aside>
                     </div>

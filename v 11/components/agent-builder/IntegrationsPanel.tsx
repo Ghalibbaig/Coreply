@@ -35,6 +35,9 @@ interface IntegrationDefinition {
 
 // Maps integration IDs to server channel_type strings for secure storage
 const INTEGRATION_CHANNEL_TYPE: Record<string, string> = {
+    'whatsapp': 'whatsapp_business_api',
+    'facebook': 'facebook_messenger',
+    'instagram': 'instagram_messaging',
     'shopify': 'shopify',
     'woocommerce': 'woocommerce',
     'slack': 'slack_webhook',
@@ -43,6 +46,63 @@ const INTEGRATION_CHANNEL_TYPE: Record<string, string> = {
 };
 
 const AVAILABLE_INTEGRATIONS: IntegrationDefinition[] = [
+    {
+        id: 'whatsapp',
+        name: 'WhatsApp Business',
+        description: 'Connect Meta WhatsApp Cloud API for inbound/outbound messaging.',
+        category: 'Communication',
+        icon: CheckCircleIcon,
+        steps: [
+            'Open Meta Developers and create/select your app.',
+            'Enable WhatsApp product and copy Access Token + Phone Number ID.',
+            'Copy your Business Account ID and choose a webhook verify token.',
+            'Paste all fields below and save to secure encrypted storage.'
+        ],
+        fields: [
+            { key: 'access_token', label: 'Access Token', placeholder: 'EAAG...', type: 'password', required: true },
+            { key: 'phone_number_id', label: 'Phone Number ID', placeholder: '1234567890', type: 'text', required: true },
+            { key: 'business_account_id', label: 'Business Account ID', placeholder: 'WhatsApp Business Account ID', type: 'text', required: true },
+            { key: 'webhook_verify_token', label: 'Webhook Verify Token', placeholder: 'Custom verify token', type: 'password', required: true }
+        ]
+    },
+    {
+        id: 'facebook',
+        name: 'Facebook Messenger',
+        description: 'Connect your Facebook Page for DM automation.',
+        category: 'Communication',
+        icon: CheckCircleIcon,
+        steps: [
+            'Create/select a Meta app and enable Messenger.',
+            'Generate your Page Access Token.',
+            'Collect App ID, App Secret, Page ID, and a verify token.',
+            'Paste all fields below and save securely.'
+        ],
+        fields: [
+            { key: 'page_access_token', label: 'Page Access Token', placeholder: 'EAAG...', type: 'password', required: true },
+            { key: 'app_id', label: 'App ID', placeholder: 'Meta app id', type: 'text', required: true },
+            { key: 'app_secret', label: 'App Secret', placeholder: 'Meta app secret', type: 'password', required: true },
+            { key: 'page_id', label: 'Page ID', placeholder: 'Facebook page id', type: 'text', required: true },
+            { key: 'verify_token', label: 'Webhook Verify Token', placeholder: 'Custom verify token', type: 'password', required: true }
+        ]
+    },
+    {
+        id: 'instagram',
+        name: 'Instagram Messaging',
+        description: 'Connect Instagram Business inbox with your AI agent.',
+        category: 'Communication',
+        icon: CheckCircleIcon,
+        steps: [
+            'Use a Meta app linked to your Instagram Business account.',
+            'Generate a Page Access Token with messaging permissions.',
+            'Copy Instagram Account ID and Page ID.',
+            'Paste below and save securely.'
+        ],
+        fields: [
+            { key: 'page_access_token', label: 'Page Access Token', placeholder: 'EAAG...', type: 'password', required: true },
+            { key: 'instagram_account_id', label: 'Instagram Account ID', placeholder: 'Instagram business id', type: 'text', required: true },
+            { key: 'page_id', label: 'Page ID', placeholder: 'Linked Facebook page id', type: 'text', required: true }
+        ]
+    },
     { 
         id: 'google-sheets', 
         name: 'Google Sheets', 
@@ -143,6 +203,19 @@ const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast }) => {
             const newIntegrations = config.activeIntegrations.filter(i => i !== integration.id);
             const newConfig = { ...config.integrationConfig };
             delete newConfig[integration.id];
+
+            const channelType = INTEGRATION_CHANNEL_TYPE[integration.id];
+            if (channelType) {
+                supabase.auth.getSession().then(({ data: { session } }) => {
+                    if (!session?.access_token) return;
+                    fetch(`/api/channels/config/${channelType}`, {
+                        method: 'DELETE',
+                        headers: {
+                            Authorization: `Bearer ${session.access_token}`,
+                        },
+                    }).catch((err) => console.warn('Failed to remove backend channel config:', err));
+                });
+            }
             
             setConfig(prev => ({ 
                 ...prev, 
