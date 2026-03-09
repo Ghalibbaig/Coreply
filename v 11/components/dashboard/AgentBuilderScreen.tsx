@@ -39,6 +39,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
     const [activeTab, setActiveTab] = useState<'build' | 'train' | 'integrations' | 'publish' | 'monitor'>('build');
     const [isVoiceCallMinimized, setIsVoiceCallMinimized] = useState(false);
     const [selectedChannel, setSelectedChannel] = useState<AgentChannel>('web');
+    const [lastNonFlowChannel, setLastNonFlowChannel] = useState<AgentChannel>('web');
     const defaultOptionalChannels: AgentChannel[] = ['voice', 'web', 'whatsapp', 'facebook', 'instagram'];
 
     const [customChannels, setCustomChannels] = useState<AgentChannel[]>(() => {
@@ -173,6 +174,12 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
         }
     }, [config.integrationConfig?.builderCustomChannels]);
 
+    useEffect(() => {
+        if (selectedChannel !== 'flows') {
+            setLastNonFlowChannel(selectedChannel);
+        }
+    }, [selectedChannel]);
+
     const handleAddCustomCapsule = () => {
         setShowChannelPicker(true);
     };
@@ -305,7 +312,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                                 setConfig(prev => ({ ...prev, flowNodes: nodes, flowEdges: edges }));
                                 handleSave();
                             }}
-                            onClose={() => setSelectedChannel('web')}
+                            onClose={() => setSelectedChannel(lastNonFlowChannel || 'web')}
                         />
                     );
                 }
@@ -528,7 +535,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                             return (
                                 <button
                                     key={channel}
-                                    onClick={() => setSelectedChannel(channel)}
+                                    onClick={() => isAgent ? setShowAgentInfo(true) : setSelectedChannel(channel)}
                                     className={`${isAgent ? MOBILE_AGENT_CAPSULE_CLASS : MOBILE_SOCIAL_CAPSULE_CLASS} flex items-center font-black uppercase tracking-widest transition-all ${selectedChannel === channel ? activeClass : inactiveClass}`}
                                 >
                                     {isAgent ? (
@@ -637,7 +644,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                                 </div>
                                 <div className="bg-gray-50 dark:bg-white/5 rounded-2xl p-4 text-center">
                                     <p className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1">Channels</p>
-                                    <p className="text-sm font-black text-indigo-600 dark:text-indigo-400">{agent.channels?.length || 1}</p>
+                                    <p className="text-sm font-black text-indigo-600 dark:text-indigo-400">{new Set(['chat', ...customChannels]).size}</p>
                                 </div>
                             </div>
 

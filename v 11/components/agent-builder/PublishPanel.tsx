@@ -34,25 +34,21 @@ const SOCIAL_HANDLE_DEFS = [
     { key: 'whatsapp', label: 'WhatsApp' },
     { key: 'facebook', label: 'Facebook Page' },
     { key: 'instagram', label: 'Instagram' },
-    { key: 'tiktok', label: 'TikTok' },
-    { key: 'telegram', label: 'Telegram Bot' },
-    { key: 'email', label: 'Email' },
 ] as const;
 
 const SocialReadinessChecks: React.FC<{ agent: Agent }> = ({ agent }) => {
     const readiness = SOCIAL_HANDLE_DEFS.map((handle) => {
         const handleConfig = agent.config.integrationConfig?.[handle.key] || {};
-        const channelOverrides = agent.config.integrationConfig?.channel_overrides?.[handle.key];
-        const isConnected = agent.config.activeIntegrations.includes(handle.key);
-        const verificationStatus = String(handleConfig.verificationStatus || '').toLowerCase();
+        const isConnected = agent.config.activeIntegrations.includes(handle.key) || Boolean((handleConfig as any).connected);
+        const securelyStored = Boolean((handleConfig as any)._securelyStored || (handleConfig as any).credentialsStoredSecurely);
         const hasWelcomeMessage = String(handleConfig.welcomeMessage || '').trim().length > 0;
-        const hasOverrides = Boolean(channelOverrides);
+        const hasBehaviorProfile = Boolean(handleConfig.tone || handleConfig.businessHours || handleConfig.fallback);
 
         const blockers: string[] = [];
-        if (!isConnected) blockers.push('Not connected');
-        if (verificationStatus !== 'verified') blockers.push('Verification pending');
+        if (!isConnected) blockers.push('Not enabled in Behavior panel');
+        if (!securelyStored) blockers.push('Credentials not saved in Integrations tab');
         if (!hasWelcomeMessage) blockers.push('Welcome message missing');
-        if (!hasOverrides) blockers.push('Channel overrides not configured');
+        if (!hasBehaviorProfile) blockers.push('Channel behavior not configured');
 
         return {
             ...handle,
@@ -276,8 +272,8 @@ const WhatsAppPublish: React.FC = () => (
                 {[
                     { step: '1', title: 'Create a Meta App', desc: 'Go to developers.facebook.com → My Apps → Create App → choose “Business” type. Enable the WhatsApp product.' },
                     { step: '2', title: 'Get your credentials', desc: 'From the WhatsApp → API Setup page, copy your Phone Number ID and generate a permanent System User Token with whatsapp_business_messaging permission.' },
-                    { step: '3', title: 'Enter credentials in Build tab', desc: 'Go to the Build tab → Brain panel → Social Handles → WhatsApp. Enable the toggle, paste your Phone Number ID, Access Token, and set a Webhook Verify Token. Click 🔒 Save.' },
-                    { step: '4', title: 'Register the webhook', desc: 'After saving, copy your unique Webhook URL shown in the Build tab. In Meta Dev Console, go to WhatsApp → Configuration → Webhook and paste it. Subscribe to the messages field.' },
+                    { step: '3', title: 'Enter credentials in Integrations tab', desc: 'Go to Integrations tab → WhatsApp Business and save Access Token, Phone Number ID, Business Account ID, and Verify Token.' },
+                    { step: '4', title: 'Enable behavior in Build tab', desc: 'Go to Build tab → Behavior → WhatsApp and enable the channel. Set tone, fallback, and welcome message.' },
                     { step: '5', title: 'Go Live', desc: 'Click the "Go Live Now" button above to set your agent status to Live. Incoming WhatsApp messages will now be handled by AI automatically.' },
                 ].map(item => (
                     <li key={item.step} className="flex gap-4">
@@ -328,8 +324,8 @@ const InstagramPublish: React.FC = () => (
                 {[
                     { step: '1', title: 'Connect Instagram Business Account', desc: 'Go to developers.facebook.com and create a Meta App. Add the Instagram product and connect your Instagram Business account.' },
                     { step: '2', title: 'Configure Permissions', desc: 'Request instagram_manage_messages and pages_messaging permissions. Get approval from Meta for production use.' },
-                    { step: '3', title: 'Add Credentials in Build Tab', desc: 'Navigate to Build tab → Brain panel → Social Handles → Instagram. Enable the toggle and paste your Page Access Token.' },
-                    { step: '4', title: 'Subscribe to Webhooks', desc: 'Register your webhook URL (shown after saving) in Meta Dev Console. Subscribe to messages and messaging_postbacks fields.' },
+                    { step: '3', title: 'Add credentials in Integrations tab', desc: 'Navigate to Integrations tab → Instagram Messaging and save Page Access Token, Instagram Account ID, and Page ID.' },
+                    { step: '4', title: 'Enable behavior in Build tab', desc: 'Open Build tab → Behavior → Instagram and enable channel behavior (welcome/tone/fallback).' },
                     { step: '5', title: 'Test & Deploy', desc: 'Send a test DM to your Instagram account. Toggle the agent to Live status to start handling all incoming DMs automatically.' },
                 ].map(item => (
                     <li key={item.step} className="flex gap-4">
@@ -372,8 +368,8 @@ const FacebookPublish: React.FC = () => (
                 {[
                     { step: '1', title: 'Create Meta App', desc: 'Visit developers.facebook.com → My Apps → Create App. Add the Messenger product to your app.' },
                     { step: '2', title: 'Connect Facebook Page', desc: 'In Messenger Settings, connect the Facebook Page you want to automate. Generate a Page Access Token with pages_messaging permission.' },
-                    { step: '3', title: 'Configure in Build Tab', desc: 'Go to Build tab → Brain panel → Social Handles → Facebook. Enable the toggle and paste your Page Access Token and Page ID.' },
-                    { step: '4', title: 'Setup Webhook', desc: 'Register your webhook URL (provided after saving) in Meta Dev Console. Subscribe to messages, messaging_postbacks, and messaging_optins events.' },
+                    { step: '3', title: 'Configure in Integrations Tab', desc: 'Go to Integrations tab → Facebook Messenger and save Page Access Token, App ID, App Secret, Page ID, and Verify Token.' },
+                    { step: '4', title: 'Enable behavior in Build tab', desc: 'Go to Build tab → Behavior → Facebook and enable channel behavior settings.' },
                     { step: '5', title: 'Activate', desc: 'Toggle your agent to Live status. All Facebook Page messages will now be handled by your AI agent automatically.' },
                 ].map(item => (
                     <li key={item.step} className="flex gap-4">

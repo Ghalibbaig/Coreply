@@ -17,7 +17,7 @@ const CHAN_DOT: Record<string, string> = {
     tiktok: 'bg-gray-800',
 };
 
-const WorkflowMonitorPanel: React.FC<WorkflowMonitorPanelProps> = ({ agentId }) => {
+const WorkflowMonitorPanel: React.FC<WorkflowMonitorPanelProps> = ({ agentId, workspaceId }) => {
     const [conversations, setConversations] = React.useState<any[]>([]);
     const [selectedConvId, setSelectedConvId] = React.useState<string | null>(null);
     const [messages, setMessages] = React.useState<any[]>([]);
@@ -26,25 +26,40 @@ const WorkflowMonitorPanel: React.FC<WorkflowMonitorPanelProps> = ({ agentId }) 
     React.useEffect(() => {
         const load = async () => {
             setIsLoading(true);
-            const { data } = await supabase
+            let query = supabase
                 .from('inbox_conversations')
-                .select('id, contact_name, channel, status, last_message_preview, updated_at, unread')
+                .select('id, contact_name, channel, status, last_message_preview, updated_at, unread, workspace_id')
                 .eq('agent_id', agentId)
                 .order('updated_at', { ascending: false })
                 .limit(50);
+            if (workspaceId) {
+                query = query.eq('workspace_id', workspaceId);
+            }
+            const { data } = await query;
             setConversations(data || []);
             setIsLoading(false);
         };
         load();
         const sub = supabase
             .channel(`wf-monitor-${agentId}`)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'inbox_conversations' }, load)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'inbox_conversations', filter: `agent_id=eq.${agentId}` }, load)
             .subscribe();
         return () => { supabase.removeChannel(sub); };
-    }, [agentId]);
+    }, [agentId, workspaceId]);
 
     React.useEffect(() => {
         if (!selectedConvId) return;
+        if (!conversations.some(c => c.id === selectedConvId)) {
+            setSelectedConvId(null);
+            setMessages([]);
+        }
+    }, [conversations, selectedConvId]);
+
+    React.useEffect(() => {
+        if (!selectedConvId) {
+            setMessages([]);
+            return;
+        }
         const loadMsgs = async () => {
             const { data } = await supabase
                 .from('inbox_messages')
@@ -56,7 +71,7 @@ const WorkflowMonitorPanel: React.FC<WorkflowMonitorPanelProps> = ({ agentId }) 
         loadMsgs();
         const sub = supabase
             .channel(`wf-msgs-${selectedConvId}`)
-            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'inbox_messages' }, loadMsgs)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'inbox_messages', filter: `conversation_id=eq.${selectedConvId}` }, loadMsgs)
             .subscribe();
         return () => { supabase.removeChannel(sub); };
     }, [selectedConvId]);
