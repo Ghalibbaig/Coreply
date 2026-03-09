@@ -22,6 +22,8 @@ import { InstagramIcon } from './icons/InstagramIcon';
 import { TikTokIcon } from './icons/TikTokIcon';
 import { TelegramIcon } from './icons/TelegramIcon';
 import { InboxIcon } from './icons/InboxIcon';
+import { PhoneIcon } from './icons/PhoneIcon';
+import { ExternalLinkIcon } from './icons/ExternalLinkIcon';
 import { supabase } from '../lib/supabase';
 
 const SOCIAL_HANDLES = [
@@ -543,6 +545,7 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
     const visibleHandles = scopedHandleKey
         ? SOCIAL_HANDLES.filter(handle => handle.key === scopedHandleKey)
         : SOCIAL_HANDLES;
+    const isVoiceChannel = channel === 'voice';
 
     return (
         <div className="space-y-6 text-left">
@@ -581,6 +584,61 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
                 </div>
             </AccordionSection>
 
+            {/* Voice Channel Setup - Only shown when PHONE CALL is selected */}
+            {isVoiceChannel && (
+                <AccordionSection title="Voice Call Setup" icon={<PhoneIcon className="w-4 h-4" />} defaultOpen={true}>
+                    <div className="space-y-6">
+                        <div className="rounded-2xl border border-sky-100 dark:border-sky-500/20 bg-sky-50/70 dark:bg-sky-900/10 p-4">
+                            <p className="text-[9px] font-black text-sky-600 dark:text-sky-300 uppercase tracking-widest mb-2">📞 Phone Call Agent</p>
+                            <p className="text-[10px] font-bold text-sky-700/80 dark:text-sky-200/80 leading-relaxed">
+                                Deploy your AI as a voice assistant for phone calls using Twilio or your preferred telephony provider.
+                            </p>
+                        </div>
+
+                        <div className="space-y-4">
+                            <h3 className="text-[9px] font-black text-gray-500 uppercase tracking-widest">Setup Steps</h3>
+                            
+                            <div className="space-y-3">
+                                {[
+                                    { step: '1', title: 'Configure Voice Settings', desc: 'Adjust voice model, speech rate, and conversation flow in the settings below.' },
+                                    { step: '2', title: 'Get Phone Number', desc: 'Purchase a phone number from Twilio. Note your Account SID and Auth Token.' },
+                                    { step: '3', title: 'Add Telephony Credentials', desc: 'Go to Integrations tab → Add Twilio SID, Auth Token, and Phone Number.' },
+                                    { step: '4', title: 'Configure Webhook', desc: 'In Twilio console, set Voice Webhook URL to your agent endpoint (provided in Publish tab).' },
+                                    { step: '5', title: 'Test & Deploy', desc: 'Call your number to test. Toggle agent to Live status in Publish tab to handle all calls.' },
+                                ].map(item => (
+                                    <div key={item.step} className="flex gap-3 p-3 rounded-xl bg-gray-50 dark:bg-white/[0.02] border border-gray-200 dark:border-white/5">
+                                        <span className="flex-shrink-0 w-6 h-6 rounded-full bg-sky-600 text-white text-[10px] font-black flex items-center justify-center shadow-md">{item.step}</span>
+                                        <div className="flex-1">
+                                            <p className="text-[10px] font-black text-gray-900 dark:text-white uppercase tracking-wide">{item.title}</p>
+                                            <p className="text-[9px] text-gray-600 dark:text-gray-400 mt-0.5 leading-relaxed">{item.desc}</p>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/30 rounded-xl p-4 flex gap-3">
+                            <span className="text-xl flex-shrink-0">💡</span>
+                            <div>
+                                <p className="text-[10px] font-black text-blue-800 dark:text-blue-300 uppercase tracking-wide mb-1">Voice-optimized prompts</p>
+                                <p className="text-[9px] text-blue-700 dark:text-blue-400 leading-relaxed">Adjust your system prompt for natural conversation flow. Keep responses concise and conversational for the best phone experience.</p>
+                            </div>
+                        </div>
+
+                        <a
+                            href="https://www.twilio.com/docs/voice"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center justify-center gap-2 w-full bg-sky-600 hover:bg-sky-700 text-white font-black py-3 rounded-xl text-[10px] uppercase tracking-widest shadow-lg active:scale-95 transition-all"
+                        >
+                            <ExternalLinkIcon className="w-4 h-4" /> View Twilio Voice Docs
+                        </a>
+                    </div>
+                </AccordionSection>
+            )}
+
+            {/* Social Handles - Hidden when PHONE CALL is selected */}
+            {!isVoiceChannel && (
             <AccordionSection title={scopedHandleKey ? `${String(scopedHandleKey).toUpperCase()} Channel` : 'Social Handles'} icon={<GlobeIcon className="w-4 h-4" />} defaultOpen={true}>
                 <div className="space-y-4">
                     <div className="rounded-2xl border border-indigo-100 dark:border-indigo-500/20 bg-indigo-50/70 dark:bg-indigo-900/10 p-3.5">
@@ -700,6 +758,7 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
                     })}
                 </div>
             </AccordionSection>
+                )}
         </div>
     );
 }
