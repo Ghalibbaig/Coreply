@@ -18,6 +18,7 @@ import { PhoneIcon } from '../icons/PhoneIcon';
 import { WhatsAppIcon } from '../icons/WhatsAppIcon';
 import { FacebookIcon } from '../icons/FacebookIcon';
 import { InstagramIcon } from '../icons/InstagramIcon';
+import { CloseIcon } from '../icons/CloseIcon';
 import { CHANNEL_ICONS } from './AllAgentsScreen';
 import { supabase } from '../../lib/supabase';
 import MobileDrawerHeader from './common/MobileDrawerHeader';
