@@ -98,16 +98,19 @@ const SOCIAL_HANDLE_FILTERS: Array<{ label: string; value: string; Icon: React.F
 const InboxChatMessage: React.FC<{ 
     message: InboxMessage; 
     onDeleteRequest: (id: string) => void;
+    onCheckboxChange?: (id: string, isChecked: boolean) => void;
+    isChecked?: boolean;
+    showCheckbox?: boolean;
     contactAvatar?: string;
     contactName?: string;
     agentName?: string;
-}> = ({ message, onDeleteRequest, contactAvatar, contactName, agentName }) => {
+}> = ({ message, onDeleteRequest, onCheckboxChange, isChecked, showCheckbox, contactAvatar, contactName, agentName }) => {
     const isUser = message.role === 'user';
     const isNote = message.type === 'note';
 
     if (isNote) {
         return (
-            <div className="flex items-center justify-center my-2 px-4 group relative animate-in fade-in zoom-in-95 duration-300">
+            <div className="flex items-center justify-center my-2 px-4 group relative fade-in zoom-in-95 duration-300">
                 <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-500/20 rounded-xl px-5 py-3 max-w-[85%] text-sm text-yellow-800 dark:text-yellow-200/80 flex items-start gap-3 shadow-sm relative">
                     <NoteIcon className="w-4 h-4 text-yellow-600 dark:text-yellow-500 shrink-0 mt-0.5" />
                     <div>
@@ -130,7 +133,18 @@ const InboxChatMessage: React.FC<{
     }
 
     return (
-         <div className={`flex items-end gap-2 sm:gap-3 my-0.5 ${isUser ? 'justify-end' : 'justify-start'} animate-in slide-in-from-bottom-2 duration-300 group`}>
+         <div className={`flex items-end gap-2 sm:gap-3 my-0.5 ${isUser ? 'justify-end' : 'justify-start'} animate-in slide-in-from-bottom-2 duration-300 group relative`}>
+            {showCheckbox && onCheckboxChange && message.type !== 'note' && (
+                <div className={`absolute top-1/2 -translate-y-1/2 z-10 ${isUser ? 'left-0' : 'right-0'}`}>
+                    <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={(e) => onCheckboxChange(message.id, e.target.checked)}
+                        className="w-4 h-4 text-indigo-600 bg-gray-100 border-gray-300 rounded focus:ring-indigo-500 dark:focus:ring-indigo-600 dark:bg-gray-700 dark:border-gray-600 cursor-pointer"
+                    />
+                </div>
+            )}
+            
             {!isUser && (
                 <div className="flex flex-col items-center gap-0.5 shrink-0">
                     <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-[9px] sm:text-[10px] font-black bg-gradient-to-br from-indigo-600 to-indigo-700 text-white shadow-lg uppercase ring-2 ring-white/20 dark:ring-[#0F1115]">
@@ -139,7 +153,7 @@ const InboxChatMessage: React.FC<{
                 </div>
             )}
             
-            <div className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} max-w-[80%] sm:max-w-[75%] relative`}>
+            <div className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} max-w-[80%] sm:max-w-[75%] relative ${showCheckbox ? (isUser ? 'mr-6' : 'ml-6') : ''}`}>
                 {/* Sender name above bubble */}
                 <span className={`text-[9px] font-black uppercase tracking-wider mb-0.5 px-1 ${isUser ? 'text-indigo-400' : 'text-gray-400'}`}>
                     {isUser ? (contactName || 'Customer') : (agentName || 'AI Agent')}
@@ -219,7 +233,7 @@ const FilterMenu: React.FC<{
                 {!useKebabIcon && <ChevronDownIcon className={`w-3 h-3 transition-transform ${isOpen ? 'rotate-180' : ''}`} />}
             </button>
             {isOpen && (
-                <div className="absolute top-full left-0 mt-2 w-48 bg-white dark:bg-[#1A1D23] border border-gray-200 dark:border-white/10 rounded-xl shadow-2xl z-[110] py-1 overflow-hidden animate-in fade-in zoom-in-95 origin-top-left">
+                <div className="absolute top-full left-0 mt-2 w-48 bg-white dark:bg-[#1A1D23] border border-gray-200 dark:border-white/10 rounded-xl shadow-2xl z-[110] py-1 overflow-hidden fade-in zoom-in-95 origin-top-left">
                     <button onClick={() => { onChange('All'); setIsOpen(false); }} className="w-full text-left px-4 py-2 text-[10px] font-bold text-gray-500 hover:bg-gray-50 dark:hover:bg-white/5 uppercase tracking-widest">Show All</button>
                     <div className="h-px bg-gray-100 dark:bg-white/5 my-1"></div>
                     {options.map(opt => (
@@ -280,6 +294,9 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
     const [isDeleting, setIsDeleting] = useState(false);
     
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+    const [isMultiSelectMode, setIsMultiSelectMode] = useState(false);
+    const [selectedConversationIds, setSelectedConversationIds] = useState<Set<string>>(new Set());
+    const [isConversationSelectMode, setIsConversationSelectMode] = useState(false);
     const [contactHistory, setContactHistory] = useState<any[]>([]);
     const [activeContactTab, setActiveContactTab] = useState<'history' | 'bookings' | 'timeline'>('history');
 
@@ -875,6 +892,12 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
             ]);
             await supabase.from('inbox_conversations').delete().eq('id', id);
             setConversations(prev => prev.filter(c => c.id !== id));
+            setSelectedConversationIds(prev => {
+                if (!prev.has(id)) return prev;
+                const next = new Set(prev);
+                next.delete(id);
+                return next;
+            });
             if (selectedConversationId === id) setSelectedConversationId(null);
             setConversationToDelete(null);
         } catch (err) {} finally { setIsDeleting(false); }
@@ -951,6 +974,43 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
             ));
             setMessageToDelete(null);
         } catch (err) { console.error(err); } finally { setIsDeleting(false); }
+    };
+
+    const handleCheckboxChange = useCallback((id: string, checked: boolean) => {
+        setSelectedIds(prev => {
+            const next = new Set(prev);
+            if (checked) {
+                next.add(id);
+            } else {
+                next.delete(id);
+            }
+            return next;
+        });
+    }, []);
+
+    const handleBulkDelete = async () => {
+        if (selectedIds.size === 0 || !selectedConversationId) return;
+        setIsDeleting(true);
+        try {
+            const idsToDelete = Array.from(selectedIds);
+            await supabase.from('inbox_messages').delete().in('id', idsToDelete);
+            setConversations(prev => prev.map(c =>
+                c.id === selectedConversationId
+                    ? { ...c, messages: c.messages.filter(m => !selectedIds.has(m.id)) }
+                    : c
+            ));
+            setSelectedIds(new Set());
+        } catch (err) { console.error(err); } finally { setIsDeleting(false); }
+    };
+
+    const toggleSelectAll = () => {
+        if (!selectedConversation) return;
+        const userMessages = selectedConversation.messages.filter(m => m.type !== 'note');
+        if (selectedIds.size === userMessages.length) {
+            setSelectedIds(new Set());
+        } else {
+            setSelectedIds(new Set(userMessages.map(m => m.id)));
+        }
     };
 
     const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1165,6 +1225,61 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
         return list;
     }, [conversations, searchQuery, statusFilter, priorityFilter, channelFilter, agentFilter, agents, showWorkspaceSelector, selectedWorkspaceId]);
 
+    const toggleConversationCheckbox = useCallback((id: string, checked: boolean) => {
+        setSelectedConversationIds(prev => {
+            const next = new Set(prev);
+            if (checked) next.add(id);
+            else next.delete(id);
+            return next;
+        });
+    }, []);
+
+    const toggleSelectAllConversations = useCallback(() => {
+        const visibleIds = filteredConversations.map(c => c.id);
+        if (visibleIds.length === 0) return;
+        const allSelected = visibleIds.every(id => selectedConversationIds.has(id));
+
+        if (allSelected) {
+            setSelectedConversationIds(prev => {
+                const next = new Set(prev);
+                visibleIds.forEach(id => next.delete(id));
+                return next;
+            });
+            return;
+        }
+
+        setSelectedConversationIds(prev => {
+            const next = new Set(prev);
+            visibleIds.forEach(id => next.add(id));
+            return next;
+        });
+    }, [filteredConversations, selectedConversationIds]);
+
+    const handleBulkDeleteConversations = async () => {
+        if (selectedConversationIds.size === 0) return;
+
+        setIsDeleting(true);
+        try {
+            const idsToDelete = Array.from(selectedConversationIds);
+            await Promise.all([
+                supabase.from('inbox_messages').delete().in('conversation_id', idsToDelete),
+                supabase.from('calendar_events').delete().in('conversation_id', idsToDelete),
+                supabase.from('inbox_conversations').delete().in('id', idsToDelete)
+            ]);
+
+            setConversations(prev => prev.filter(c => !selectedConversationIds.has(c.id)));
+            if (selectedConversationId && selectedConversationIds.has(selectedConversationId)) {
+                setSelectedConversationId(null);
+            }
+            setSelectedConversationIds(new Set());
+            setIsConversationSelectMode(false);
+        } catch (err) {
+            console.error('Failed to bulk delete conversations:', err);
+        } finally {
+            setIsDeleting(false);
+        }
+    };
+
     return (
         <div className="flex flex-col h-full bg-white dark:bg-luxury-950 text-gray-900 dark:text-gray-200 overflow-hidden relative">
             {/* ── Offline banner ───────────────────────────────────────────────── */}
@@ -1259,6 +1374,47 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                         <FilterMenu label="Priority" icon={FilterIcon} options={['High', 'Medium', 'Low']} value={priorityFilter} onChange={setPriorityFilter} />
                         <FilterMenu label="Agent" icon={BotIcon} options={agents.map(a => a.name)} value={agentFilter} onChange={setAgentFilter} />
                     </div>
+                    {filteredConversations.length > 0 && (
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                            {isConversationSelectMode ? (
+                                <>
+                                    <span className="text-[9px] font-black uppercase tracking-wide text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/20 px-2 py-1 rounded-md">
+                                        {selectedConversationIds.size} selected
+                                    </span>
+                                    <button
+                                        onClick={toggleSelectAllConversations}
+                                        className="text-[9px] font-bold uppercase tracking-wide text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 px-2 py-1 rounded-md hover:bg-gray-50 dark:hover:bg-white/5 transition-all"
+                                    >
+                                        {filteredConversations.every(c => selectedConversationIds.has(c.id)) ? 'Deselect All' : 'Select All'}
+                                    </button>
+                                    <button
+                                        onClick={handleBulkDeleteConversations}
+                                        disabled={selectedConversationIds.size === 0 || isDeleting}
+                                        className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-white bg-red-600 hover:bg-red-700 px-2.5 py-1 rounded-md transition-all disabled:opacity-50"
+                                    >
+                                        <TrashIcon className="w-3 h-3" />
+                                        {isDeleting ? 'Deleting...' : 'Delete Selected'}
+                                    </button>
+                                    <button
+                                        onClick={() => {
+                                            setSelectedConversationIds(new Set());
+                                            setIsConversationSelectMode(false);
+                                        }}
+                                        className="text-[9px] font-bold uppercase tracking-wide text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 px-2 py-1 rounded-md hover:bg-gray-50 dark:hover:bg-white/5 transition-all"
+                                    >
+                                        Cancel
+                                    </button>
+                                </>
+                            ) : (
+                                <button
+                                    onClick={() => setIsConversationSelectMode(true)}
+                                    className="text-[9px] font-bold uppercase tracking-wide text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 px-2 py-1 rounded-md hover:bg-gray-50 dark:hover:bg-white/5 transition-all"
+                                >
+                                    Select Chats
+                                </button>
+                            )}
+                        </div>
+                    )}
                 </div>
                 <div className="flex-1 overflow-y-auto custom-scrollbar">
                     {isLoading && (
@@ -1295,8 +1451,23 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                 ? 'IG Comment'
                                 : null;
                         return (
-                        <div key={convo.id} onClick={() => setSelectedConversationId(convo.id)} className={`px-2 py-3 border-b border-gray-100 dark:border-white/5 cursor-pointer transition-all relative group hover:bg-white dark:hover:bg-gradient-to-br dark:hover:from-white/[0.02] dark:hover:to-white/[0.01] hover:shadow-sm ${selectedConversationId === convo.id ? 'bg-white dark:bg-gradient-to-br dark:from-white/[0.04] dark:to-white/[0.02] shadow-md dark:shadow-[0_4px_20px_rgba(99,102,241,0.15)]' : ''}`}>
+                        <div key={convo.id} onClick={() => {
+                            if (isConversationSelectMode) {
+                                toggleConversationCheckbox(convo.id, !selectedConversationIds.has(convo.id));
+                                return;
+                            }
+                            setSelectedConversationId(convo.id);
+                        }} className={`px-2 py-3 border-b border-gray-100 dark:border-white/5 cursor-pointer transition-all relative group hover:bg-white dark:hover:bg-gradient-to-br dark:hover:from-white/[0.02] dark:hover:to-white/[0.01] hover:shadow-sm ${selectedConversationId === convo.id ? 'bg-white dark:bg-gradient-to-br dark:from-white/[0.04] dark:to-white/[0.02] shadow-md dark:shadow-[0_4px_20px_rgba(99,102,241,0.15)]' : ''}`}>
                             <div className="flex items-start gap-3">
+                                {isConversationSelectMode && (
+                                    <input
+                                        type="checkbox"
+                                        checked={selectedConversationIds.has(convo.id)}
+                                        onChange={(e) => toggleConversationCheckbox(convo.id, e.target.checked)}
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="mt-3 w-4 h-4 text-indigo-600 bg-gray-100 border-gray-300 rounded focus:ring-indigo-500 dark:focus:ring-indigo-600 dark:bg-gray-700 dark:border-gray-600 cursor-pointer"
+                                    />
+                                )}
                                 <img src={convo.contactAvatar} alt="" className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl object-cover shrink-0 shadow-lg group-hover:scale-105 transition-transform" />
                                 <div className="min-w-0 flex-1">
                                     <div className="flex justify-between items-start mb-1 gap-2">
@@ -1327,7 +1498,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
 
             {showFilterPicker && (
                 <div className="fixed inset-0 z-[220] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowFilterPicker(false)}>
-                    <div className="w-full max-w-md bg-white dark:bg-[#0F1115] border border-gray-200 dark:border-white/10 rounded-3xl shadow-[0_20px_70px_rgba(0,0,0,0.35)] overflow-hidden animate-in zoom-in-95 duration-300" onClick={(e) => e.stopPropagation()}>
+                    <div className="w-full max-w-md bg-white dark:bg-[#0F1115] border border-gray-200 dark:border-white/10 rounded-3xl shadow-[0_20px_70px_rgba(0,0,0,0.35)] overflow-hidden zoom-in-95 duration-300" onClick={(e) => e.stopPropagation()}>
                         <div className="px-6 py-5 border-b border-gray-100 dark:border-white/10 flex items-start justify-between gap-4 bg-gradient-to-r from-indigo-50 to-violet-50 dark:from-indigo-900/20 dark:to-violet-900/20">
                             <div>
                                 <h3 className="text-sm font-black text-gray-900 dark:text-white uppercase tracking-wider">Social Icons</h3>
@@ -1386,13 +1557,58 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                 <div className="min-w-0 flex-1">
                                     <div className="flex items-center gap-1.5">
                                         <h3 className="font-semibold text-gray-900 dark:text-white text-xs truncate max-w-[120px] sm:max-w-[200px]">{selectedConversation.contactName}</h3>
-                                        <button onClick={() => setConversationToDelete(selectedConversation.id)} className="cursor-pointer text-gray-300 hover:text-red-500 transition-colors"><TrashIcon className="w-3 h-3" /></button>
+                                        <button onClick={() => setConversationToDelete(selectedConversation.id)} className="cursor-pointer inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-gray-400 hover:text-red-500 transition-colors" title="Delete this conversation">
+                                            <TrashIcon className="w-3 h-3" />
+                                            Delete Chat
+                                        </button>
                                     </div>
                                     <div className="flex items-center gap-1 flex-wrap mt-0.5">
+                                        {selectedIds.size > 0 ? (
+                                            <>
+                                                <div className="flex items-center gap-1.5">
+                                                    <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/20 px-2 py-0.5 rounded-md">
+                                                        {selectedIds.size} selected
+                                                    </span>
+                                                    <button
+                                                        onClick={toggleSelectAll}
+                                                        className="text-[9px] font-bold uppercase tracking-wide text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 px-2 py-0.5 rounded-md hover:bg-gray-50 dark:hover:bg-white/5 transition-all"
+                                                    >
+                                                        {selectedIds.size === selectedConversation.messages.filter(m => m.type !== 'note').length ? 'Deselect All' : 'Select All'}
+                                                    </button>
+                                                    <button
+                                                        onClick={handleBulkDelete}
+                                                        disabled={isDeleting}
+                                                        className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-white bg-red-600 hover:bg-red-700 px-2.5 py-0.5 rounded-md transition-all disabled:opacity-50"
+                                                    >
+                                                        <TrashIcon className="w-3 h-3" />
+                                                        {isDeleting ? 'Deleting...' : 'Delete Selected'}
+                                                    </button>
+                                                    <button
+                                                        onClick={() => {
+                                                            setSelectedIds(new Set());
+                                                            setIsMultiSelectMode(false);
+                                                        }}
+                                                        className="text-[9px] font-bold uppercase tracking-wide text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 px-2 py-0.5 rounded-md hover:bg-gray-50 dark:hover:bg-white/5 transition-all"
+                                                    >
+                                                        Cancel
+                                                    </button>
+                                                </div>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <button
+                                                    onClick={() => setIsMultiSelectMode(true)}
+                                                    className="text-[9px] font-bold uppercase tracking-wide text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 px-2 py-0.5 rounded-md hover:bg-gray-50 dark:hover:bg-white/5 transition-all"
+                                                    title="Enable multi-select mode"
+                                                >
+                                                    Select Messages
+                                                </button>
+                                            </>
+                                        )}
                                         <div className="relative" ref={statusMenuRef}>
                                             <button onClick={() => { setIsAssignMenuOpen(!isAssignMenuOpen); setIsStatusMenuOpen(false); }} className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-900/20 text-[8px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wide transition-all hover:shadow-sm" title="Assign to agent"><UserIcon className="w-2.5 h-2.5" /> {selectedConversation.assigneeId === 'Unassigned' ? 'Assign' : 'Assigned'} <ChevronDownIcon className="w-2 h-2" /></button>
                                             {isAssignMenuOpen && (
-                                                <div className="absolute top-full left-0 mt-1 w-52 bg-white dark:bg-[#1A1D23] rounded-xl shadow-2xl border border-gray-100 dark:border-white/10 z-[110] py-1 overflow-hidden animate-in fade-in zoom-in-95 origin-top-left max-h-[300px] overflow-y-auto custom-scrollbar">
+                                                <div className="absolute top-full left-0 mt-1 w-52 bg-white dark:bg-[#1A1D23] rounded-xl shadow-2xl border border-gray-100 dark:border-white/10 z-[110] py-1 overflow-hidden fade-in zoom-in-95 origin-top-left max-h-[300px] overflow-y-auto custom-scrollbar">
                                                     <button onClick={() => { assignConversation('Unassigned'); setIsAssignMenuOpen(false); }} className={`w-full text-left px-4 py-2.5 text-[10px] font-black uppercase tracking-widest hover:bg-gray-50 dark:hover:bg-white/5 transition-colors ${selectedConversation.assigneeId === 'Unassigned' ? 'text-blue-600' : 'text-gray-500'}`}>Unassigned</button>
                                                     {teamMembers.length > 0 && (
                                                         <>
@@ -1425,7 +1641,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                         <div className="relative">
                                             <button onClick={() => { setIsStatusMenuOpen(!isStatusMenuOpen); setIsAssignMenuOpen(false); }} className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-900/20 text-[8px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wide transition-all hover:shadow-sm">{selectedConversation.status} <ChevronDownIcon className="w-2 h-2" /></button>
                                             {isStatusMenuOpen && (
-                                                <div className="absolute top-full left-0 mt-1 w-36 bg-white dark:bg-[#1A1D23] rounded-xl shadow-2xl border border-gray-100 dark:border-white/10 z-[110] py-1 overflow-hidden animate-in fade-in zoom-in-95 origin-top-left">
+                                                <div className="absolute top-full left-0 mt-1 w-36 bg-white dark:bg-[#1A1D23] rounded-xl shadow-2xl border border-gray-100 dark:border-white/10 z-[110] py-1 overflow-hidden fade-in zoom-in-95 origin-top-left">
                                                     {(['New', 'Open', 'Pending', 'Resolved', 'Closed'] as TicketStatus[]).map(s => (
                                                         <button key={s} onClick={() => updateTicketStatus(s)} className={`w-full text-left px-4 py-2 text-[10px] font-black uppercase tracking-widest hover:bg-gray-50 dark:hover:bg-white/5 transition-colors ${selectedConversation.status === s ? 'text-indigo-600' : 'text-gray-500'}`}>{s}</button>
                                                     ))}
@@ -1479,6 +1695,9 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                                 <InboxChatMessage
                                                     message={msg}
                                                     onDeleteRequest={setMessageToDelete}
+                                                    onCheckboxChange={handleCheckboxChange}
+                                                    isChecked={selectedIds.has(msg.id)}
+                                                    showCheckbox={isMultiSelectMode}
                                                     contactAvatar={selectedConversation?.contactAvatar}
                                                     contactName={selectedConversation?.contactName}
                                                     agentName={msg.role === 'agent' ? currentUserName : undefined}
@@ -1814,7 +2033,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
 
             {crmActionFeedback && (
                 <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[1100] pointer-events-none">
-                    <div className="px-4 py-2 rounded-xl bg-gray-900 text-white text-[10px] font-black uppercase tracking-widest shadow-2xl dark:bg-white dark:text-gray-900 animate-in fade-in zoom-in-95 duration-200">
+                    <div className="px-4 py-2 rounded-xl bg-gray-900 text-white text-[10px] font-black uppercase tracking-widest shadow-2xl dark:bg-white dark:text-gray-900 fade-in zoom-in-95 duration-200">
                         {crmActionFeedback}
                     </div>
                 </div>
