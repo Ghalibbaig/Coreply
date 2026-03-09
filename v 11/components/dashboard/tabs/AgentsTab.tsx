@@ -78,7 +78,7 @@ const AgentCard: React.FC<{ agent: Agent, onOpen: () => void, onEdit: () => void
                             <MenuVerticalIcon className="w-4 h-4" />
                         </button>
                         {isMenuOpen && (
-                            <div className="absolute top-full right-0 mt-1 w-48 bg-white dark:bg-[#1A1D23] rounded-xl shadow-2xl border border-gray-100 dark:border-white/10 z-[100] py-1 overflow-hidden animate-in fade-in zoom-in-95 duration-100 origin-top-right">
+                            <div className="absolute top-full right-0 mt-1 w-48 bg-white dark:bg-[#1A1D23] rounded-xl shadow-2xl border border-gray-100 dark:border-white/10 z-[100] py-1 overflow-hidden fade-in zoom-in-95 duration-100 origin-top-right">
                                 <button 
                                     onClick={(e) => { e.stopPropagation(); onOpen(); setIsMenuOpen(false); }} 
                                     className="w-full text-left px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-2"

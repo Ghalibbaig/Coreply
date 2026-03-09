@@ -196,6 +196,7 @@ const PRESET_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#f472b6', '#
 const WebDesigner: React.FC = () => {
     const { config, setConfig } = useConfig();
     const [showFullGallery, setShowFullGallery] = useState(false);
+    const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
     const avatarRef = useRef<HTMLInputElement>(null);
     // DB avatars uploaded by admin — merged with PRESET_AVATARS as fallback
     const [dbAvatars, setDbAvatars] = useState<{ id: string; url: string; name: string }[]>([]);
@@ -239,12 +240,67 @@ const WebDesigner: React.FC = () => {
         reader.readAsDataURL(file);
     };
 
+    // Validation helpers
+    const isValidUrl = (url: string): boolean => {
+        if (!url) return true; // Optional field
+        try {
+            const urlObj = new URL(url);
+            return urlObj.protocol === 'http:' || urlObj.protocol === 'https:';
+        } catch {
+            return false;
+        }
+    };
+
+    const validateUrl = (field: string, url: string, isRequired: boolean = false) => {
+        if (!url && isRequired) {
+            setValidationErrors(prev => ({ ...prev, [field]: 'This field is required' }));
+            return false;
+        }
+        if (url && !isValidUrl(url)) {
+            setValidationErrors(prev => ({ ...prev, [field]: 'Please enter a valid URL (https://example.com)' }));
+            return false;
+        }
+        // Clear error
+        setValidationErrors(prev => {
+            const updated = { ...prev };
+            delete updated[field];
+            return updated;
+        });
+        return true;
+    };
+
+    const handleWebsiteUrlChange = (value: string) => {
+        setConfig(p => ({...p, websiteUrl: value}));
+        validateUrl('websiteUrl', value, false);
+    };
+
+    const handleAvatarUrlChange = (url: string) => {
+        setConfig(p => ({...p, avatarUrl: url}));
+        validateUrl('avatarUrl', url, true);
+    };
+
     return (
         <div className="space-y-8 pb-10">
             <AccordionSection title="Environment Preview" icon={<GlobeIcon className="w-4 h-4" />} defaultOpen={false}>
                 <div>
                     <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block px-1">Development Origin</label>
-                    <input type="url" value={config.websiteUrl || ''} onChange={e => setConfig(p => ({...p, websiteUrl: e.target.value}))} className="w-full bg-gray-50 dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-2xl p-4 text-xs font-bold outline-none placeholder-gray-400" placeholder="https://yourwebsite.com" />
+                    <input 
+                        type="url" 
+                        value={config.websiteUrl || ''} 
+                        onChange={e => handleWebsiteUrlChange(e.target.value)} 
+                        className={`w-full bg-gray-50 dark:bg-[#1A1D23] border-2 rounded-2xl p-4 text-xs font-bold outline-none placeholder-gray-400 transition ${
+                          validationErrors.websiteUrl
+                            ? 'border-red-500 focus:ring-2 focus:ring-red-500/20'
+                            : 'border-gray-200 dark:border-white/5 focus:ring-2 focus:ring-indigo-500/20'
+                        }`}
+                        placeholder="https://yourwebsite.com" 
+                    />
+                    {validationErrors.websiteUrl && (
+                      <div className="mt-2 p-2.5 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg flex items-start gap-2">
+                        <span className="text-red-500 dark:text-red-400 text-[9px] font-black mt-0.5">!</span>
+                        <p className="text-red-700 dark:text-red-400 text-[9px] font-semibold">{validationErrors.websiteUrl}</p>
+                      </div>
+                    )}
                 </div>
             </AccordionSection>
 
@@ -285,7 +341,7 @@ const WebDesigner: React.FC = () => {
                         {/* ── Preset gallery grid ── */}
                         <div className="grid grid-cols-5 gap-2">
                             {galleryUrls.slice(0, 4).map((url, i) => (
-                                <button key={i} onClick={() => setConfig(p => ({...p, avatarUrl: url}))} className={`aspect-square rounded-xl overflow-hidden border-2 transition-all ${config.avatarUrl === url ? 'border-indigo-500 scale-105 shadow-lg' : 'border-transparent opacity-60 hover:opacity-100'}`}>
+                                <button key={i} onClick={() => handleAvatarUrlChange(url)} className={`aspect-square rounded-xl overflow-hidden border-2 transition-all ${config.avatarUrl === url ? 'border-indigo-500 scale-105 shadow-lg' : 'border-transparent opacity-60 hover:opacity-100'}`}>
                                     <img src={url} className="w-full h-full object-cover" alt="avatar" />
                                 </button>
                             ))}
@@ -420,7 +476,7 @@ const WebDesigner: React.FC = () => {
                         </div>
                         <div className="p-8 overflow-y-auto grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-4 custom-scrollbar">
                             {galleryUrls.map((url, i) => (
-                                <button key={i} onClick={() => { setConfig(p => ({...p, avatarUrl: url})); setShowFullGallery(false); }} className={`aspect-square rounded-[24px] overflow-hidden border-2 transition-all hover:scale-105 ${config.avatarUrl === url ? 'border-indigo-500 shadow-xl' : 'border-transparent opacity-80 hover:opacity-100'}`}>
+                                <button key={i} onClick={() => { handleAvatarUrlChange(url); setShowFullGallery(false); }} className={`aspect-square rounded-[24px] overflow-hidden border-2 transition-all hover:scale-105 ${config.avatarUrl === url ? 'border-indigo-500 shadow-xl' : 'border-transparent opacity-80 hover:opacity-100'}`}>
                                     <img src={url} className="w-full h-full object-cover" alt="avatar" />
                                 </button>
                             ))}

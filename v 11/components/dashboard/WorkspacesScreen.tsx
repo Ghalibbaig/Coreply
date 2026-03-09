@@ -82,7 +82,7 @@ const WorkspaceCard: React.FC<{
                                 <MenuVerticalIcon className="w-4 h-4" />
                              </button>
                              {isMenuOpen && (
-                                <div className="absolute top-full right-0 mt-2 w-44 bg-white dark:bg-[#1A1D23] border border-gray-200 dark:border-white/10 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.3)] z-[200] py-2 animate-in fade-in zoom-in-95 origin-top-right">
+                                <div className="absolute top-full right-0 mt-2 w-44 bg-white dark:bg-[#1A1D23] border border-gray-200 dark:border-white/10 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.3)] z-[200] py-2 fade-in zoom-in-95 origin-top-right">
                                     <button 
                                         onMouseDown={(e) => { e.stopPropagation(); onOpen(); }} 
                                         className="w-full text-left px-4 py-2.5 text-[10px] font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-2.5 transition-colors uppercase tracking-widest whitespace-nowrap"

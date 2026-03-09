@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, Suspense, lazy, useRef } from 'react';
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { User } from './types';
 import { supabase } from './lib/supabase';
@@ -41,6 +41,7 @@ const AppInner: React.FC = () => {
     const [isRecoveryMode, setIsRecoveryMode] = useState(false);
     const [isToastVisible, setIsToastVisible] = useState(false);
     const [toastMessage, setToastMessage] = useState('');
+    const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [loadingMessage, setLoadingMessage] = useState('Initializing CoReply Studio...');
     const [connectionError, setConnectionError] = useState<string | null>(null);
@@ -200,7 +201,17 @@ const AppInner: React.FC = () => {
         const msgString = typeof message === 'object' ? (message.message || JSON.stringify(message)) : String(message);
         setToastMessage(msgString);
         setIsToastVisible(true);
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = setTimeout(() => {
+            setIsToastVisible(false);
+        }, 3000);
     };
+
+    useEffect(() => {
+        return () => {
+            if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        };
+    }, []);
 
     const handleLoginAs = (user: User) => {
         setCurrentUser(user);

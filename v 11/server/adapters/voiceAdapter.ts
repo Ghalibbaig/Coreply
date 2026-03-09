@@ -210,7 +210,7 @@ export class VoiceCallingAdapter {
     confidence: number
   ): Promise<string> {
     try {
-      // Get or create conversation for this call
+      // Get call log for this call
       const { data: callLog } = await supabase
         .from('voice_call_logs')
         .select('*')
@@ -221,56 +221,21 @@ export class VoiceCallingAdapter {
         throw new Error('Call log not found');
       }
 
-      // Get conversation history
-      let conversationId = callLog.conversation_id;
-      
-      if (!conversationId) {
-        // Create new conversation
-        const { data: conversation } = await supabase
-          .from('conversations')
-          .insert({
-            workspace_id: workspaceId,
-            contact_id: callLog.from_number,
-            channel: 'voice',
-            status: 'active',
-            created_at: new Date().toISOString()
-          })
-          .select()
-          .single();
+      // Build short conversational context from accumulated transcript
+      const existingTranscript = String(callLog.transcript || '').trim();
+      const transcriptLines = existingTranscript
+        ? existingTranscript.split('\n').map((line: string) => line.trim()).filter(Boolean)
+        : [];
+      const recentTranscript = transcriptLines.slice(-12).join('\n');
 
-        conversationId = conversation?.id;
-
-        // Link conversation to call log
-        await supabase
-          .from('voice_call_logs')
-          .update({ conversation_id: conversationId })
-          .eq('call_sid', callSid);
-      }
-
-      // Save user's speech as message
-      await supabase
-        .from('messages')
-        .insert({
-          conversation_id: conversationId,
-          role: 'user',
-          content: speechResult,
-          channel: 'voice',
-          external_id: callSid,
-          created_at: new Date().toISOString()
+      const messages: Array<{ role: 'user' | 'assistant'; content: string }> = [];
+      if (recentTranscript) {
+        messages.push({
+          role: 'assistant',
+          content: `Conversation context so far:\n${recentTranscript}`
         });
-
-      // Get message history
-      const { data: messageHistory } = await supabase
-        .from('messages')
-        .select('role, content')
-        .eq('conversation_id', conversationId)
-        .order('created_at', { ascending: true })
-        .limit(10);
-
-      const messages = messageHistory?.map((msg: any) => ({
-        role: msg.role as 'user' | 'assistant',
-        content: msg.content
-      })) || [];
+      }
+      messages.push({ role: 'user', content: speechResult });
 
       // Get AI configuration
       const voiceSettings = await ChannelKeyManager.getVoiceSettings(workspaceId);
@@ -284,23 +249,10 @@ export class VoiceCallingAdapter {
         systemPrompt
       );
 
-      // Save AI response
-      await supabase
-        .from('messages')
-        .insert({
-          conversation_id: conversationId,
-          role: 'assistant',
-          content: aiResponse.content,
-          channel: 'voice',
-          model: aiResponse.model,
-          provider: aiResponse.provider,
-          created_at: new Date().toISOString()
-        });
-
       // Update call transcript
-      const currentTranscript = callLog.transcript || '';
+      const currentTranscript = existingTranscript;
       const updatedTranscript = currentTranscript + 
-        `\nUser: ${speechResult}\nAI: ${aiResponse.content}`;
+        `${currentTranscript ? '\n' : ''}User: ${speechResult}\nAI: ${aiResponse.content}`;
 
       await supabase
         .from('voice_call_logs')

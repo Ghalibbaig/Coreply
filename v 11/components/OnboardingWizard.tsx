@@ -94,8 +94,8 @@ const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ onComplete, onSkip,
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/90 backdrop-blur-xl p-4 animate-in fade-in duration-300">
-      <div className="w-full max-w-lg bg-white dark:bg-[#0B0C10] rounded-[40px] shadow-[0_40px_100px_rgba(99,102,241,0.3)] border border-gray-100 dark:border-white/10 p-8 sm:p-10 relative overflow-hidden animate-in zoom-in-95 duration-300">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/90 backdrop-blur-xl p-4 fade-in duration-300">
+      <div className="w-full max-w-lg bg-white dark:bg-[#0B0C10] rounded-[40px] shadow-[0_40px_100px_rgba(99,102,241,0.3)] border border-gray-100 dark:border-white/10 p-8 sm:p-10 relative overflow-hidden zoom-in-95 duration-300">
         {/* Progress Bar */}
         <div className="absolute top-0 left-0 w-full h-1 bg-gray-100 dark:bg-white/5">
           <div 

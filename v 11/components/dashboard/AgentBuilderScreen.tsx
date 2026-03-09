@@ -48,6 +48,11 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
     const [showChannelPicker, setShowChannelPicker] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+    const [isChannelSidebarCollapsed, setIsChannelSidebarCollapsed] = useState(() => {
+        const saved = localStorage.getItem('channelSidebarCollapsed');
+        return saved === 'true';
+    });
+    const [showAgentInfo, setShowAgentInfo] = useState(false);
     const [previewMode, setPreviewMode] = useState<'studio' | 'live'>('studio');
     const [touchStart, setTouchStart] = useState<number | null>(null);
     const [touchEnd, setTouchEnd] = useState<number | null>(null);
@@ -172,6 +177,12 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
         setShowChannelPicker(true);
     };
 
+    const toggleChannelSidebar = () => {
+        const newState = !isChannelSidebarCollapsed;
+        setIsChannelSidebarCollapsed(newState);
+        localStorage.setItem('channelSidebarCollapsed', String(newState));
+    };
+
     const persistCustomChannels = async (nextCustomChannels: AgentChannel[]) => {
         const nextConfig = {
             ...config,
@@ -277,6 +288,8 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
             default:
                 const isLivePreview = previewMode === 'live';
                 const hasWebsiteUrl = !!config.websiteUrl;
+                const isWebChatPreview = selectedChannel === 'web' || selectedChannel === 'chat';
+                const shouldBottomAnchorPreview = isLivePreview || previewDevice === 'tablet' || isVoiceCallMinimized || isWebChatPreview;
 
                 // Visual Flow Canvas — full-screen canvas editor
                 if (selectedChannel === 'flows') {
@@ -311,27 +324,40 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                         )}
 
                         <div className="hidden lg:block absolute left-3 top-6 z-30">
-                            <div className="max-h-[calc(100vh-8.5rem)] overflow-y-auto custom-scrollbar pr-1 bg-white/80 dark:bg-[#0D1117]/70 backdrop-blur-xl border border-gray-200/70 dark:border-white/10 rounded-2xl p-2 shadow-[0_12px_40px_rgba(15,23,42,0.16)]">
+                            <div className={`max-h-[calc(100vh-8.5rem)] overflow-y-auto custom-scrollbar pr-1 bg-white/80 dark:bg-[#0D1117]/70 backdrop-blur-xl border border-gray-200/70 dark:border-white/10 rounded-2xl p-2 shadow-[0_12px_40px_rgba(15,23,42,0.16)] transition-all duration-300 ${isChannelSidebarCollapsed ? 'w-14' : ''}`}>
+                                {/* Collapse Button */}
+                                <button
+                                    onClick={toggleChannelSidebar}
+                                    className="w-full mb-2 p-2 rounded-xl bg-gray-100 dark:bg-white/5 hover:bg-indigo-100 dark:hover:bg-indigo-500/10 text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all flex items-center justify-center group"
+                                    title={isChannelSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+                                >
+                                    <svg className={`w-4 h-4 transition-transform duration-300 ${isChannelSidebarCollapsed ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
+                                    </svg>
+                                </button>
+
                                 <div className="flex flex-col gap-1.5">
                             {[baseAgentCapsule].map(({ channel, label, Icon, isAgent, activeClass, inactiveClass }) => {
                                 const selected = selectedChannel === channel;
                                 return (
                                     <div key={channel} className="group relative">
                                         <button
-                                            onClick={() => setSelectedChannel(channel)}
-                                            className={`${isAgent ? DESKTOP_AGENT_CAPSULE_CLASS : DESKTOP_SOCIAL_CAPSULE_CLASS} font-black uppercase tracking-wider transition-all flex items-center ${selected ? activeClass : inactiveClass}`}
-                                            title={`${label} Preview`}
+                                            onClick={() => isAgent ? setShowAgentInfo(true) : setSelectedChannel(channel)}
+                                            className={`${isChannelSidebarCollapsed ? 'w-10 h-10 p-0 justify-center' : (isAgent ? DESKTOP_AGENT_CAPSULE_CLASS : DESKTOP_SOCIAL_CAPSULE_CLASS)} font-black uppercase tracking-wider transition-all flex items-center ${selected ? activeClass : inactiveClass}`}
+                                            title={`${label} Info`}
                                         >
                                             {isAgent ? (
-                                                <img src={config.avatarUrl} alt={label} className="w-5.5 h-5.5 rounded-full object-cover ring-1 ring-white/40 shrink-0" />
+                                                <img src={config.avatarUrl} alt={label} className={`${isChannelSidebarCollapsed ? 'w-6 h-6' : 'w-5.5 h-5.5'} rounded-full object-cover ring-1 ring-white/40 shrink-0`} />
                                             ) : (
                                                 <Icon className="w-3.5 h-3.5 shrink-0" />
                                             )}
-                                            <span className="whitespace-nowrap">{label}</span>
+                                            {!isChannelSidebarCollapsed && <span className="whitespace-nowrap">{label}</span>}
                                         </button>
-                                        <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 whitespace-nowrap rounded-lg bg-gray-900 text-white text-[10px] font-bold px-2 py-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200 shadow-lg">
-                                            {label}
-                                        </span>
+                                        {isChannelSidebarCollapsed && (
+                                            <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 whitespace-nowrap rounded-lg bg-gray-900 text-white text-[10px] font-bold px-2 py-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200 shadow-lg z-50">
+                                                {label}
+                                            </span>
+                                        )}
                                     </div>
                                 );
                             })}
@@ -341,44 +367,50 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                                     <div key={channel} className="group relative">
                                         <button
                                             onClick={() => channel === 'integrations' ? setActiveTab('integrations') : setSelectedChannel(channel)}
-                                            className={`${DESKTOP_SOCIAL_CAPSULE_CLASS} font-black uppercase tracking-wider transition-all flex items-center ${selected ? activeClass : inactiveClass}`}
+                                            className={`${isChannelSidebarCollapsed ? 'w-10 h-10 p-0 justify-center rounded-xl' : DESKTOP_SOCIAL_CAPSULE_CLASS} font-black uppercase tracking-wider transition-all flex items-center ${selected ? activeClass : inactiveClass}`}
                                             title={channel === 'integrations' ? 'Open Integrations Tab' : `${label} Preview`}
                                         >
                                             <Icon className="w-3.5 h-3.5 shrink-0" />
-                                            <span className="whitespace-nowrap">{label}</span>
+                                            {!isChannelSidebarCollapsed && <span className="whitespace-nowrap">{label}</span>}
                                         </button>
-                                        <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 whitespace-nowrap rounded-lg bg-gray-900 text-white text-[10px] font-bold px-2 py-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200 shadow-lg">
-                                            {label}
-                                        </span>
+                                        {isChannelSidebarCollapsed && (
+                                            <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 whitespace-nowrap rounded-lg bg-gray-900 text-white text-[10px] font-bold px-2 py-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200 shadow-lg z-50">
+                                                {label}
+                                            </span>
+                                        )}
                                     </div>
                                 );
                             })}
-                            <div className="group relative">
-                                <button
-                                    onClick={handleAddCustomCapsule}
-                                    className={`${DESKTOP_SOCIAL_CAPSULE_CLASS} font-black uppercase tracking-wider transition-all flex items-center bg-white dark:bg-white/[0.03] text-gray-700 dark:text-gray-200 border border-dashed border-gray-300 dark:border-white/20 hover:border-indigo-400 dark:hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-300`}
-                                    title="Add More Channels"
-                                >
-                                    <PlusIcon className="w-3.5 h-3.5 shrink-0" />
-                                    <span className="whitespace-nowrap">Add Channel</span>
-                                </button>
-                                <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 whitespace-nowrap rounded-lg bg-gray-900 text-white text-[10px] font-bold px-2 py-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200 shadow-lg">
-                                    Add More Channels
-                                </span>
-                            </div>
+                            {!isChannelSidebarCollapsed && (
+                                <div className="group relative">
+                                    <button
+                                        onClick={handleAddCustomCapsule}
+                                        className={`${DESKTOP_SOCIAL_CAPSULE_CLASS} font-black uppercase tracking-wider transition-all flex items-center bg-white dark:bg-white/[0.03] text-gray-700 dark:text-gray-200 border border-dashed border-gray-300 dark:border-white/20 hover:border-indigo-400 dark:hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-300`}
+                                        title="Add More Channels"
+                                    >
+                                        <PlusIcon className="w-3.5 h-3.5 shrink-0" />
+                                        <span className="whitespace-nowrap">Add Channel</span>
+                                    </button>
+                                    <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 whitespace-nowrap rounded-lg bg-gray-900 text-white text-[10px] font-bold px-2 py-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200 shadow-lg">
+                                        Add More Channels
+                                    </span>
+                                </div>
+                            )}
                                 </div>
                             </div>
                         </div>
 
-                        <div className={`flex-1 h-full relative z-10 flex flex-col transition-all duration-700 ease-in-out overflow-hidden lg:pl-36 ${isSidebarOpen ? 'lg:pr-[340px]' : 'pr-0'}`}>
+                        <div className={`flex-1 h-full relative z-10 flex flex-col transition-all duration-700 ease-in-out overflow-hidden ${isChannelSidebarCollapsed ? 'lg:pl-16' : 'lg:pl-36'} ${isSidebarOpen ? 'lg:pr-[340px]' : 'pr-0'}`}>
                             <div 
-                                className={`pointer-events-auto transition-all duration-500 ease-in-out fixed z-20 ${isLivePreview ? 'bottom-10' : 'top-1/2 -translate-y-1/2'}`}
+                                className={`pointer-events-auto transition-all duration-500 ease-in-out fixed z-20 ${shouldBottomAnchorPreview ? 'bottom-10 top-auto translate-y-0' : 'top-1/2 -translate-y-1/2'}`}
                                 style={(() => {
                                     const position = config.launcherPosition || 'Right';
-                                    console.log('[AgentBuilder] Launcher Position:', position, 'Agent:', agent.name, 'Sidebar:', isSidebarOpen);
+                                    console.log('[AgentBuilder] Launcher Position:', position, 'Agent:', agent.name, 'Sidebar:', isSidebarOpen, 'ChannelCollapsed:', isChannelSidebarCollapsed);
+                                    
+                                    const leftSidebarWidth = isChannelSidebarCollapsed ? '64px' : '144px'; // 64px = w-16, 144px = w-36
                                     
                                     if (position === 'Left') {
-                                        return { left: 'calc(144px + 2.5rem)', right: 'auto' };
+                                        return { left: `calc(${leftSidebarWidth} + 2.5rem)`, right: 'auto' };
                                     } else {
                                         return isSidebarOpen 
                                             ? { right: 'calc(340px + 2.5rem)', left: 'auto' }
@@ -577,6 +609,77 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                                     </button>
                                 );
                             })}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Agent Quick Info Panel */}
+            {showAgentInfo && (
+                <div className="fixed inset-0 z-[9999] bg-black/70 backdrop-blur-md flex items-center justify-center p-4 fade-in duration-300" onClick={() => setShowAgentInfo(false)}>
+                    <div className="bg-white dark:bg-[#0F1115] rounded-[32px] shadow-2xl w-full max-w-md border border-gray-100 dark:border-white/10 overflow-hidden zoom-in-95 duration-300" onClick={(e) => e.stopPropagation()}>
+                        {/* Header with Avatar */}
+                        <div className="relative bg-gradient-to-br from-indigo-600 to-purple-600 p-8 text-center">
+                            <button onClick={() => setShowAgentInfo(false)} className="absolute top-4 right-4 p-2 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors">
+                                <CloseIcon className="w-4 h-4" />
+                            </button>
+                            <img src={config.avatarUrl} alt={agent.name} className="w-24 h-24 rounded-full mx-auto border-4 border-white/30 shadow-xl mb-4 object-cover" />
+                            <h2 className="text-2xl font-black text-white uppercase tracking-tight">{agent.name}</h2>
+                            <p className="text-sm font-bold text-indigo-100 uppercase tracking-widest mt-1">{config.role || agent.category}</p>
+                        </div>
+
+                        {/* Info Section */}
+                        <div className="p-6 space-y-4">
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="bg-gray-50 dark:bg-white/5 rounded-2xl p-4 text-center">
+                                    <p className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1">Status</p>
+                                    <p className={`text-sm font-black uppercase ${agent.status === 'Live' ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>{agent.status}</p>
+                                </div>
+                                <div className="bg-gray-50 dark:bg-white/5 rounded-2xl p-4 text-center">
+                                    <p className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1">Channels</p>
+                                    <p className="text-sm font-black text-indigo-600 dark:text-indigo-400">{agent.channels?.length || 1}</p>
+                                </div>
+                            </div>
+
+                            <div className="bg-gray-50 dark:bg-white/5 rounded-2xl p-4">
+                                <p className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-2">Last Updated</p>
+                                <p className="text-xs font-bold text-gray-900 dark:text-white">
+                                    {agent.updated_at ? new Date(agent.updated_at).toLocaleString('en-US', { 
+                                        month: 'short', 
+                                        day: 'numeric', 
+                                        year: 'numeric',
+                                        hour: '2-digit',
+                                        minute: '2-digit'
+                                    }) : 'Unknown'}
+                                </p>
+                            </div>
+
+                            <div className="bg-gray-50 dark:bg-white/5 rounded-2xl p-4">
+                                <p className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-2">Agent ID</p>
+                                <p className="text-[10px] font-mono text-gray-600 dark:text-gray-400 break-all">{agent.id}</p>
+                            </div>
+
+                            {/* Quick Actions */}
+                            <div className="pt-4 border-t border-gray-200 dark:border-white/10 space-y-2">
+                                <button 
+                                    onClick={() => { setShowAgentInfo(false); showToast('Duplicate feature coming soon!'); }}
+                                    className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 font-black text-xs uppercase tracking-widest transition-all"
+                                >
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                    </svg>
+                                    Duplicate Agent
+                                </button>
+                                <button 
+                                    onClick={() => { setShowAgentInfo(false); showToast('Export feature coming soon!'); }}
+                                    className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gray-100 dark:bg-white/5 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10 font-black text-xs uppercase tracking-widest transition-all"
+                                >
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                    </svg>
+                                    Export Config
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>

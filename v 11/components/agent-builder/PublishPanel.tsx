@@ -9,6 +9,11 @@ import { SmartphoneIcon } from '../icons/SmartphoneIcon';
 import { CodeIcon } from '../icons/CodeIcon';
 import { ExternalLinkIcon } from '../icons/ExternalLinkIcon';
 import { CloseIcon } from '../icons/CloseIcon';
+import { WhatsAppIcon } from '../icons/WhatsAppIcon';
+import { InstagramIcon } from '../icons/InstagramIcon';
+import { FacebookIcon } from '../icons/FacebookIcon';
+import { PhoneIcon } from '../icons/PhoneIcon';
+import { GlobeIcon } from '../icons/GlobeIcon';
 import { supabase } from '../../lib/supabase';
 
 interface PublishPanelProps {
@@ -16,6 +21,14 @@ interface PublishPanelProps {
     selectedChannel: AgentChannel;
     showToast: (message: string) => void;
 }
+
+const CHANNEL_TABS: { id: AgentChannel; label: string; icon: React.FC<any> }[] = [
+    { id: 'web', label: 'Website', icon: GlobeIcon },
+    { id: 'whatsapp', label: 'WhatsApp', icon: WhatsAppIcon },
+    { id: 'instagram', label: 'Instagram', icon: InstagramIcon },
+    { id: 'facebook', label: 'Facebook', icon: FacebookIcon },
+    { id: 'voice', label: 'Voice', icon: PhoneIcon },
+];
 
 const SOCIAL_HANDLE_DEFS = [
     { key: 'whatsapp', label: 'WhatsApp' },
@@ -246,7 +259,7 @@ const WebPublish: React.FC<{ agent: Agent, showToast: (message: string) => void 
 };
 
 const WhatsAppPublish: React.FC = () => (
-    <div className="max-w-3xl mx-auto animate-in zoom-in-95 duration-700 space-y-6 py-6">
+    <div className="max-w-3xl mx-auto zoom-in-95 duration-700 space-y-6 py-6">
         <div className="text-center mb-8">
             <div className="w-20 h-20 mx-auto bg-green-500/10 rounded-[40px] flex items-center justify-center mb-4 shadow-glow shadow-green-500/20 border border-green-500/20">
                 <CHANNEL_ICONS.whatsapp className="w-10 h-10 text-green-500" />
@@ -297,11 +310,153 @@ const WhatsAppPublish: React.FC = () => (
     </div>
 );
 
+const InstagramPublish: React.FC = () => (
+    <div className="max-w-3xl mx-auto zoom-in-95 duration-700 space-y-6 py-6">
+        <div className="text-center mb-8">
+            <div className="w-20 h-20 mx-auto bg-gradient-to-br from-purple-500 to-pink-500 rounded-[40px] flex items-center justify-center mb-4 shadow-glow shadow-purple-500/20">
+                <InstagramIcon className="w-10 h-10 text-white" />
+            </div>
+            <h2 className="text-3xl font-black text-gray-900 dark:text-white mb-2 uppercase tracking-tighter">Instagram Direct Messages</h2>
+            <p className="text-gray-500 dark:text-gray-400 font-medium">Auto-reply to Instagram DMs with your AI agent.</p>
+        </div>
+
+        <div className="bg-white dark:bg-luxury-900 border border-gray-100 dark:border-white/5 rounded-[32px] p-8 space-y-6">
+            <h3 className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span> Setup Steps
+            </h3>
+            <ol className="space-y-5">
+                {[
+                    { step: '1', title: 'Connect Instagram Business Account', desc: 'Go to developers.facebook.com and create a Meta App. Add the Instagram product and connect your Instagram Business account.' },
+                    { step: '2', title: 'Configure Permissions', desc: 'Request instagram_manage_messages and pages_messaging permissions. Get approval from Meta for production use.' },
+                    { step: '3', title: 'Add Credentials in Build Tab', desc: 'Navigate to Build tab → Brain panel → Social Handles → Instagram. Enable the toggle and paste your Page Access Token.' },
+                    { step: '4', title: 'Subscribe to Webhooks', desc: 'Register your webhook URL (shown after saving) in Meta Dev Console. Subscribe to messages and messaging_postbacks fields.' },
+                    { step: '5', title: 'Test & Deploy', desc: 'Send a test DM to your Instagram account. Toggle the agent to Live status to start handling all incoming DMs automatically.' },
+                ].map(item => (
+                    <li key={item.step} className="flex gap-4">
+                        <span className="flex-shrink-0 w-7 h-7 rounded-full bg-gradient-to-br from-purple-600 to-pink-600 text-white text-xs font-black flex items-center justify-center shadow-lg">{item.step}</span>
+                        <div>
+                            <p className="text-sm font-bold text-gray-900 dark:text-white">{item.title}</p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-relaxed">{item.desc}</p>
+                        </div>
+                    </li>
+                ))}
+            </ol>
+        </div>
+
+        <a
+            href="https://developers.facebook.com/docs/messenger-platform/instagram/get-started"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-center gap-3 w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-black py-4 rounded-[20px] text-xs uppercase tracking-[0.2em] shadow-lg active:scale-95 transition-all"
+        >
+            <InstagramIcon className="w-5 h-5" /> Open Instagram API Docs
+        </a>
+    </div>
+);
+
+const FacebookPublish: React.FC = () => (
+    <div className="max-w-3xl mx-auto zoom-in-95 duration-700 space-y-6 py-6">
+        <div className="text-center mb-8">
+            <div className="w-20 h-20 mx-auto bg-blue-500/10 rounded-[40px] flex items-center justify-center mb-4 shadow-glow shadow-blue-500/20 border border-blue-500/20">
+                <FacebookIcon className="w-10 h-10 text-blue-600" />
+            </div>
+            <h2 className="text-3xl font-black text-gray-900 dark:text-white mb-2 uppercase tracking-tighter">Facebook Messenger</h2>
+            <p className="text-gray-500 dark:text-gray-400 font-medium">Respond to Facebook Page messages with AI automation.</p>
+        </div>
+
+        <div className="bg-white dark:bg-luxury-900 border border-gray-100 dark:border-white/5 rounded-[32px] p-8 space-y-6">
+            <h3 className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span> Setup Steps
+            </h3>
+            <ol className="space-y-5">
+                {[
+                    { step: '1', title: 'Create Meta App', desc: 'Visit developers.facebook.com → My Apps → Create App. Add the Messenger product to your app.' },
+                    { step: '2', title: 'Connect Facebook Page', desc: 'In Messenger Settings, connect the Facebook Page you want to automate. Generate a Page Access Token with pages_messaging permission.' },
+                    { step: '3', title: 'Configure in Build Tab', desc: 'Go to Build tab → Brain panel → Social Handles → Facebook. Enable the toggle and paste your Page Access Token and Page ID.' },
+                    { step: '4', title: 'Setup Webhook', desc: 'Register your webhook URL (provided after saving) in Meta Dev Console. Subscribe to messages, messaging_postbacks, and messaging_optins events.' },
+                    { step: '5', title: 'Activate', desc: 'Toggle your agent to Live status. All Facebook Page messages will now be handled by your AI agent automatically.' },
+                ].map(item => (
+                    <li key={item.step} className="flex gap-4">
+                        <span className="flex-shrink-0 w-7 h-7 rounded-full bg-blue-600 text-white text-xs font-black flex items-center justify-center shadow-lg shadow-blue-500/30">{item.step}</span>
+                        <div>
+                            <p className="text-sm font-bold text-gray-900 dark:text-white">{item.title}</p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-relaxed">{item.desc}</p>
+                        </div>
+                    </li>
+                ))}
+            </ol>
+        </div>
+
+        <a
+            href="https://developers.facebook.com/docs/messenger-platform"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-center gap-3 w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-[20px] text-xs uppercase tracking-[0.2em] shadow-lg active:scale-95 transition-all"
+        >
+            <FacebookIcon className="w-5 h-5" /> Open Messenger Platform Docs
+        </a>
+    </div>
+);
+
+const VoicePublish: React.FC = () => (
+    <div className="max-w-3xl mx-auto zoom-in-95 duration-700 space-y-6 py-6">
+        <div className="text-center mb-8">
+            <div className="w-20 h-20 mx-auto bg-indigo-500/10 rounded-[40px] flex items-center justify-center mb-4 shadow-glow shadow-indigo-500/20 border border-indigo-500/20">
+                <PhoneIcon className="w-10 h-10 text-indigo-600" />
+            </div>
+            <h2 className="text-3xl font-black text-gray-900 dark:text-white mb-2 uppercase tracking-tighter">Voice Agent</h2>
+            <p className="text-gray-500 dark:text-gray-400 font-medium">Deploy your AI as a voice assistant for phone calls.</p>
+        </div>
+
+        <div className="bg-white dark:bg-luxury-900 border border-gray-100 dark:border-white/5 rounded-[32px] p-8 space-y-6">
+            <h3 className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span> Setup Steps
+            </h3>
+            <ol className="space-y-5">
+                {[
+                    { step: '1', title: 'Configure Voice Settings', desc: 'Go to Build tab → Configure voice model, speech rate, pitch, and conversation flow settings for phone interactions.' },
+                    { step: '2', title: 'Get Phone Number', desc: 'Purchase a phone number from Twilio or your preferred telephony provider. Note your Account SID and Auth Token.' },
+                    { step: '3', title: 'Add Telephony Credentials', desc: 'In Build tab → Integrations, add your telephony provider credentials (Twilio SID, Auth Token, Phone Number).' },
+                    { step: '4', title: 'Configure Webhook', desc: 'In your Twilio console, set the Voice Webhook URL to your agent endpoint (provided after credential setup).' },
+                    { step: '5', title: 'Test & Deploy', desc: 'Call your number to test the voice experience. Toggle agent to Live status to handle all incoming calls automatically.' },
+                ].map(item => (
+                    <li key={item.step} className="flex gap-4">
+                        <span className="flex-shrink-0 w-7 h-7 rounded-full bg-indigo-600 text-white text-xs font-black flex items-center justify-center shadow-lg shadow-indigo-500/30">{item.step}</span>
+                        <div>
+                            <p className="text-sm font-bold text-gray-900 dark:text-white">{item.title}</p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-relaxed">{item.desc}</p>
+                        </div>
+                    </li>
+                ))}
+            </ol>
+        </div>
+
+        <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/30 rounded-[24px] p-6 flex gap-4">
+            <span className="text-2xl">💡</span>
+            <div>
+                <p className="text-sm font-bold text-blue-800 dark:text-blue-300 mb-1">Voice-optimized prompts</p>
+                <p className="text-xs text-blue-700 dark:text-blue-400 leading-relaxed">Adjust your system prompt for natural conversation flow. Keep responses concise and conversational for the best phone experience.</p>
+            </div>
+        </div>
+
+        <a
+            href="https://www.twilio.com/docs/voice"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-center gap-3 w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-4 rounded-[20px] text-xs uppercase tracking-[0.2em] shadow-lg active:scale-95 transition-all"
+        >
+            <PhoneIcon className="w-5 h-5" /> Open Twilio Voice Docs
+        </a>
+    </div>
+);
+
 const PublishPanel: React.FC<PublishPanelProps> = ({ agent, selectedChannel, showToast }) => {
     const [currentStatus, setCurrentStatus] = useState<'Live' | 'Draft' | 'Training'>(agent.status);
+    const [activeTab, setActiveTab] = useState<AgentChannel>(selectedChannel || 'web');
     const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
     useEffect(() => { setCurrentStatus(agent.status); }, [agent.status]);
+    useEffect(() => { setActiveTab(selectedChannel || 'web'); }, [selectedChannel]);
 
     const handleStatusToggle = async () => {
         const newStatus = currentStatus === 'Live' ? 'Draft' : 'Live';
@@ -344,9 +499,38 @@ const PublishPanel: React.FC<PublishPanelProps> = ({ agent, selectedChannel, sho
                     </button>
                 </div>
 
+                {/* Channel Tabs */}
+                <div className="mb-8 bg-white dark:bg-luxury-900 border border-gray-100 dark:border-white/5 rounded-[32px] p-2 shadow-xl">
+                    <div className="flex gap-2 overflow-x-auto custom-scrollbar">
+                        {CHANNEL_TABS.map(tab => {
+                            const Icon = tab.icon;
+                            const isActive = activeTab === tab.id;
+                            return (
+                                <button
+                                    key={tab.id}
+                                    onClick={() => setActiveTab(tab.id)}
+                                    className={`flex items-center gap-2 px-6 py-3 rounded-[24px] font-black text-[10px] uppercase tracking-widest transition-all whitespace-nowrap ${
+                                        isActive 
+                                            ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/30' 
+                                            : 'text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-white/5'
+                                    }`}
+                                >
+                                    <Icon className="w-4 h-4" />
+                                    <span>{tab.label}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+
                 <SocialReadinessChecks agent={agent} />
 
-                {selectedChannel === 'web' ? <WebPublish agent={agent} showToast={showToast} /> : <WhatsAppPublish />}
+                {/* Channel Content */}
+                {activeTab === 'web' && <WebPublish agent={agent} showToast={showToast} />}
+                {activeTab === 'whatsapp' && <WhatsAppPublish />}
+                {activeTab === 'instagram' && <InstagramPublish />}
+                {activeTab === 'facebook' && <FacebookPublish />}
+                {activeTab === 'voice' && <VoicePublish />}
             </div>
         </div>
     );

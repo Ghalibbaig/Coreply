@@ -86,6 +86,46 @@ router.get('/config', verifyAuth, async (req: Request, res: Response) => {
 });
 
 /**
+ * POST /api/voice/validate
+ * Validate voice provider credentials before saving
+ */
+router.post('/validate', verifyAuth, async (req: Request, res: Response) => {
+  try {
+    const { voice_provider, credentials } = req.body;
+
+    if (!voice_provider || !credentials) {
+      return res.status(400).json({
+        valid: false,
+        error: 'Missing required fields: voice_provider, credentials'
+      });
+    }
+
+    if (voice_provider !== 'twilio') {
+      return res.json({
+        valid: false,
+        error: `${voice_provider} validation is not available yet`
+      });
+    }
+
+    const validation = await ChannelKeyManager.validateChannelCredentials(
+      'twilio_voice',
+      credentials as any
+    );
+
+    return res.json({
+      valid: validation.valid,
+      error: validation.error
+    });
+  } catch (error) {
+    console.error('Error validating voice credentials:', error);
+    return res.status(500).json({
+      valid: false,
+      error: 'Failed to validate voice credentials'
+    });
+  }
+});
+
+/**
  * POST /api/voice/call
  * Initiate an outbound AI voice call
  */

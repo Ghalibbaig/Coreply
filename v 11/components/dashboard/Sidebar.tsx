@@ -159,7 +159,7 @@ const Sidebar: React.FC<{
                                         </button>
 
                                         {isWorkspaceMenuOpen && workspaceOptions.length > 0 && (
-                                            <div className="absolute bottom-full left-0 mb-2 w-56 bg-white dark:bg-luxury-900 border border-gray-200 dark:border-white/10 rounded-xl shadow-2xl py-1 overflow-hidden z-50 animate-in fade-in zoom-in-95 origin-bottom-left">
+                                            <div className="absolute bottom-full left-0 mb-2 w-56 bg-white dark:bg-luxury-900 border border-gray-200 dark:border-white/10 rounded-xl shadow-2xl py-1 overflow-hidden z-50 fade-in zoom-in-95 origin-bottom-left">
                                                 {workspaceOptions.map(ws => (
                                                     <button
                                                         key={ws.id}
@@ -201,7 +201,7 @@ const Sidebar: React.FC<{
                                     </button>
 
                                     {isProfileMenuOpen && (
-                                        <div className="absolute bottom-full right-0 mb-2 w-56 bg-white dark:bg-luxury-900 border border-gray-200 dark:border-white/10 rounded-xl shadow-2xl py-1 overflow-hidden z-50 animate-in fade-in zoom-in-95 origin-bottom-right">
+                                        <div className="absolute bottom-full right-0 mb-2 w-56 bg-white dark:bg-luxury-900 border border-gray-200 dark:border-white/10 rounded-xl shadow-2xl py-1 overflow-hidden z-50 fade-in zoom-in-95 origin-bottom-right">
                                             <button onClick={() => { setActiveView('profile'); setIsProfileMenuOpen(false); }} className="w-full text-left px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-3">
                                                 <UserIcon className="w-3.5 h-3.5 text-indigo-400" /> Profile
                                             </button>

@@ -1,6 +1,5 @@
 
 import React, { useState, useEffect, useCallback, Suspense, lazy, useRef } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import { Toast } from '../Toast';
 import LoadingSpinner from '../LoadingSpinner';
@@ -14,11 +13,11 @@ import { AlertTriangleIcon } from '../icons/AlertTriangleIcon';
 import { DEFAULT_CONFIG } from '../../data/mock';
 
 import OnboardingWizard, { OnboardingData } from '../OnboardingWizard';
+import AgentCreationWizard, { AgentCreationData } from '../AgentCreationWizard';
 import NotificationCenter from '../NotificationCenter';
 import { useNotifications } from '../../hooks/useNotifications';
 import ErrorBoundary from '../ErrorBoundary';
 import PWABanner from '../PWABanner';
-import { QK } from '../../hooks/useQueries';
 import { BriefcaseIcon } from '../icons/BriefcaseIcon';
 import { InboxIcon } from '../icons/InboxIcon';
 import { BotIcon } from '../icons/BotIcon';
@@ -26,13 +25,14 @@ import { SettingsIcon } from '../icons/SettingsIcon';
 import { UserIcon } from '../icons/UserIcon';
 import { MoonIcon } from '../icons/MoonIcon';
 import { SunIcon } from '../icons/SunIcon';
-// Container components (data-layer wrappers for presenter screens)
-import { WorkspacesContainer, AgentsContainer, InboxContainer } from '../screens';
 
 // Code-split screens still used for workspace detail + agent builder paths
 const WorkspaceDetailScreen = lazy(() => import('./WorkspaceDetailScreen'));
 const AgentBuilderScreen    = lazy(() => import('./AgentBuilderScreen'));
 const CreateWorkspaceScreen = lazy(() => import('./CreateWorkspaceScreen'));
+const WorkspacesScreen      = lazy(() => import('./WorkspacesScreen'));
+const AllAgentsScreen       = lazy(() => import('./AllAgentsScreen'));
+const UnifiedInboxScreen    = lazy(() => import('./UnifiedInboxScreen'));
 
 export type MainView = 'workspaces' | 'inbox' | 'agents' | 'profile' | 'settings' | 'affiliate';
 
@@ -53,7 +53,6 @@ const WORKSPACE_LIMITS: Record<string, number> = {
 };
 
 const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLogout }) => {
-    const queryClient = useQueryClient();
     const [dashboardUser, setDashboardUser] = useState<User>(user);
     const [mainView, setMainView] = useState<MainView>('workspaces');
     const [workspaceScreen, setWorkspaceScreen] = useState<'list' | 'detail' | 'builder' | 'create'>('list');
@@ -61,6 +60,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
     const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
     const [isToastVisible, setIsToastVisible] = useState(false);
     const [toastMessage, setToastMessage] = useState('');
+    const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     
     // Deletion State
     const [agentToDelete, setAgentToDelete] = useState<string | null>(null);
@@ -69,6 +69,8 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
     const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [showOnboarding, setShowOnboarding] = useState(false);
+    const [showAgentWizard, setShowAgentWizard] = useState(false);
+    const [wizardWorkspaceId, setWizardWorkspaceId] = useState<string | null>(null);
     const { notifications, isOpen: isNotifOpen, setIsOpen: setNotifOpen, addNotification, markRead, clearAll, unreadCount } = useNotifications();
 
     const [editingWorkspace, setEditingWorkspace] = useState<Workspace | null>(null);
@@ -230,7 +232,20 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         };
     }, [workspaces, addNotification, user.id]);
 
-    const showToast = (message: string) => { setToastMessage(message); setIsToastVisible(true); };
+    const showToast = (message: string) => {
+        setToastMessage(message);
+        setIsToastVisible(true);
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = setTimeout(() => {
+            setIsToastVisible(false);
+        }, 3000);
+    };
+
+    useEffect(() => {
+        return () => {
+            if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        };
+    }, []);
 
     const [isNavProfileOpen, setIsNavProfileOpen] = useState(false);
     const navProfileRef = useRef<HTMLDivElement>(null);
@@ -281,7 +296,6 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
             showToast("Workspace Launched!");
             setWorkspaceScreen('list');
             fetchDashboardData();
-            queryClient.invalidateQueries({ queryKey: QK.workspaces });
         } catch (e: any) {
             console.error("Create Workspace Failed:", e);
             const msg = String(e?.message || 'Failed to create workspace');
@@ -295,7 +309,25 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         }
     };
 
-    const handleCreateAgent = async (workspaceId: string, template?: AgentTemplate) => {
+    const handleShowAgentWizard = (workspaceId: string) => {
+        setWizardWorkspaceId(workspaceId);
+        setShowAgentWizard(true);
+    };
+
+    const handleWizardComplete = async (data: AgentCreationData) => {
+        setShowAgentWizard(false);
+        if (wizardWorkspaceId) {
+            await handleCreateAgent(wizardWorkspaceId, undefined, data);
+        }
+        setWizardWorkspaceId(null);
+    };
+
+    const handleWizardCancel = () => {
+        setShowAgentWizard(false);
+        setWizardWorkspaceId(null);
+    };
+
+    const handleCreateAgent = async (workspaceId: string, template?: AgentTemplate, wizardData?: AgentCreationData) => {
         const targetWorkspace = workspaces.find(w => w.id === workspaceId);
         if (targetWorkspace) {
             const currentPlan = targetWorkspace.currentPlanId || 'starter';
@@ -313,18 +345,54 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
 
         setIsSubmitting(true);
         try {
-            const templateConfig = template ? {
-                assistantName: template.name,
-                systemPrompt: `${template.description}\n\n${DEFAULT_CONFIG.systemPrompt}`,
-            } : {};
+            let agentConfig = { ...DEFAULT_CONFIG };
+            let agentName = 'New Assistant';
+            let agentCategory = 'Customer Support';
+            let agentChannels: string[] = ['web'];
+
+            // Handle wizard data (highest priority)
+            if (wizardData) {
+                const selectedRole = ['support', 'sales', 'hr', 'scheduler', 'custom'].find(r => r === wizardData.role);
+                const rolePrompts: Record<string, string> = {
+                    'support': 'You are a helpful customer support assistant.',
+                    'sales': 'You are a sales assistant helping customers find the right products.',
+                    'hr': 'You are an HR assistant helping with employee inquiries.',
+                    'scheduler': 'You are an appointment scheduling assistant.',
+                    'custom': 'You are a helpful AI assistant.',
+                };
+
+                agentConfig = {
+                    ...DEFAULT_CONFIG,
+                    assistantName: wizardData.name,
+                    systemPrompt: rolePrompts[selectedRole || 'support'],
+                    avatarUrl: wizardData.avatarUrl,
+                    voice: wizardData.voice,
+                };
+                agentName = wizardData.name;
+                agentCategory = selectedRole === 'support' ? 'Customer Support' : 
+                               selectedRole === 'sales' ? 'Sales' : 
+                               selectedRole === 'hr' ? 'HR' : 
+                               selectedRole === 'scheduler' ? 'Scheduling' : 'Custom';
+                agentChannels = [wizardData.primaryChannel];
+            }
+            // Handle template (fallback)
+            else if (template) {
+                agentConfig = {
+                    ...DEFAULT_CONFIG,
+                    assistantName: template.name,
+                    systemPrompt: `${template.description}\n\n${DEFAULT_CONFIG.systemPrompt}`,
+                };
+                agentName = template.name;
+                agentCategory = template.category;
+            }
 
             const newAgentPayload = {
                 workspace_id: workspaceId,
-                name: template ? template.name : 'New Assistant',
+                name: agentName,
                 status: 'Draft',
-                category: template ? template.category : 'Customer Support',
-                channels: ['web'],
-                config: { ...DEFAULT_CONFIG, ...templateConfig }
+                category: agentCategory,
+                channels: agentChannels,
+                config: agentConfig
             };
 
             const { data, error } = await supabase.from('agents').insert(newAgentPayload).select().single();
@@ -332,9 +400,8 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
             if (error) throw error;
 
             showToast("Agent initialized successfully!");
-            await fetchDashboardData(); 
-            queryClient.invalidateQueries({ queryKey: QK.workspaces });
-            
+            await fetchDashboardData();
+
             setSelectedWorkspaceId(workspaceId);
             setSelectedAgentId(data.id);
             setWorkspaceScreen('builder');
@@ -359,7 +426,6 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
             showToast("Workspace updated!");
             setEditingWorkspace(null);
             fetchDashboardData();
-            queryClient.invalidateQueries({ queryKey: QK.workspaces });
         } catch (e: any) { 
              showToast(`Update failed: ${e.message}`);
         }
@@ -379,7 +445,6 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
             if (error) throw error;
             showToast(`"${ws.name}" deleted.`);
             fetchDashboardData();
-            queryClient.invalidateQueries({ queryKey: QK.workspaces });
         } catch (e: any) {
             showToast(`Delete failed: ${e.message}`);
         } finally {
@@ -413,7 +478,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
             if (deleteError) throw deleteError;
 
             showToast("Agent purged successfully.");
-            queryClient.invalidateQueries({ queryKey: QK.workspaces });
+            await fetchDashboardData();
         } catch (e: any) { 
             console.error("Delete Flow Error:", e);
             setWorkspaces(prevWorkspaces); // Rollback
@@ -446,7 +511,6 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
             if (error) throw error;
             showToast("Agent synced and renamed!");
             fetchDashboardData();
-            queryClient.invalidateQueries({ queryKey: QK.workspaces });
         } catch (e: any) { 
              showToast(`Error: ${e.message}`);
         }
@@ -477,7 +541,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
             return <WorkspaceDetailScreen 
                 workspace={ws} 
                 onOpenAgent={(id) => { setSelectedAgentId(id); setWorkspaceScreen('builder'); }} 
-                onNewAgent={() => handleCreateAgent(ws.id)} 
+                onNewAgent={() => handleShowAgentWizard(ws.id)} 
                 onBack={() => { setWorkspaceScreen('list'); setIsWorkspaceInboxActive(false); }} 
                 onUpdateWorkspace={() => {}} 
                 onDeleteAgent={(id) => setAgentToDelete(id)} 
@@ -490,15 +554,28 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
 
         switch (mainView) {
             case 'inbox':
-                return <InboxContainer user={dashboardUser} brandLabel="Coreply" onBack={() => handleSetActiveView('workspaces')} />;
+                return (
+                    <UnifiedInboxScreen
+                        workspaces={workspaces}
+                        brandLabel="Coreply"
+                        onBrandClick={() => handleSetActiveView('workspaces')}
+                        showWorkspaceSelector={true}
+                    />
+                );
             case 'agents':
-                return <AgentsContainer
-                    user={dashboardUser}
+                return <AllAgentsScreen
+                    workspaces={workspaces}
                     showToast={showToast}
                     onOpenAgent={(id, wsId) => { setSelectedWorkspaceId(wsId); setSelectedAgentId(id); setWorkspaceScreen('builder'); }}
                     onNewAgent={(template) => {
                         if (workspaces.length > 0) {
-                            handleCreateAgent(workspaces[0].id, template);
+                            // If template is provided, use it directly (legacy template behavior)
+                            // Otherwise, show the wizard
+                            if (template) {
+                                handleCreateAgent(workspaces[0].id, template);
+                            } else {
+                                handleShowAgentWizard(workspaces[0].id);
+                            }
                         } else {
                             showToast('Please create a workspace first.');
                             setWorkspaceScreen('create');
@@ -513,8 +590,9 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
             default:
                 return workspaceScreen === 'create'
                     ? <CreateWorkspaceScreen onBack={() => setWorkspaceScreen('list')} onCreate={handleCreateWorkspace} isLoading={isSubmitting} />
-                    : <WorkspacesContainer
+                    : <WorkspacesScreen
                         user={dashboardUser}
+                        workspaces={workspaces}
                         onOpenWorkspace={(id) => { setSelectedWorkspaceId(id); setWorkspaceScreen('detail'); }}
                         onNewWorkspace={() => setWorkspaceScreen('create')}
                         onEditWorkspace={(ws) => {
@@ -574,7 +652,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                              <img src={dashboardUser.avatar} className="w-6 h-6 rounded-full object-cover border border-white/10" alt="" />
                          </button>
                          {isNavProfileOpen && (
-                             <div className="absolute top-full right-0 mt-1 w-44 bg-white dark:bg-[#1A1D23] border border-gray-100 dark:border-white/10 rounded-xl shadow-2xl py-1 z-[200] animate-in fade-in zoom-in-95 origin-top-right">
+                             <div className="absolute top-full right-0 mt-1 w-44 bg-white dark:bg-[#1A1D23] border border-gray-100 dark:border-white/10 rounded-xl shadow-2xl py-1 z-[200] fade-in zoom-in-95 origin-top-right">
                                  <button onClick={() => { handleSetActiveView('profile'); setIsNavProfileOpen(false); }} className="w-full text-left px-3 py-2 text-[10px] font-black uppercase tracking-widest text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-2"><UserIcon className="w-3.5 h-3.5 text-indigo-400" /> Profile</button>
                                  <button onClick={() => { handleSetActiveView('settings'); setIsNavProfileOpen(false); }} className="w-full text-left px-3 py-2 text-[10px] font-black uppercase tracking-widest text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-2"><SettingsIcon className="w-3.5 h-3.5 text-indigo-400" /> Settings</button>
                                  <div className="h-px bg-gray-100 dark:bg-white/5 my-0.5" />
@@ -707,6 +785,14 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                         localStorage.setItem('onboarding_completed', 'true');
                         setShowOnboarding(false);
                     }}
+                />
+             )}
+
+             {/* Agent Creation Wizard */}
+             {showAgentWizard && (
+                <AgentCreationWizard
+                    onComplete={handleWizardComplete}
+                    onCancel={handleWizardCancel}
                 />
              )}
         </div>

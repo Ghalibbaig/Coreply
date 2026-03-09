@@ -1493,7 +1493,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
 
     return (
         <div className="w-full h-full flex bg-gray-100 dark:bg-gray-900">
-             <aside className={`${isCollapsed ? 'w-24' : 'w-64'} bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col hidden md:flex shadow-xl z-20 transition-all duration-300 relative`}>
+             <aside className={`${isCollapsed ? 'w-24' : 'w-64'} bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex-col shadow-xl z-20 transition-all duration-300 relative hidden md:flex`}>
                 <div className={`flex items-center justify-between h-16 px-4 border-b border-gray-200 dark:border-gray-700 shrink-0 ${isCollapsed ? 'flex-col justify-center gap-4 py-4 h-auto' : ''}`}>
                      <div className="flex items-center gap-3">
                          <div className="w-8 h-8 bg-orange-400 rounded-md flex items-center justify-center transform rotate-[-20deg] shadow-lg shrink-0">

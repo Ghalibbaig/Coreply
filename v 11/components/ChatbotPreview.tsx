@@ -919,9 +919,8 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     if (isMinimized) {
         const isWidget = mode === 'widget';
         const anchor = config.launcherPosition === 'Left' ? 'left' : 'right';
-        const callWrapperStyle: React.CSSProperties = isWidget
-            ? { position: 'fixed', inset: 0, pointerEvents: 'none' }
-            : { position: 'relative', width: '100%', height: '100%', pointerEvents: 'none' };
+        const callWrapperStyle: React.CSSProperties =
+            { position: 'fixed', inset: 0, pointerEvents: 'none' };
 
         if (connectionState === 'active') {
             return (
@@ -954,9 +953,8 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
             );
         }
         // In widget mode the iframe body may have no height, so use fixed+inset-0 instead of relative h-full
-        const wrapperStyle: React.CSSProperties = isWidget
-            ? { position: 'fixed', inset: 0, pointerEvents: 'none' }
-            : { position: 'relative', width: '100%', height: '100%', pointerEvents: 'none' };
+        const wrapperStyle: React.CSSProperties =
+            { position: 'fixed', inset: 0, pointerEvents: 'none' };
         const innerStyle: React.CSSProperties = {
             position: 'absolute',
             bottom: '16px',
