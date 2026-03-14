@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { PlusIcon } from '../../icons/PlusIcon';
 import { EditIcon } from '../../icons/EditIcon';
 import { TrashIcon } from '../../icons/TrashIcon';
@@ -11,6 +11,7 @@ import { CodeIcon } from '../../icons/CodeIcon';
 import { ChevronUpIcon } from '../../icons/ChevronUpIcon';
 import { ChevronDownIcon } from '../../icons/ChevronDownIcon';
 import { CopyIcon } from '../../icons/CopyIcon';
+import { supabase } from '../../../lib/supabase';
 
 type FieldType = 'text' | 'email' | 'phone' | 'textarea' | 'dropdown' | 'checkbox';
 
@@ -27,6 +28,12 @@ interface ExtendedForm extends Form {
     fields?: FormField[];
 }
 
+interface FormSubmission {
+    id: string;
+    submittedAt: string;
+    data: Record<string, any>;
+}
+
 const FIELD_TYPES: { value: FieldType; label: string; icon: string }[] = [
     { value: 'text', label: 'Text Input', icon: '📝' },
     { value: 'email', label: 'Email', icon: '📧' },
@@ -36,26 +43,14 @@ const FIELD_TYPES: { value: FieldType; label: string; icon: string }[] = [
     { value: 'checkbox', label: 'Checkbox', icon: '☑️' },
 ];
 
-interface FormSubmission {
-    id: string;
-    submittedAt: string;
-    data: Record<string, any>;
-}
-
-// Mock submissions data
-const MOCK_SUBMISSIONS: Record<string, FormSubmission[]> = {
-    'form-1': [
-        { id: 'sub-1', submittedAt: '2026-02-12 10:30 AM', data: { name: 'John Smith', email: 'john@example.com', phone: '555-0123', message: 'Interested in your services' } },
-        { id: 'sub-2', submittedAt: '2026-02-12 2:15 PM', data: { name: 'Sarah Johnson', email: 'sarah@test.com', phone: '555-0456', message: 'Need more information' } },
-        { id: 'sub-3', submittedAt: '2026-02-13 9:00 AM', data: { name: 'Mike Davis', email: 'mike@company.com', phone: '555-0789', message: 'Ready to get started' } },
-    ]
-};
-
 const FormsTab: React.FC = () => {
-    const { forms, addForm, updateForm, deleteForm } = useWorkspaceData();
+    const { forms, addForm, updateForm, deleteForm, workspaceId } = useWorkspaceData();
     const [view, setView] = useState<'list' | 'builder' | 'submissions'>('list');
     const [editingForm, setEditingForm] = useState<ExtendedForm | null>(null);
     const [viewingSubmissions, setViewingSubmissions] = useState<Form | null>(null);
+    const [submissions, setSubmissions] = useState<FormSubmission[]>([]);
+    const [isLoadingSubmissions, setIsLoadingSubmissions] = useState(false);
+    const [submissionsError, setSubmissionsError] = useState<string | null>(null);
     const [formName, setFormName] = useState('');
     const [formStatus, setFormStatus] = useState<'Active' | 'Draft'>('Draft');
     const [formFields, setFormFields] = useState<FormField[]>([]);
@@ -87,7 +82,7 @@ const FormsTab: React.FC = () => {
             submissions: editingForm?.submissions || 0,
             status: formStatus,
             created: editingForm?.created || 'Just now',
-            fields: formFields
+            fields: formFields as unknown as Array<Record<string, unknown>>
         };
 
         if (editingForm) {
@@ -108,6 +103,39 @@ const FormsTab: React.FC = () => {
         setViewingSubmissions(form);
         setView('submissions');
     };
+
+    useEffect(() => {
+        const loadSubmissions = async () => {
+            if (view !== 'submissions' || !viewingSubmissions || !workspaceId) return;
+
+            setIsLoadingSubmissions(true);
+            setSubmissionsError(null);
+
+            const { data, error } = await supabase
+                .from('form_submissions')
+                .select('id, created_at, payload')
+                .eq('workspace_id', workspaceId)
+                .eq('form_id', viewingSubmissions.id)
+                .order('created_at', { ascending: false })
+                .limit(100);
+
+            if (error) {
+                setSubmissions([]);
+                setSubmissionsError(error.message);
+                setIsLoadingSubmissions(false);
+                return;
+            }
+
+            setSubmissions((data || []).map((row: any) => ({
+                id: row.id,
+                submittedAt: new Date(row.created_at).toLocaleString(),
+                data: typeof row.payload === 'object' && row.payload ? row.payload : {}
+            })));
+            setIsLoadingSubmissions(false);
+        };
+
+        void loadSubmissions();
+    }, [view, viewingSubmissions, workspaceId]);
 
     const addField = (type: FieldType) => {
         const newField: FormField = {
@@ -155,12 +183,15 @@ const FormsTab: React.FC = () => {
 
     const copyToClipboard = (text: string) => {
         navigator.clipboard.writeText(text);
-        alert('Copied to clipboard!');
+        console.info('Embed code copied to clipboard');
     };
 
     // SUBMISSIONS VIEW
     if (view === 'submissions' && viewingSubmissions) {
-        const submissions = MOCK_SUBMISSIONS[viewingSubmissions.id] || [];
+        const submissionCount = viewingSubmissions.submissions || submissions.length;
+        const visibleColumns = Array.from(
+            new Set(submissions.flatMap((submission) => Object.keys(submission.data || {})))
+        );
         
         return (
             <div className="p-4 sm:p-6 lg:p-8 animate-in fade-in duration-300 h-full flex flex-col">
@@ -171,14 +202,25 @@ const FormsTab: React.FC = () => {
                         </button>
                         <div>
                             <h2 className="text-2xl font-bold text-gray-900 dark:text-white">{viewingSubmissions.name} - Submissions</h2>
-                            <p className="text-sm text-gray-500 dark:text-gray-400">{submissions.length} total submissions</p>
+                            <p className="text-sm text-gray-500 dark:text-gray-400">{submissionCount} total submissions</p>
                         </div>
                     </div>
                 </div>
 
-                {submissions.length === 0 ? (
+                {isLoadingSubmissions ? (
                     <div className="flex-1 flex items-center justify-center">
-                        <div className="text-center">
+                        <p className="text-sm font-semibold text-gray-500 dark:text-gray-400">Loading submissions...</p>
+                    </div>
+                ) : submissionsError ? (
+                    <div className="flex-1 flex items-center justify-center">
+                        <div className="text-center max-w-md">
+                            <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Could not load submissions</h3>
+                            <p className="text-gray-500 dark:text-gray-400">{submissionsError}</p>
+                        </div>
+                    </div>
+                ) : submissions.length === 0 ? (
+                    <div className="flex-1 flex items-center justify-center">
+                        <div className="text-center max-w-md">
                             <div className="w-16 h-16 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center mx-auto mb-4">
                                 <ClipboardCheckIcon className="w-8 h-8 text-gray-400" />
                             </div>
@@ -193,24 +235,18 @@ const FormsTab: React.FC = () => {
                                 <thead className="bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
                                     <tr>
                                         <th className="text-left p-4 text-xs font-bold text-gray-500 uppercase">Submitted At</th>
-                                        {submissions[0] && Object.keys(submissions[0].data).map(key => (
+                                        {visibleColumns.map((key) => (
                                             <th key={key} className="text-left p-4 text-xs font-bold text-gray-500 uppercase">{key}</th>
                                         ))}
-                                        <th className="text-left p-4 text-xs font-bold text-gray-500 uppercase">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {submissions.map(submission => (
+                                    {submissions.map((submission) => (
                                         <tr key={submission.id} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-900/50">
                                             <td className="p-4 text-sm text-gray-600 dark:text-gray-400">{submission.submittedAt}</td>
-                                            {Object.values(submission.data).map((value, i) => (
-                                                <td key={i} className="p-4 text-sm text-gray-900 dark:text-white max-w-xs truncate">{String(value)}</td>
+                                            {visibleColumns.map((fieldKey) => (
+                                                <td key={fieldKey} className="p-4 text-sm text-gray-900 dark:text-white max-w-xs truncate">{String(submission.data[fieldKey] ?? '')}</td>
                                             ))}
-                                            <td className="p-4">
-                                                <button className="p-2 text-gray-400 hover:text-red-500 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700" title="Delete">
-                                                    <TrashIcon className="w-4 h-4" />
-                                                </button>
-                                            </td>
                                         </tr>
                                     ))}
                                 </tbody>

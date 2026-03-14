@@ -1,9 +1,7 @@
 import express, { Request, Response, Router } from 'express';
 import { ChannelKeyManager } from '../services/channelKeyManager.js';
-import { UniversalLLMAdapter } from '../adapters/llmAdapter.js';
-import { MessagingAdapter } from '../adapters/messagingAdapter.js';
 import { supabase } from '../lib/supabase.js';
-import crypto from 'crypto';
+import { queueWebhookMessage } from '../services/messageRouting.js';
 
 const router: Router = express.Router();
 
@@ -181,34 +179,44 @@ async function processIncomingMessage(
 
     console.log(`Received ${isCommentEvent ? 'comment' : 'message'} from ${message.from} via ${targetChannel}: ${message.text}`);
 
-    // Get or create conversation
-    const conversation = await getOrCreateConversation(
-      workspaceId,
-      targetChannel,
-      message.from,
-      message.contact_name
-    );
+    if (isCommentEvent) {
+      // Store social comment in the inbox without triggering an AI reply
+      const conversation = await getOrCreateConversation(
+        workspaceId,
+        targetChannel,
+        message.from,
+        message.contact_name
+      );
+      await supabase
+        .from('inbox_messages')
+        .insert({
+          conversation_id: conversation.id,
+          role: 'user',
+          content: message.text,
+          type: 'comment',
+          created_at: new Date().toISOString()
+        });
+      await supabase
+        .from('inbox_conversations')
+        .update({
+          unread: true,
+          last_message_preview: message.text,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', conversation.id);
+      if (message.message_id) {
+        await supabase
+          .from('incoming_messages')
+          .update({ processed: true })
+          .eq('workspace_id', workspaceId)
+          .eq('provider', targetChannel)
+          .eq('provider_message_id', message.message_id);
+      }
+      console.log(`Stored social comment thread for ${message.from} via ${targetChannel}`);
+      return;
+    }
 
-    // Save incoming message
-    await supabase
-      .from('inbox_messages')
-      .insert({
-        conversation_id: conversation.id,
-        role: 'user',
-        content: message.text,
-        type: isCommentEvent ? 'comment' : 'text',
-        created_at: new Date().toISOString()
-      });
-
-    await supabase
-      .from('inbox_conversations')
-      .update({
-        unread: true,
-        last_message_preview: message.text,
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', conversation.id);
-
+    // Mark as processed, then delegate to the canonical routing pipeline
     if (message.message_id) {
       await supabase
         .from('incoming_messages')
@@ -218,83 +226,8 @@ async function processIncomingMessage(
         .eq('provider_message_id', message.message_id);
     }
 
-    if (isCommentEvent) {
-      console.log(`Stored social comment thread for ${message.from} via ${targetChannel}`);
-      return;
-    }
-
-    // Get conversation history
-    const { data: messageHistory } = await supabase
-      .from('inbox_messages')
-      .select('role, content')
-      .eq('conversation_id', conversation.id)
-      .order('created_at', { ascending: true })
-      .limit(20);
-
-    const messages = messageHistory?.map((msg: any) => ({
-      role: msg.role as 'user' | 'assistant',
-      content: msg.content
-    })) || [];
-
-    // Get AI agent configuration
-    const { data: agent } = await supabase
-      .from('agents')
-      .select('name, config, status')
-      .eq('workspace_id', workspaceId)
-      .eq('status', 'Live')
-      .single();
-
-    const systemPrompt = (agent as any)?.config?.systemPrompt || 
-      `You are ${agent?.name || 'a helpful AI assistant'}. Respond to customer inquiries professionally and helpfully.`;
-
-    // Generate AI response using user's LLM (with fallback if no key configured)
-    let aiContent: string;
-    try {
-      const aiResponse = await UniversalLLMAdapter.chat(
-        workspaceId,
-        messages,
-        systemPrompt
-      );
-      aiContent = aiResponse.content;
-    } catch (llmError: any) {
-      console.error('LLM error for workspace', workspaceId, ':', llmError.message);
-      if (llmError.message?.includes('No LLM configured')) {
-        aiContent = `Thank you for your message! Our team will get back to you shortly.`;
-      } else {
-        aiContent = `I'm sorry, I'm experiencing a temporary issue. Please try again in a moment.`;
-      }
-    }
-
-    // Save AI response
-    await supabase
-      .from('inbox_messages')
-      .insert({
-        conversation_id: conversation.id,
-        role: 'assistant',
-        content: aiContent,
-        type: 'text',
-        created_at: new Date().toISOString()
-      });
-
-    await supabase
-      .from('inbox_conversations')
-      .update({
-        last_message_preview: aiContent,
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', conversation.id);
-
-    // Send response back to user
-    await MessagingAdapter.sendMessage(
-      workspaceId,
-      channelType as any,
-      {
-        to: message.from,
-        text: aiContent
-      }
-    );
-
-    console.log(`AI responded to ${message.from} via ${channelType}`);
+    await queueWebhookMessage(workspaceId, targetChannel as any, message.from, message.text, message.media_url);
+    console.log(`Routed ${targetChannel} message from ${message.from} to messageRouting pipeline`);
   } catch (error) {
     console.error('Error processing incoming message:', error);
   }

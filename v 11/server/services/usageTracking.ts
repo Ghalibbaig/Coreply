@@ -4,7 +4,7 @@ export interface UsageLog {
   workspace_id: string;
   user_id: string;
   agent_id: string;
-  action: 'gemini_chat' | 'gemini_session' | 'whatsapp_send' | 'facebook_send' | 'instagram_send' | 'google_sheets_sync';
+  action: 'gemini_chat' | 'gemini_session' | 'whatsapp_send' | 'facebook_send' | 'instagram_send' | 'google_sheets_sync' | 'sms_receive' | 'telegram_receive' | 'tiktok_receive' | 'email_receive';
   status: 'success' | 'failed' | 'rate_limited';
   cost_credits?: number;
   metadata?: Record<string, any>;

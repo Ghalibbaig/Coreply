@@ -6,17 +6,59 @@
  *  - Actual token counts forwarded to logUsage cost_credits
  */
 import { getSupabase } from '../lib/supabase.js';
-import { logUsage } from './usageTracking.js';
+import { logUsage, type UsageLog } from './usageTracking.js';
 import { UniversalLLMAdapter, LLMMessage } from '../adapters/llmAdapter.js';
 import { TwilioWhatsAppAdapter, FacebookMessengerAdapter, InstagramMessagingAdapter } from '../adapters/messagingAdapters.js';
+import { ChannelKeyManager, type ChannelType } from './channelKeyManager.js';
 
-type Channel = 'whatsapp' | 'facebook' | 'instagram';
+type ProviderAlias = 'whatsapp' | 'facebook' | 'instagram' | 'twilio_sms' | 'telegram_bot' | 'tiktok' | 'email_smtp';
+type RoutedChannel = ProviderAlias | 'whatsapp_twilio' | 'whatsapp_business_api' | 'facebook_messenger' | 'instagram_messaging';
 
-const CHANNEL_USAGE_ACTIONS: Record<Channel, 'whatsapp_send' | 'facebook_send' | 'instagram_send'> = {
+const CHANNEL_USAGE_ACTIONS: Record<ProviderAlias, UsageLog['action']> = {
   whatsapp: 'whatsapp_send',
   facebook: 'facebook_send',
   instagram: 'instagram_send',
+  twilio_sms: 'sms_receive',
+  telegram_bot: 'telegram_receive',
+  tiktok: 'tiktok_receive',
+  email_smtp: 'email_receive',
 };
+
+export function normalizeProviderAlias(channel: RoutedChannel): ProviderAlias {
+  switch (channel) {
+    case 'whatsapp':
+    case 'whatsapp_twilio':
+    case 'whatsapp_business_api':
+      return 'whatsapp';
+    case 'facebook':
+    case 'facebook_messenger':
+      return 'facebook';
+    case 'instagram':
+    case 'instagram_messaging':
+      return 'instagram';
+    case 'twilio_sms':
+    case 'telegram_bot':
+    case 'tiktok':
+    case 'email_smtp':
+      return channel; // already their own canonical alias
+    default:
+      return 'whatsapp'; // safety fallback
+  }
+}
+
+export function resolveChannelConfigType(provider: ProviderAlias): ChannelType[] {
+  switch (provider) {
+    case 'whatsapp':
+      // Prefer Twilio where available for two-way operational parity.
+      return ['whatsapp_twilio', 'whatsapp_business_api'];
+    case 'facebook':
+      return ['facebook_messenger'];
+    case 'instagram':
+      return ['instagram_messaging'];
+    default:
+      return [];
+  }
+}
 
 /**
  * Route an incoming message to the workspace's active agent for the given channel,
@@ -25,25 +67,26 @@ const CHANNEL_USAGE_ACTIONS: Record<Channel, 'whatsapp_send' | 'facebook_send' |
  */
 export async function routeIncomingMessage(
   workspaceId: string,
-  provider: Channel,
+  provider: RoutedChannel,
   senderPhone: string,
   senderMessage: string,
   mediaUrl?: string
 ): Promise<{ success: boolean; agentId?: string; response?: string; error?: string }> {
   try {
     const supabase = getSupabase();
+    const providerAlias = normalizeProviderAlias(provider);
 
     // ── Step 1: Find agent with this channel active (JSONB containment — GIN-indexable) ──
     const { data: agent, error: agentError } = await supabase
       .from('agents')
       .select('id, config')
       .eq('workspace_id', workspaceId)
-      .contains('active_integrations', { [provider]: true })
+      .contains('active_integrations', { [providerAlias]: true })
       .limit(1)
       .maybeSingle();
 
     if (agentError || !agent) {
-      console.log(`No active agent for ${provider} in workspace ${workspaceId}`);
+      console.log(`No active agent for ${providerAlias} in workspace ${workspaceId}`);
       return { success: false, error: 'No agent configured for this channel' };
     }
 
@@ -57,7 +100,7 @@ export async function routeIncomingMessage(
       .select('id')
       .eq('workspace_id', workspaceId)
       .eq('phone_or_id', senderPhone)
-      .eq('provider', provider)
+      .eq('provider', providerAlias)
       .maybeSingle();
 
     if (contact) {
@@ -65,14 +108,14 @@ export async function routeIncomingMessage(
     } else {
       const { data: newContact, error: createError } = await supabase
         .from('contacts')
-        .insert([{ workspace_id: workspaceId, phone_or_id: senderPhone, provider, created_at: new Date().toISOString() }])
+        .insert([{ workspace_id: workspaceId, phone_or_id: senderPhone, provider: providerAlias, created_at: new Date().toISOString() }])
         .select('id')
         .single();
       if (!createError) contactId = newContact?.id;
     }
 
     // ── Step 3: Load last 10 messages from Unified Inbox as history ────────────
-    const inboxConvId = `${provider}_${senderPhone.replace(/[^\w]/g, '_')}_${workspaceId}`;
+    const inboxConvId = `${providerAlias}_${senderPhone.replace(/[^\w]/g, '_')}_${workspaceId}`;
     const now = new Date().toISOString();
 
     const { data: historyRows } = await supabase
@@ -105,7 +148,7 @@ export async function routeIncomingMessage(
           id: inboxConvId,
           workspace_id: workspaceId,
           agent_id: agent.id,
-          channel: provider,
+          channel: providerAlias,
           contact_name: senderPhone,
           phone: senderPhone,
           last_message_preview: senderMessage,
@@ -129,9 +172,9 @@ export async function routeIncomingMessage(
     }
 
     // ── Step 6: Send reply via channel provider ────────────────────────────────
-    const sendResult = await sendMessageViaProvider(workspaceId, provider, senderPhone, aiText);
+    const sendResult = await sendMessageViaProvider(workspaceId, providerAlias, senderPhone, aiText);
     if (!sendResult.success) {
-      console.error(`Failed to send via ${provider}:`, sendResult.error);
+      console.error(`Failed to send via ${providerAlias}:`, sendResult.error);
     }
 
     // ── Step 7: Log usage with real token count ────────────────────────────────
@@ -139,12 +182,12 @@ export async function routeIncomingMessage(
       workspace_id: workspaceId,
       user_id: 'system',
       agent_id: agent.id,
-      action: CHANNEL_USAGE_ACTIONS[provider],
+      action: CHANNEL_USAGE_ACTIONS[providerAlias],
       status: 'success',
       cost_credits: tokensUsed ? Math.ceil(tokensUsed / 1000) : 1,
       metadata: {
         contact_id: contactId,
-        provider,
+        provider: providerAlias,
         media_received: !!mediaUrl,
         llm_provider: aiResponse.provider,
         llm_model: aiResponse.model,
@@ -161,37 +204,25 @@ export async function routeIncomingMessage(
 
 /**
  * Send message via the appropriate provider adapter.
- * Reads credentials from channel_configs (canonical store) with fallback to workspace_integrations.
+ * Reads credentials from workspace_channel_configs (canonical encrypted store).
  */
 async function sendMessageViaProvider(
   workspaceId: string,
-  provider: Channel,
+  provider: ProviderAlias,
   recipientId: string,
   message: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const supabase = getSupabase();
-
-    // channel_configs is the canonical store written by ChannelKeyManager
-    const { data: channelConfig } = await supabase
-      .from('channel_configs')
-      .select('config')
-      .eq('workspace_id', workspaceId)
-      .eq('provider', provider)
-      .eq('is_active', true)
-      .maybeSingle();
-
-    // Fallback to legacy workspace_integrations table
-    let config = channelConfig?.config;
-    if (!config) {
-      const { data: legacyIntegration } = await supabase
-        .from('workspace_integrations')
-        .select('config')
-        .eq('workspace_id', workspaceId)
-        .eq('provider', provider)
-        .maybeSingle();
-      config = legacyIntegration?.config;
+    const candidateChannelTypes = resolveChannelConfigType(provider);
+    let channelRecord: Awaited<ReturnType<typeof ChannelKeyManager.getChannelConfig>> | null = null;
+    for (const channelType of candidateChannelTypes) {
+      channelRecord = await ChannelKeyManager.getChannelConfig(workspaceId, channelType);
+      if (channelRecord) {
+        break;
+      }
     }
+
+    const config: Record<string, any> | null = channelRecord?.credentials ?? null;
 
     if (!config) {
       return { success: false, error: `${provider} integration not configured` };
@@ -200,23 +231,34 @@ async function sendMessageViaProvider(
     switch (provider) {
       case 'whatsapp': {
         const adapter = new TwilioWhatsAppAdapter({
-          accountSid: config.accountSid,
-          authToken: config.authToken,
-          phoneNumber: config.phoneNumber,
+          accountSid: config.accountSid || config.account_sid,
+          authToken: config.authToken || config.auth_token,
+          phoneNumber: config.phoneNumber || config.phone_number,
         });
         const result = await adapter.sendMessage({ to: recipientId, body: message });
         return { success: result.success, error: result.error };
       }
       case 'facebook': {
-        const adapter = new FacebookMessengerAdapter(config.pageAccessToken, config.verifyToken);
+        const adapter = new FacebookMessengerAdapter(
+          config.pageAccessToken || config.page_access_token,
+          config.verifyToken || config.verify_token
+        );
         const result = await adapter.sendMessage(recipientId, message);
         return { success: result.success, error: result.error };
       }
       case 'instagram': {
-        const adapter = new InstagramMessagingAdapter(config.pageAccessToken);
+        const adapter = new InstagramMessagingAdapter(config.pageAccessToken || config.page_access_token);
         const result = await adapter.sendMessage(recipientId, message);
         return { success: result.success, error: result.error };
       }
+      case 'twilio_sms':
+      case 'telegram_bot':
+      case 'tiktok':
+      case 'email_smtp':
+        // Outbound replies for these channels are stored in the inbox.
+        // Auto-send is not implemented here; use channel-specific endpoints for outbound.
+        console.log(`[messageRouting] Inbox-only for '${provider}' — no auto-send.`);
+        return { success: true };
       default:
         return { success: false, error: `Unknown provider: ${provider}` };
     }
@@ -232,18 +274,19 @@ async function sendMessageViaProvider(
  */
 export async function queueWebhookMessage(
   workspaceId: string,
-  provider: Channel,
+  provider: RoutedChannel,
   senderPhone: string,
   message: string,
   mediaUrl?: string
 ): Promise<{ success: boolean; queueId?: string; error?: string }> {
   try {
     const supabase = getSupabase();
+    const providerAlias = normalizeProviderAlias(provider);
     const { data: queued, error: queueError } = await supabase
       .from('webhook_queue')
       .insert([{
         workspace_id: workspaceId,
-        provider,
+        provider: providerAlias,
         sender_phone: senderPhone,
         message,
         media_url: mediaUrl,
@@ -255,7 +298,7 @@ export async function queueWebhookMessage(
 
     if (queueError) return { success: false, error: queueError.message };
 
-    const result = await routeIncomingMessage(workspaceId, provider, senderPhone, message, mediaUrl);
+    const result = await routeIncomingMessage(workspaceId, providerAlias, senderPhone, message, mediaUrl);
 
     await supabase
       .from('webhook_queue')

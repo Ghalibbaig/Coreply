@@ -34,6 +34,7 @@ export interface Form {
     submissions: number;
     status: 'Active' | 'Draft';
     created: string;
+    fields?: Array<Record<string, unknown>>;
 }
 
 interface WorkspaceDataContextType {
@@ -127,18 +128,26 @@ export const WorkspaceDataProvider: React.FC<{ children: ReactNode; workspaceId:
             if (contactsResult.data) {
                 setContacts(contactsResult.data.map((c: any) => ({
                     id: c.id, name: c.name, email: c.email, phone: c.phone, company: c.company,
-                    location: c.location || '', avatar: c.avatar, tags: c.tags || [], status: c.status, lastContacted: c.last_contact_ed
+                    location: c.location || '', avatar: c.avatar, tags: c.tags || [], status: c.status, lastContacted: c.last_contacted
                 })));
             }
 
             if (eventsResult.data) {
                 setEvents(eventsResult.data.map((e: any) => {
-                    const rawDate = String(e.event_date);
+                    const rawDate = String(e.date || e.event_date || '');
                     const cleanDateStr = rawDate.includes('T') ? rawDate.split('T')[0] : rawDate;
                     return {
-                        id: e.id, appointmentId: e.appointment_id, title: e.title, customerName: e.customer_name,
-                        time: e.event_time, date: parseLocalDate(cleanDateStr), dateString: cleanDateStr, 
-                        description: e.description, color: e.color, location: e.location, conversation_id: e.conversation_id
+                        id: e.id,
+                        appointmentId: e.appointment_id,
+                        title: e.title,
+                        customerName: e.contact_name || e.customer_name,
+                        time: e.time || e.event_time,
+                        date: parseLocalDate(cleanDateStr),
+                        dateString: cleanDateStr,
+                        description: e.notes || e.description,
+                        color: e.color,
+                        location: e.location,
+                        conversation_id: e.conversation_id
                     };
                 }));
             }
@@ -152,7 +161,12 @@ export const WorkspaceDataProvider: React.FC<{ children: ReactNode; workspaceId:
 
             if (formsResult.data) {
                 setForms(formsResult.data.map((f: any) => ({
-                    id: f.id, name: f.name, submissions: f.submissions, status: f.status, created: new Date(f.created_at).toLocaleDateString()
+                    id: f.id,
+                    name: f.name,
+                    submissions: f.submissions ?? 0,
+                    status: (f.status ?? (f.is_active ? 'Active' : 'Draft') ?? 'Draft') as 'Active' | 'Draft',
+                    created: new Date(f.created_at).toLocaleDateString(),
+                    fields: Array.isArray(f.fields) ? f.fields : []
                 })));
             }
 
@@ -160,8 +174,8 @@ export const WorkspaceDataProvider: React.FC<{ children: ReactNode; workspaceId:
                 setAutomations(autoResult.data.map((a: any) => ({
                     id: a.id,
                     name: a.name,
-                    trigger: a.trigger_event,
-                    action: a.action_event,
+                    trigger: a.trigger || a.trigger_event,
+                    action: a.action || a.action_event,
                     active: a.active,
                     triggerType: a.trigger_type || undefined,
                     conditions: parseJsonArray(a.conditions),
@@ -208,8 +222,19 @@ export const WorkspaceDataProvider: React.FC<{ children: ReactNode; workspaceId:
         if(!workspaceId) return;
         const dateStr = formatLocalDate(e.date);
         await supabase.from('calendar_events').insert([{
-            workspace_id: workspaceId, appointment_id: e.appointmentId, title: e.title, customer_name: e.customerName, 
-            event_time: e.time, event_date: dateStr, description: e.description, color: e.color, location: e.location
+            workspace_id: workspaceId,
+            appointment_id: e.appointmentId,
+            title: e.title,
+            contact_name: e.customerName,
+            customer_name: e.customerName,
+            time: e.time,
+            event_time: e.time,
+            date: dateStr,
+            event_date: dateStr,
+            notes: e.description,
+            description: e.description,
+            color: e.color,
+            location: e.location
         }]);
         await fetchData();
     };
@@ -217,7 +242,16 @@ export const WorkspaceDataProvider: React.FC<{ children: ReactNode; workspaceId:
     const updateEvent = async (e: CalendarEvent) => {
         const dateStr = formatLocalDate(e.date);
         await supabase.from('calendar_events').update({
-            title: e.title, event_date: dateStr, event_time: e.time, customer_name: e.customerName, location: e.location, description: e.description
+            title: e.title,
+            date: dateStr,
+            event_date: dateStr,
+            time: e.time,
+            event_time: e.time,
+            contact_name: e.customerName,
+            customer_name: e.customerName,
+            location: e.location,
+            notes: e.description,
+            description: e.description
         }).eq('id', e.id);
         await fetchData();
     };
@@ -262,8 +296,28 @@ export const WorkspaceDataProvider: React.FC<{ children: ReactNode; workspaceId:
         await supabase.from('tasks').delete().eq('id', id); 
         await fetchData();
     };
-    const addForm = async (f: Form) => { if(!workspaceId) return; await supabase.from('forms').insert([{ workspace_id: workspaceId, name: f.name, status: f.status }]); await fetchData(); };
-    const updateForm = async (f: Form) => { await supabase.from('forms').update({ name: f.name, status: f.status }).eq('id', f.id); await fetchData(); };
+    const addForm = async (f: Form) => {
+        if(!workspaceId) return;
+        await supabase.from('forms').insert([{
+            workspace_id: workspaceId,
+            name: f.name,
+            status: f.status,
+            is_active: f.status === 'Active',
+            submissions: f.submissions ?? 0,
+            fields: f.fields ?? []
+        }]);
+        await fetchData();
+    };
+    const updateForm = async (f: Form) => {
+        await supabase.from('forms').update({
+            name: f.name,
+            status: f.status,
+            is_active: f.status === 'Active',
+            submissions: f.submissions ?? 0,
+            fields: f.fields ?? []
+        }).eq('id', f.id);
+        await fetchData();
+    };
     const deleteForm = async (id: string) => { await supabase.from('forms').delete().eq('id', id); await fetchData(); };
     const addAutomation = async (r: AutomationRule) => {
         if(!workspaceId) return;
@@ -271,7 +325,9 @@ export const WorkspaceDataProvider: React.FC<{ children: ReactNode; workspaceId:
         const basePayload = {
             workspace_id: workspaceId,
             name: r.name,
+            trigger: r.trigger,
             trigger_event: r.trigger,
+            action: r.action,
             action_event: r.action,
             active: r.active
         };
@@ -298,7 +354,9 @@ export const WorkspaceDataProvider: React.FC<{ children: ReactNode; workspaceId:
     const updateAutomation = async (r: AutomationRule) => {
         const baseUpdate = {
             name: r.name,
+            trigger: r.trigger,
             trigger_event: r.trigger,
+            action: r.action,
             action_event: r.action,
             active: r.active
         };

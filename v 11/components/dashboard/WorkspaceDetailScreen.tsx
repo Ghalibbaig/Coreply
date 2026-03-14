@@ -9,6 +9,7 @@ import { ListCheckIcon } from '../icons/ListCheckIcon';
 import { ZapIcon } from '../icons/ZapIcon';
 import { ClipboardCheckIcon } from '../icons/ClipboardCheckIcon';
 import { BarChartIcon } from '../icons/BarChartIcon';
+import { PhoneIcon } from '../icons/PhoneIcon';
 
 import AgentsTab from './tabs/AgentsTab';
 import InboxTab from './tabs/InboxTab';
@@ -20,9 +21,10 @@ import ContactsTab from './tabs/ContactsTab';
 import AutomationsTab from './tabs/AutomationsTab';
 import AnalyticsTab from './tabs/AnalyticsTab';
 import BrandingTab from './tabs/BrandingTab';
+import CallsTab from './tabs/CallsTab';
 
-type TabName = 'agents' | 'inbox' | 'settings' | 'calendar' | 'forms' | 'tasks' | 'contacts' | 'automations' | 'analytics' | 'branding';
-type SettingsViewType = 'team' | 'channels' | 'llm' | 'voice';
+type TabName = 'agents' | 'inbox' | 'calls' | 'settings' | 'calendar' | 'forms' | 'tasks' | 'contacts' | 'automations' | 'analytics' | 'branding';
+type SettingsViewType = 'team' | 'channels' | 'llm';
 
 interface WorkspaceDetailScreenProps {
     workspace: Workspace;
@@ -38,7 +40,7 @@ interface WorkspaceDetailScreenProps {
 }
 
 const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({ 
-    workspace, onOpenAgent, onNewAgent, onBack, onDeleteAgent, onRenameAgent, showToast, onInboxTabChange 
+    workspace, onOpenAgent, onNewAgent, onBack, onUpdateWorkspace, onDeleteAgent, onRenameAgent, showToast, onInboxTabChange 
 }) => {
     const [activeTab, setActiveTab] = useState<TabName | null>(null);
 
@@ -54,17 +56,22 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
         const tabParam = params.get('tab') as TabName;
-        const viewParam = params.get('view') as SettingsViewType;
+        const viewParam = params.get('view');
 
         let didNavigate = false;
 
-        if (tabParam && ['agents', 'inbox', 'settings', 'calendar', 'forms', 'tasks', 'contacts', 'automations', 'analytics', 'branding'].includes(tabParam)) {
+        if (tabParam && ['agents', 'inbox', 'calls', 'settings', 'calendar', 'forms', 'tasks', 'contacts', 'automations', 'analytics', 'branding'].includes(tabParam)) {
             setActiveTab(tabParam);
             didNavigate = true;
         }
 
-        if (viewParam && ['team', 'channels', 'llm', 'voice'].includes(viewParam)) {
-            setSettingsView(viewParam);
+        if (viewParam === 'voice') {
+            setActiveTab('calls');
+            didNavigate = true;
+        }
+
+        if (viewParam && ['team', 'channels', 'llm'].includes(viewParam)) {
+            setSettingsView(viewParam as SettingsViewType);
             setActiveTab('settings');
             didNavigate = true;
         }
@@ -80,6 +87,7 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
     const navItems: { id: TabName; label: string; icon: React.FC<any> }[] = [
         { id: 'agents', label: 'Agents', icon: BotIcon },
         { id: 'inbox', label: 'Inbox', icon: InboxIcon },
+        { id: 'calls', label: 'Calls', icon: PhoneIcon },
         { id: 'contacts', label: 'CRM', icon: UsersIcon },
         { id: 'calendar', label: 'Calendar', icon: CalendarIcon },
         { id: 'forms', label: 'Forms', icon: ClipboardCheckIcon },
@@ -87,7 +95,7 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
         { id: 'automations', label: 'Flows', icon: ZapIcon },
         { id: 'analytics', label: 'Analytics', icon: BarChartIcon },
         { id: 'branding', label: 'Branding', icon: SettingsIcon },
-        { id: 'settings', label: 'Team', icon: SettingsIcon },
+        { id: 'settings', label: 'Settings', icon: SettingsIcon },
     ];
 
     const handleNavigateToCalendar = (date: Date) => {
@@ -102,15 +110,16 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
 
     const renderContent = () => {
         switch (activeTab) {
-            case 'agents': return <AgentsTab workspace={workspace} onOpenAgent={onOpenAgent} onNewAgent={onNewAgent} onUpdateWorkspace={() => {}} onDeleteAgent={onDeleteAgent} onRenameAgent={onRenameAgent} />;
+            case 'agents': return <AgentsTab workspace={workspace} onOpenAgent={onOpenAgent} onNewAgent={onNewAgent} onUpdateWorkspace={onUpdateWorkspace} onDeleteAgent={onDeleteAgent} onRenameAgent={onRenameAgent} />;
             case 'inbox': return <InboxTab workspace={workspace} onBookingClick={handleNavigateToCalendar} initialConversationId={preSelectedConversationId} onConversationIdReset={() => setPreSelectedConversationId(null)} onBack={() => setActiveTab(null)} />;
+            case 'calls': return <CallsTab workspace={workspace} showToast={showToast} />;
             case 'contacts': return <ContactsTab showToast={showToast} onOpenConversationInInbox={handleOpenConversationInInbox} />;
             case 'automations': return <AutomationsTab />;
             case 'calendar': return <CalendarTab initialDate={preSelectedDate || undefined} onDateReset={() => setPreSelectedDate(null)} />;
             case 'forms': return <FormsTab />;
             case 'tasks': return <TasksTab />;
             case 'analytics': return <AnalyticsTab workspaceId={workspace.id} />;
-            case 'branding': return <BrandingTab workspace={workspace} showToast={showToast} onUpdateWorkspace={() => {}} />;
+            case 'branding': return <BrandingTab workspace={workspace} showToast={showToast} onUpdateWorkspace={onUpdateWorkspace} />;
             case 'settings': return <SettingsTab showToast={showToast} workspaceId={workspace.id} initialView={settingsView} onViewChange={setSettingsView} />;
             default: return null;
         }

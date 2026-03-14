@@ -212,16 +212,16 @@ export function useUnreadCount(wsId?: string) {
 }
 
 // ─── Channel configs ──────────────────────────────────────────────────────────
-export function useChannelConfigs(agentId?: string) {
+export function useChannelConfigs(workspaceId?: string) {
   return useQuery({
-    queryKey: QK.channelConfigs(agentId ?? ''),
-    enabled:  !!agentId,
+    queryKey: QK.channelConfigs(workspaceId ?? ''),
+    enabled:  !!workspaceId,
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('channel_configs')
+        .from('workspace_channel_configs')
         .select('*')
-        .eq('agent_id', agentId!);
+        .eq('workspace_id', workspaceId!);
       if (error) throw error;
       return data || [];
     },

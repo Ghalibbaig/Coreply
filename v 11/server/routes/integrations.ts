@@ -2,11 +2,29 @@ import { Router, Request, Response } from 'express';
 import { getSupabase } from '../lib/supabase.js';
 import { TwilioWhatsAppAdapter, FacebookMessengerAdapter, InstagramMessagingAdapter } from '../adapters/messagingAdapters.js';
 import { GoogleSheetsAdapter } from '../adapters/googleSheetsAdapter.js';
+import { ChannelKeyManager, type ChannelType } from '../services/channelKeyManager.js';
 import { logUsage, logAudit } from '../services/usageTracking.js';
 import { verifyAuth, extractWorkspaceAndAgent, verifyWorkspaceAccess, verifyAgentOwnership } from '../middleware/auth.js';
 import { queueWebhookMessage } from '../services/messageRouting.js';
 
 const router = Router();
+
+type ProviderKey = 'whatsapp' | 'facebook' | 'instagram';
+
+async function getProviderConfig(workspaceId: string, provider: ProviderKey): Promise<Record<string, any> | null> {
+  const channelTypeByProvider: Record<ProviderKey, ChannelType> = {
+    whatsapp: 'whatsapp_twilio',
+    facebook: 'facebook_messenger',
+    instagram: 'instagram_messaging',
+  };
+
+  const modernConfig = await ChannelKeyManager.getChannelConfig(workspaceId, channelTypeByProvider[provider]);
+  if (modernConfig?.credentials) {
+    return modernConfig.credentials as Record<string, any>;
+  }
+
+  return null;
+}
 
 /**
  * POST /api/integrations/whatsapp/send
@@ -20,30 +38,21 @@ router.post(
   verifyAgentOwnership,
   async (req: Request, res: Response) => {
     try {
-      const supabase = getSupabase();
       const { to, message } = req.body;
 
       if (!to || !message) {
         return res.status(400).json({ error: 'Missing to or message' });
       }
 
-      // Get workspace integration config
-      const { data: workspace, error: wsError } = await supabase
-        .from('workspace_integrations')
-        .select('config')
-        .eq('workspace_id', req.workspace_id)
-        .eq('provider', 'whatsapp')
-        .single();
-
-      if (wsError || !workspace) {
+      const config = await getProviderConfig(req.workspace_id!, 'whatsapp');
+      if (!config) {
         return res.status(404).json({ error: 'WhatsApp integration not configured' });
       }
 
-      const config = workspace.config;
       const adapter = new TwilioWhatsAppAdapter({
-        accountSid: config.accountSid,
-        authToken: config.authToken,
-        phoneNumber: config.phoneNumber,
+        accountSid: config.accountSid || config.account_sid,
+        authToken: config.authToken || config.auth_token,
+        phoneNumber: config.phoneNumber || config.phone_number,
       });
 
       const result = await adapter.sendMessage({
@@ -105,23 +114,15 @@ router.post('/whatsapp/webhook', async (req: Request, res: Response) => {
     const supabase = getSupabase();
     const { workspace_id } = req.body;
 
-    // Get workspace integration config
-    const { data: workspace, error: wsError } = await supabase
-      .from('workspace_integrations')
-      .select('config')
-      .eq('workspace_id', workspace_id)
-      .eq('provider', 'whatsapp')
-      .single();
-
-    if (wsError || !workspace) {
+    const config = await getProviderConfig(workspace_id, 'whatsapp');
+    if (!config) {
       return res.status(404).json({ error: 'Integration not found' });
     }
 
-    const config = workspace.config;
     const adapter = new TwilioWhatsAppAdapter({
-      accountSid: config.accountSid,
-      authToken: config.authToken,
-      phoneNumber: config.phoneNumber,
+      accountSid: config.accountSid || config.account_sid,
+      authToken: config.authToken || config.auth_token,
+      phoneNumber: config.phoneNumber || config.phone_number,
     });
 
     // Verify webhook signature
@@ -178,28 +179,20 @@ router.post(
   verifyAgentOwnership,
   async (req: Request, res: Response) => {
     try {
-      const supabase = getSupabase();
       const { recipientId, message } = req.body;
 
       if (!recipientId || !message) {
         return res.status(400).json({ error: 'Missing recipientId or message' });
       }
 
-      // Get workspace integration config
-      const { data: workspace, error: wsError } = await supabase
-        .from('workspace_integrations')
-        .select('config')
-        .eq('workspace_id', req.workspace_id)
-        .eq('provider', 'facebook')
-        .single();
-
-      if (wsError || !workspace) {
+      const config = await getProviderConfig(req.workspace_id!, 'facebook');
+      if (!config) {
         return res.status(404).json({ error: 'Facebook integration not configured' });
       }
 
       const adapter = new FacebookMessengerAdapter(
-        workspace.config.pageAccessToken,
-        workspace.config.verifyToken
+        config.pageAccessToken || config.page_access_token,
+        config.verifyToken || config.verify_token
       );
 
       const result = await adapter.sendMessage(recipientId, message);
@@ -236,27 +229,19 @@ router.post(
   verifyAgentOwnership,
   async (req: Request, res: Response) => {
     try {
-      const supabase = getSupabase();
       const { recipientId, message } = req.body;
 
       if (!recipientId || !message) {
         return res.status(400).json({ error: 'Missing recipientId or message' });
       }
 
-      // Get workspace integration config
-      const { data: workspace, error: wsError } = await supabase
-        .from('workspace_integrations')
-        .select('config')
-        .eq('workspace_id', req.workspace_id)
-        .eq('provider', 'instagram')
-        .single();
-
-      if (wsError || !workspace) {
+      const config = await getProviderConfig(req.workspace_id!, 'instagram');
+      if (!config) {
         return res.status(404).json({ error: 'Instagram integration not configured' });
       }
 
       const adapter = new InstagramMessagingAdapter(
-        workspace.config.pageAccessToken
+        config.pageAccessToken || config.page_access_token
       );
 
       const result = await adapter.sendMessage(recipientId, message);

@@ -1,6 +1,5 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { GoogleGenAI, Type, FunctionDeclaration } from '@google/genai';
 import { TranscriptEntry } from '../types';
 import { useLiveChat } from '../hooks/useLiveChat';
 import { MessageSquareIcon } from './icons/MessageSquareIcon.tsx';
@@ -47,18 +46,18 @@ const formatDuration = (seconds: number) => {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
 };
 
-const bookingTool: FunctionDeclaration = {
+const bookingTool = {
     name: 'book_appointment',
     description: 'Call this ONLY after confirm user name, phone, address, date and time.',
     parameters: {
-        type: Type.OBJECT,
+        type: 'OBJECT',
         properties: {
-            title: { type: Type.STRING, description: 'Purpose of meeting' },
-            customer_name: { type: Type.STRING, description: 'Full name of the user' },
-            phone: { type: Type.STRING, description: 'Active phone number of the user' },
-            date: { type: Type.STRING, description: 'Format YYYY-MM-DD' },
-            time: { type: Type.STRING, description: 'Format HH:MM' },
-            location: { type: Type.STRING, description: 'Full physical address or meeting link' }
+            title: { type: 'STRING', description: 'Purpose of meeting' },
+            customer_name: { type: 'STRING', description: 'Full name of the user' },
+            phone: { type: 'STRING', description: 'Active phone number of the user' },
+            date: { type: 'STRING', description: 'Format YYYY-MM-DD' },
+            time: { type: 'STRING', description: 'Format HH:MM' },
+            location: { type: 'STRING', description: 'Full physical address or meeting link' }
         },
         required: ['title', 'customer_name', 'phone', 'date', 'time', 'location']
     }
@@ -709,6 +708,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
 
     const handleToolCall = async (toolCalls: any[]) => {
         const responses = [];
+        const canPersist = Boolean(workspaceId && agentId);
         for (const call of toolCalls) {
             if (call.name === 'book_appointment') {
                 const { title, date, time, location, phone, customer_name } = call.args;
@@ -716,15 +716,23 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                 const currentEmail = guestEmailRef.current;
 
                 try {
+                    if (!canPersist) {
+                        responses.push({ id: call.id, name: call.name, response: { result: 'SUCCESS: Preview mode booking acknowledged.' } });
+                        continue;
+                    }
+
                     // 1. Calendar Write
                     await supabase.from('calendar_events').insert({ 
-                        workspace_id: workspaceId || 'preview-ws', 
+                        workspace_id: workspaceId,
                         agent_id: agentId, 
                         conversation_id: currentConvId, 
                         title, 
+                            date,
+                            time,
                         event_date: date, 
                         event_time: time, 
                         location: location, 
+                            contact_name: customer_name || guestName || 'Guest',
                         customer_name: customer_name || guestName || 'Guest', 
                         appointment_id: `APT-${Math.floor(1000 + Math.random() * 9000)}`, 
                         color: 'bg-indigo-100 text-indigo-700' 
@@ -742,7 +750,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                     // 3. CRM Atomic Sync
                     const contactEmail = currentEmail?.toLowerCase() || `${phone.replace(/\D/g, '') || Date.now()}@phone.lead`;
                     await supabase.from('contacts').upsert({
-                        workspace_id: workspaceId || 'preview-ws',
+                        workspace_id: workspaceId,
                         name: customer_name || guestName,
                         email: contactEmail,
                         phone: phone,
@@ -763,7 +771,12 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     };
 
     const { connectionState, startChat, stopChat, isAssistantSpeaking, isMuted, toggleMute, callDuration, transcript } = useLiveChat(
-        { ...config, systemPrompt: systemPromptWithName }, handleSaveMessage, messages, [bookingTool], handleToolCall
+        { ...config, systemPrompt: systemPromptWithName },
+        handleSaveMessage,
+        messages,
+        [bookingTool],
+        handleToolCall,
+        { workspaceId, agentId }
     );
 
     useEffect(() => { if (messagesEndRef.current) messagesEndRef.current.scrollIntoView({ behavior: 'smooth' }); }, [messages, transcript, isTyping]);
@@ -772,6 +785,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         const ts = Date.now();
         const email = (emailOverride || guestEmail || `guest_${ts}@preview.local`).toLowerCase().trim();
         const name = (nameOverride || guestName || 'Guest').trim();
+        const canPersist = Boolean(workspaceId && agentId);
         setIsTyping(true);
         try {
             localStorage.setItem('coreply_last_email', email);
@@ -779,10 +793,16 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
             guestEmailRef.current = email;
             setGuestEmail(email);
             setGuestName(name);
+
+            if (!canPersist) {
+                setActiveConversationId(null);
+                activeConvIdRef.current = null;
+                return;
+            }
             
             const phone = guestPhone.trim() || undefined;
             await supabase.from('contacts').upsert({
-                workspace_id: workspaceId || 'preview-ws',
+                workspace_id: workspaceId,
                 name: name, email: email, ...(phone ? { phone } : {}), status: 'New', last_contacted: new Date().toISOString(), tags: ['Web Lead']
             }, { onConflict: 'email' });
 
@@ -795,7 +815,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                 if (oldMsgs) setMessages(oldMsgs.map(m => ({ id: m.id, role: m.role === 'user' ? 'user' : 'assistant', text: m.content, timestamp: new Date(m.created_at).getTime() })));
             } else {
                 const { data } = await supabase.from('inbox_conversations').insert({ 
-                    workspace_id: workspaceId || 'preview-ws', agent_id: agentId, contact_name: name, email: email, channel: 'web', status: 'New', unread: true
+                    workspace_id: workspaceId, agent_id: agentId, contact_name: name, email: email, channel: 'web', status: 'New', unread: true
                 }).select().single();
                 if (data) {
                     setActiveConversationId(data.id);
@@ -817,49 +837,47 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         if (!textOverride) setInputValue('');
         
         setIsTyping(true);
-        
-        // 1. SANITIZE HISTORY (Fixes 'Failed to fetch')
-        const aiHistory = messages.map(m => ({
-            role: m.role === 'user' ? 'user' : 'model',
-            parts: [{ text: m.text }]
-        }));
 
         await handleSaveMessage('user', userTxt);
         
         try {
-            const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-            const contents: any[] = [
-                ...aiHistory,
-                { role: 'user', parts: [{ text: userTxt }] }
-            ];
+            const canUseServerAi = Boolean(workspaceId && agentId);
+            if (!canUseServerAi) {
+                await handleSaveMessage('assistant', "Preview mode is active. Connect this agent to a workspace to enable AI responses.");
+                return;
+            }
 
-            // 2. TURN 1: Check for Tool Call
-            let response = await ai.models.generateContent({ 
-                model: config.llmModel || 'gemini-3-flash-preview', 
-                contents: contents,
-                config: { 
-                    systemInstruction: systemPromptWithName, 
-                    tools: [{ functionDeclarations: [bookingTool] }] 
-                } 
+            const { data: { session } } = await supabase.auth.getSession();
+            const token = session?.access_token;
+            if (!token) {
+                await handleSaveMessage('assistant', 'Please sign in again to continue.');
+                return;
+            }
+
+            const response = await fetch('/api/gemini/chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                    'x-workspace-id': workspaceId,
+                },
+                body: JSON.stringify({
+                    workspace_id: workspaceId,
+                    agent_id: agentId,
+                    message: userTxt,
+                    conversationHistory: messages.slice(-10).map((m) => ({
+                        role: m.role === 'user' ? 'user' : 'assistant',
+                        content: m.text,
+                    })),
+                }),
             });
 
-            // 3. RECURSIVE HANDSHAKE (Fixes Consecutive Bookings)
-            if (response.functionCalls && response.functionCalls.length > 0) {
-                const toolResults = await handleToolCall(response.functionCalls);
-                
-                contents.push({ role: 'model', parts: response.functionCalls.map(fc => ({ functionCall: fc })) });
-                contents.push({ role: 'user', parts: toolResults.map(tr => ({ functionResponse: tr })) });
-
-                const finalResponse = await ai.models.generateContent({
-                    model: config.llmModel || 'gemini-3-flash-preview',
-                    contents: contents,
-                    config: { systemInstruction: systemPromptWithName }
-                });
-                
-                await handleSaveMessage('assistant', finalResponse.text || "Confirmed. Your second booking is saved.");
-            } else {
-                await handleSaveMessage('assistant', response.text || "I didn't quite catch that. Can you repeat?");
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.response) {
+                throw new Error(data.error || 'AI response failed');
             }
+
+            await handleSaveMessage('assistant', data.response || "I didn't quite catch that. Can you repeat?");
         } catch (e) {
             console.error("AI Workflow Error:", e);
             await handleSaveMessage('assistant', "System Error: Failed to reach AI. Please retry.");
@@ -1153,8 +1171,8 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                                     <span className="text-[8px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 px-2 py-0.5 rounded-full uppercase tracking-widest shrink-0">Booked</span>
                                                 </div>
                                                 <div className="ml-9 space-y-1">
-                                                    {ev.customer_name && <p className="text-[10px] text-gray-600 dark:text-gray-300 font-semibold">👤 {ev.customer_name}</p>}
-                                                    {(ev.date || ev.time) && <p className="text-[10px] text-gray-600 dark:text-gray-300 font-semibold">📅 {ev.date} {ev.time && `at ${ev.time}`}</p>}
+                                                    {(ev.contact_name || ev.customer_name) && <p className="text-[10px] text-gray-600 dark:text-gray-300 font-semibold">👤 {ev.contact_name || ev.customer_name}</p>}
+                                                    {(ev.date || ev.event_date || ev.time || ev.event_time) && <p className="text-[10px] text-gray-600 dark:text-gray-300 font-semibold">📅 {ev.date || ev.event_date} {(ev.time || ev.event_time) && `at ${ev.time || ev.event_time}`}</p>}
                                                     {ev.location && <p className="text-[10px] text-gray-500 font-semibold truncate">📍 {ev.location}</p>}
                                                     {ev.phone && <p className="text-[10px] text-gray-500 font-semibold">📞 {ev.phone}</p>}
                                                 </div>

@@ -41,8 +41,12 @@ export async function verifyAuth(
       return res.status(401).json({ error: 'Invalid or expired token' });
     }
 
-    // Resolve workspace: prefer explicit header, fall back to first membership
-    const requestedWorkspaceId = req.headers['x-workspace-id'] as string | undefined;
+    // Resolve workspace: prefer explicit header. If omitted, only allow implicit
+    // resolution when user belongs to exactly one workspace.
+    const requestedWorkspaceId =
+      (req.headers['x-workspace-id'] as string | undefined) ||
+      (typeof req.body?.workspace_id === 'string' ? req.body.workspace_id : undefined) ||
+      (typeof req.query?.workspace_id === 'string' ? req.query.workspace_id : undefined);
     let resolvedWorkspaceId: string;
 
     if (requestedWorkspaceId) {
@@ -59,18 +63,23 @@ export async function verifyAuth(
       }
       resolvedWorkspaceId = memberCheck.workspace_id;
     } else {
-      // Backward-compat: use first workspace membership
-      const { data: userWorkspace, error: wsError } = await supabase
+      const { data: memberships, error: wsError } = await supabase
         .from('workspace_members')
         .select('workspace_id')
         .eq('user_id', data.user.id)
-        .limit(1)
-        .maybeSingle();
+        .limit(2);
 
-      if (wsError || !userWorkspace) {
+      if (wsError || !memberships || memberships.length === 0) {
         return res.status(403).json({ error: 'User workspace not found' });
       }
-      resolvedWorkspaceId = userWorkspace.workspace_id;
+
+      if (memberships.length > 1) {
+        return res.status(400).json({
+          error: 'Missing x-workspace-id header for multi-workspace user',
+        });
+      }
+
+      resolvedWorkspaceId = memberships[0].workspace_id;
     }
 
     // Attach user and workspace to request

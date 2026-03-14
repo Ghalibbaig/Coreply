@@ -410,11 +410,11 @@ const VoicePublish: React.FC = () => (
             </h3>
             <ol className="space-y-5">
                 {[
-                    { step: '1', title: 'Configure Voice Settings', desc: 'Go to Build tab → Configure voice model, speech rate, pitch, and conversation flow settings for phone interactions.' },
+                    { step: '1', title: 'Configure Workspace Calls', desc: 'Open Workspace Modules → Calls and connect your provider, phone numbers, and outbound dialer settings.' },
                     { step: '2', title: 'Get Phone Number', desc: 'Purchase a phone number from Twilio or your preferred telephony provider. Note your Account SID and Auth Token.' },
-                    { step: '3', title: 'Add Telephony Credentials', desc: 'In Build tab → Integrations, add your telephony provider credentials (Twilio SID, Auth Token, Phone Number).' },
-                    { step: '4', title: 'Configure Webhook', desc: 'In your Twilio console, set the Voice Webhook URL to your agent endpoint (provided after credential setup).' },
-                    { step: '5', title: 'Test & Deploy', desc: 'Call your number to test the voice experience. Toggle agent to Live status to handle all incoming calls automatically.' },
+                    { step: '3', title: 'Define Inbound Behavior', desc: 'Return to Agent Builder → Phone Call and set the greeting, call prompt, fallback, and transfer target for this agent.' },
+                    { step: '4', title: 'Configure Webhook', desc: 'In your Twilio console, point the inbound voice webhook to your platform call endpoint after provider setup.' },
+                    { step: '5', title: 'Test Inbound and Outbound', desc: 'Use the Calls app for outbound tests, then call your number directly to verify the inbound experience handled by this agent.' },
                 ].map(item => (
                     <li key={item.step} className="flex gap-4">
                         <span className="flex-shrink-0 w-7 h-7 rounded-full bg-indigo-600 text-white text-xs font-black flex items-center justify-center shadow-lg shadow-indigo-500/30">{item.step}</span>

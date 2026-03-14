@@ -49,8 +49,7 @@ CREATE POLICY "wu_select_member" ON public.workspace_usage
     SELECT workspace_id FROM public.workspace_members WHERE user_id = auth.uid()
   ));
 
-CREATE POLICY "wu_all_service" ON public.workspace_usage
-  FOR ALL TO service_role USING (true) WITH CHECK (true);
+-- service_role bypasses RLS in Supabase; no extra permissive policy is required.
 
 -- 5. Trigger: auto-increment on usage_logs insert
 CREATE OR REPLACE FUNCTION public.on_usage_log_insert()

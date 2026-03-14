@@ -4,6 +4,7 @@ import { User, BillingPlan } from '../types';
 import { supabase } from '../lib/supabase';
 import { CheckCircleIcon } from './icons/CheckCircleIcon';
 import { ArrowLeftIcon } from './icons/ArrowLeftIcon';
+import { getActiveWorkspaceId } from '../lib/workspaceContext';
 
 interface BillingScreenProps {
     user: User;
@@ -37,6 +38,7 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) =
     const [plans, setPlans] = useState<BillingPlan[]>(DEFAULT_PLANS);
     const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
     const [usageData, setUsageData] = useState<UsageData | null>(null);
+    const [workspaceId, setWorkspaceId] = useState<string | null>(null);
 
     useEffect(() => {
         const fetchPlans = async () => {
@@ -69,6 +71,7 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) =
                 .maybeSingle();
 
             if (!membership?.workspace_id) return;
+            setWorkspaceId(membership.workspace_id);
 
             const { data, error } = await supabase.rpc('get_workspace_usage_with_limits', {
                 p_workspace_id: membership.workspace_id,
@@ -81,26 +84,41 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) =
     const handleSelectPlan = async (planId: string) => {
         setIsLoading(true);
         try {
-            // In production, this would create a Stripe checkout session
-            const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
-            const response = await fetch(`${backendUrl}/api/billing/create-checkout`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ planId, userId: user.id, billingCycle }),
-            });
-            
-            if (response.ok) {
-                const { url } = await response.json();
-                if (url) {
-                    window.location.href = url;
-                    return;
-                }
+            const normalizedPlan = planId === 'agency' ? 'enterprise' : planId;
+            const targetWorkspaceId = workspaceId || getActiveWorkspaceId();
+            if (!targetWorkspaceId) {
+                throw new Error('Workspace is required to start checkout');
             }
-            
-            // Fallback: direct plan selection
+
+            const { data: { session } } = await supabase.auth.getSession();
+            const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+            const response = await fetch(`${backendUrl}/api/billing/create-checkout-session`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${session?.access_token || ''}`,
+                    'x-workspace-id': targetWorkspaceId,
+                },
+                body: JSON.stringify({
+                    workspace_id: targetWorkspaceId,
+                    plan: normalizedPlan,
+                    billing_cycle: billingCycle,
+                }),
+            });
+
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(payload.error || 'Failed to create checkout session');
+            }
+
+            if (payload.checkout_url) {
+                window.location.href = payload.checkout_url;
+                return;
+            }
+
             onPlanSelected(planId);
-        } catch {
-            // Fallback for development
+        } catch (error) {
+            console.error('Billing checkout failed:', error);
             onPlanSelected(planId);
         } finally {
             setIsLoading(false);

@@ -51,12 +51,7 @@ CREATE POLICY "Users manage their workspace LLM configs"
     )
   );
 
--- Policy: Service role can access all (for backend operations)
-CREATE POLICY "Service role full access"
-  ON workspace_llm_configs
-  FOR ALL
-  TO service_role
-  USING (true);
+-- Service role bypasses RLS in Supabase, so no extra permissive policy is needed.
 
 -- Add provider and model columns to gemini_messages for tracking
 ALTER TABLE gemini_messages 

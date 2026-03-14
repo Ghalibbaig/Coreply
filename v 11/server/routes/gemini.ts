@@ -20,6 +20,39 @@ interface ChatMessage {
   content: string;
 }
 
+async function generateVoiceAudioBase64(
+  workspaceId: string,
+  voiceName: string,
+  text: string
+): Promise<string | null> {
+  const llmConfig = await LLMKeyManager.getAPIKey(workspaceId, 'google');
+  if (!llmConfig) {
+    return null;
+  }
+
+  const ttsRes = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${llmConfig.apiKey}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text }] }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+        },
+      }),
+    }
+  );
+
+  if (!ttsRes.ok) {
+    return null;
+  }
+
+  const ttsData: any = await ttsRes.json();
+  return ttsData?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data || null;
+}
+
 
 /**
  * POST /api/gemini/session
@@ -249,6 +282,92 @@ router.post(
 );
 
 /**
+ * POST /api/gemini/voice-turn
+ * Backend-mediated voice turn:
+ * 1) generate assistant text via workspace-configured LLM
+ * 2) optionally synthesize audio server-side via Gemini TTS
+ */
+router.post(
+  '/voice-turn',
+  geminiLimiter,
+  verifyAuth,
+  extractWorkspaceAndAgent,
+  verifyWorkspaceAccess,
+  verifyAgentOwnership,
+  checkPlanLimits,
+  checkUsageQuota,
+  async (req: Request, res: Response) => {
+    try {
+      const { message, conversationHistory = [], voiceName = 'Kore' } = req.body;
+
+      if (!message || message.trim().length === 0) {
+        return res.status(400).json({ error: 'Message cannot be empty' });
+      }
+
+      const agent = await AgentService.getConfig(req.agent_id!);
+      if (!agent) {
+        return res.status(404).json({ error: 'Agent not found' });
+      }
+
+      const systemPrompt = agent.config?.systemPrompt || 'You are a helpful assistant.';
+
+      const aiResponse = await UniversalLLMAdapter.chat(
+        req.workspace_id!,
+        [
+          ...conversationHistory.map((msg: ChatMessage) => ({
+            role: msg.role,
+            content: msg.content,
+          })),
+          { role: 'user', content: message },
+        ] as ChatMessage[],
+        systemPrompt
+      );
+
+      const responseText = aiResponse.content || '';
+      const audioData = await generateVoiceAudioBase64(req.workspace_id!, voiceName, responseText).catch(() => null);
+
+      await logUsage({
+        workspace_id: req.workspace_id!,
+        user_id: req.user!.id,
+        agent_id: req.agent_id!,
+        action: 'gemini_chat',
+        status: 'success',
+        cost_credits: aiResponse.usage?.totalTokens ? Math.ceil(aiResponse.usage.totalTokens / 1000) : 1,
+        metadata: {
+          mode: 'voice_turn',
+          provider: aiResponse.provider,
+          model: aiResponse.model,
+          tokens_used: aiResponse.usage?.totalTokens,
+          voice_name: voiceName,
+          has_audio: Boolean(audioData),
+        },
+      });
+
+      return res.json({
+        success: true,
+        response: responseText,
+        audioData,
+        provider: aiResponse.provider,
+        model: aiResponse.model,
+        tokens_used: aiResponse.usage?.totalTokens,
+      });
+    } catch (error: any) {
+      console.error('voice-turn error:', error);
+
+      await logUsage({
+        workspace_id: req.workspace_id || 'unknown',
+        user_id: req.user?.id || 'unknown',
+        agent_id: req.agent_id || 'unknown',
+        action: 'gemini_chat',
+        status: 'failed',
+      });
+
+      return res.status(500).json({ error: 'Failed to process voice turn', details: error.message });
+    }
+  }
+);
+
+/**
  * GET /api/gemini/status
  * Check LLM configuration status and workspace usage
  */
@@ -361,37 +480,11 @@ router.post(
       const { voiceName, text } = req.body;
       if (!voiceName) return res.status(400).json({ error: 'voiceName is required' });
 
-      const llmConfig = await LLMKeyManager.getAPIKey(req.workspace_id!, 'google');
-      if (!llmConfig) {
-        return res.status(400).json({ error: 'No Google API key configured. Please add one in Settings → AI Model.' });
-      }
-
       const previewText = text || `Hello! I am ${voiceName}, your AI assistant. I am ready to help your customers.`;
 
-      const ttsRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${llmConfig.apiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: previewText }] }],
-            generationConfig: {
-              responseModalities: ['AUDIO'],
-              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
-            }
-          })
-        }
-      );
-
-      if (!ttsRes.ok) {
-        const errBody: any = await ttsRes.json().catch(() => ({}));
-        return res.status(502).json({ error: 'TTS API error', details: errBody?.error?.message || ttsRes.statusText });
-      }
-
-      const ttsData: any = await ttsRes.json();
-      const base64Audio = ttsData?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+      const base64Audio = await generateVoiceAudioBase64(req.workspace_id!, voiceName, previewText);
       if (!base64Audio) {
-        return res.status(500).json({ error: 'No audio data returned by TTS API' });
+        return res.status(400).json({ error: 'No Google API key configured or TTS API returned no audio.' });
       }
 
       res.json({ success: true, audioData: base64Audio });

@@ -100,14 +100,23 @@ router.get(
       }
       
       const providers = await LLMKeyManager.listProviders(req.user.workspace_id);
+      const normalized = providers.map(p => ({
+        provider: p.provider,
+        model: p.modelName,
+        is_active: p.isActive,
+        // Never expose the actual API key!
+        api_key_configured: true
+      }));
       
       res.json({
-        providers: providers.map(p => ({
+        success: true,
+        providers: normalized,
+        // Compatibility payload for older frontend callers
+        llm_configs: normalized.map((p, idx) => ({
+          id: `${p.provider}-${idx}`,
           provider: p.provider,
-          model: p.modelName,
-          is_active: p.isActive,
-          // Never expose the actual API key!
-          api_key_configured: true
+          model_name: p.model,
+          is_active: p.is_active
         }))
       });
       

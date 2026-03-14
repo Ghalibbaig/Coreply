@@ -9,23 +9,28 @@ ADD COLUMN IF NOT EXISTS agent_id UUID REFERENCES agents(id);
 ALTER TABLE inbox_conversations 
 ADD COLUMN IF NOT EXISTS title TEXT;
 
--- 3. Update RLS policies to allow the AI to write to these columns
--- (These policies ensure the public/anon key can insert data)
+-- 3. Safer policy replacements for the fields above
+-- Anonymous widget inserts are allowed only with required identifiers.
 
--- Allow inserting bookings with agent_id
 DROP POLICY IF EXISTS "Public can create bookings" ON calendar_events;
-CREATE POLICY "Public can create bookings" ON calendar_events
-FOR INSERT TO anon, authenticated
-WITH CHECK (true);
+CREATE POLICY "Widget can create bookings with agent_id" ON calendar_events
+FOR INSERT TO anon
+WITH CHECK (workspace_id IS NOT NULL AND title IS NOT NULL);
 
--- Allow updating conversations (to save the generated title)
+-- Authenticated workspace members can update/read conversations.
 DROP POLICY IF EXISTS "Public can update conversations" ON inbox_conversations;
-CREATE POLICY "Public can update conversations" ON inbox_conversations
-FOR UPDATE TO anon, authenticated
-USING (true);
+CREATE POLICY "Workspace members update conversations" ON inbox_conversations
+FOR UPDATE TO authenticated
+USING (workspace_id IN (
+	SELECT workspace_id FROM workspace_members WHERE user_id = auth.uid()
+))
+WITH CHECK (workspace_id IN (
+	SELECT workspace_id FROM workspace_members WHERE user_id = auth.uid()
+));
 
--- Allow reading conversations (for history list)
 DROP POLICY IF EXISTS "Public can find conversations" ON inbox_conversations;
-CREATE POLICY "Public can find conversations" ON inbox_conversations
-FOR SELECT TO anon, authenticated
-USING (true);
+CREATE POLICY "Workspace members read conversations" ON inbox_conversations
+FOR SELECT TO authenticated
+USING (workspace_id IN (
+	SELECT workspace_id FROM workspace_members WHERE user_id = auth.uid()
+));

@@ -19,6 +19,7 @@ import llmRouter from './routes/llm.js';
 import channelsRouter from './routes/channels.js';
 import voiceRouter from './routes/voice.js';
 import webhooksRouter from './routes/webhooks.js';
+import outboundRouter from './routes/outbound.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
 import { errorHandler } from './middleware/validation.js';
 
@@ -27,6 +28,14 @@ import { errorHandler } from './middleware/validation.js';
 const app = express();
 const PORT = process.env.PORT || 3001;
 const NODE_ENV = process.env.NODE_ENV || 'development';
+
+// Fail fast for LLM key encryption setup in non-test environments.
+if (NODE_ENV !== 'test') {
+  const llmKey = process.env.LLM_KEY_ENCRYPTION_SECRET || '';
+  if (llmKey && llmKey.length !== 64) {
+    throw new Error('LLM_KEY_ENCRYPTION_SECRET must be 64 hex characters (32 bytes).');
+  }
+}
 
 // Security middleware
 app.use(helmet());
@@ -100,6 +109,7 @@ app.use('/api/billing', apiLimiter, billingRouter);
 app.use('/api/llm', apiLimiter, llmRouter);
 app.use('/api/channels', apiLimiter, channelsRouter);
 app.use('/api/voice', apiLimiter, voiceRouter);
+app.use('/api/outbound', apiLimiter, outboundRouter);
 
 // Webhook routes (no rate limiting for callbacks)
 app.use('/api/webhooks', webhooksRouter);

@@ -472,6 +472,7 @@ const WebDesigner: React.FC = () => {
 
 const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
     const { config, setConfig } = useConfig();
+    const voiceBehavior = (config.integrationConfig?.voice || {}) as Record<string, unknown>;
 
     const getHandleConfig = (handleKey: string) => {
         const existing = (config.integrationConfig?.[handleKey] || {}) as Record<string, unknown>;
@@ -528,6 +529,39 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
         }));
     };
 
+    const updateVoiceField = (field: string, value: string) => {
+        setConfig(prev => ({
+            ...prev,
+            integrationConfig: {
+                ...prev.integrationConfig,
+                voice: {
+                    ...(prev.integrationConfig?.voice || {}),
+                    [field]: value,
+                }
+            }
+        }));
+    };
+
+    const setVoiceAssignment = (assigned: boolean) => {
+        setConfig(prev => {
+            const activeIntegrations = assigned
+                ? Array.from(new Set([...(prev.activeIntegrations || []), 'voice']))
+                : (prev.activeIntegrations || []).filter(id => id !== 'voice');
+
+            return {
+                ...prev,
+                activeIntegrations,
+                integrationConfig: {
+                    ...prev.integrationConfig,
+                    voice: {
+                        ...(prev.integrationConfig?.voice || {}),
+                        assigned,
+                    }
+                }
+            };
+        });
+    };
+
     const handleAddButton = () => {
         const newBtn = { id: `btn-${Date.now()}`, text: 'New Option' };
         setConfig(prev => ({ ...prev, greetingButtons: [...(prev.greetingButtons || []), newBtn] }));
@@ -542,10 +576,26 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
     };
 
     const scopedHandleKey = SOCIAL_HANDLES.some(h => h.key === channel) ? channel : null;
-    const visibleHandles = scopedHandleKey
-        ? SOCIAL_HANDLES.filter(handle => handle.key === scopedHandleKey)
-        : SOCIAL_HANDLES;
+    const isSocialChannel = scopedHandleKey !== null;
     const isVoiceChannel = channel === 'voice';
+    const isWebChannel = channel === 'web' || channel === 'chat';
+    const visibleHandles = isSocialChannel
+        ? SOCIAL_HANDLES.filter(handle => handle.key === scopedHandleKey)
+        : [];
+
+    const webConfig = (config.integrationConfig?.web || {}) as Record<string, unknown>;
+    const updateWebField = (field: string, value: unknown) => {
+        setConfig(prev => ({
+            ...prev,
+            integrationConfig: {
+                ...prev.integrationConfig,
+                web: {
+                    ...(prev.integrationConfig?.web || {}),
+                    [field]: value,
+                }
+            }
+        }));
+    };
 
     return (
         <div className="space-y-6 text-left">
@@ -586,65 +636,168 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
 
             {/* Voice Channel Setup - Only shown when PHONE CALL is selected */}
             {isVoiceChannel && (
-                <AccordionSection title="Voice Call Setup" icon={<PhoneIcon className="w-4 h-4" />} defaultOpen={true}>
+                <AccordionSection title="Inbound Call Behavior" icon={<PhoneIcon className="w-4 h-4" />} defaultOpen={true}>
                     <div className="space-y-6">
                         <div className="rounded-2xl border border-sky-100 dark:border-sky-500/20 bg-sky-50/70 dark:bg-sky-900/10 p-4">
-                            <p className="text-[9px] font-black text-sky-600 dark:text-sky-300 uppercase tracking-widest mb-2">📞 Phone Call Agent</p>
+                            <p className="text-[9px] font-black text-sky-600 dark:text-sky-300 uppercase tracking-widest mb-2">📞 Inbound Voice Agent</p>
                             <p className="text-[10px] font-bold text-sky-700/80 dark:text-sky-200/80 leading-relaxed">
-                                Deploy your AI as a voice assistant for phone calls using Twilio or your preferred telephony provider.
+                                This panel is only for how this agent behaves on incoming calls. Phone numbers, providers, and outbound dialing now belong in the workspace Calls app.
                             </p>
                         </div>
 
-                        <div className="space-y-4">
-                            <h3 className="text-[9px] font-black text-gray-500 uppercase tracking-widest">Setup Steps</h3>
-                            
-                            <div className="space-y-3">
-                                {[
-                                    { step: '1', title: 'Configure Voice Settings', desc: 'Adjust voice model, speech rate, and conversation flow in the settings below.' },
-                                    { step: '2', title: 'Get Phone Number', desc: 'Purchase a phone number from Twilio. Note your Account SID and Auth Token.' },
-                                    { step: '3', title: 'Add Telephony Credentials', desc: 'Go to Integrations tab → Add Twilio SID, Auth Token, and Phone Number.' },
-                                    { step: '4', title: 'Configure Webhook', desc: 'In Twilio console, set Voice Webhook URL to your agent endpoint (provided in Publish tab).' },
-                                    { step: '5', title: 'Test & Deploy', desc: 'Call your number to test. Toggle agent to Live status in Publish tab to handle all calls.' },
-                                ].map(item => (
-                                    <div key={item.step} className="flex gap-3 p-3 rounded-xl bg-gray-50 dark:bg-white/[0.02] border border-gray-200 dark:border-white/5">
-                                        <span className="flex-shrink-0 w-6 h-6 rounded-full bg-sky-600 text-white text-[10px] font-black flex items-center justify-center shadow-md">{item.step}</span>
-                                        <div className="flex-1">
-                                            <p className="text-[10px] font-black text-gray-900 dark:text-white uppercase tracking-wide">{item.title}</p>
-                                            <p className="text-[9px] text-gray-600 dark:text-gray-400 mt-0.5 leading-relaxed">{item.desc}</p>
-                                        </div>
-                                    </div>
-                                ))}
+                        <div className="flex items-center justify-between gap-3 rounded-2xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/[0.02] px-4 py-3">
+                            <div>
+                                <p className="text-[10px] font-black text-gray-900 dark:text-white uppercase tracking-widest">Use this agent for calls</p>
+                                <p className="mt-1 text-[10px] font-bold text-gray-500 dark:text-gray-400">Assign or remove this agent from voice call handling without touching workspace telephony credentials.</p>
+                            </div>
+                            <button
+                                onClick={() => setVoiceAssignment(!config.activeIntegrations.includes('voice'))}
+                                className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${config.activeIntegrations.includes('voice') ? 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-300' : 'bg-sky-600 text-white shadow-lg shadow-sky-500/20'}`}
+                            >
+                                {config.activeIntegrations.includes('voice') ? 'Remove Agent' : 'Use Agent'}
+                            </button>
+                        </div>
+
+                        <div>
+                            <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Incoming Call Greeting</label>
+                            <textarea
+                                rows={3}
+                                value={String(voiceBehavior.incomingGreeting || config.welcomeMessage || `Hello, this is ${config.assistantName || 'your assistant'}. How can I help you today?`)}
+                                onChange={(e) => updateVoiceField('incomingGreeting', e.target.value)}
+                                className="w-full bg-gray-50 dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-2xl p-4 text-xs font-semibold outline-none resize-none"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Phone Conversation Prompt</label>
+                            <textarea
+                                rows={5}
+                                value={String(voiceBehavior.systemPrompt || config.systemPrompt || '')}
+                                onChange={(e) => updateVoiceField('systemPrompt', e.target.value)}
+                                className="w-full bg-gray-50 dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-2xl p-4 text-xs font-semibold outline-none resize-none"
+                            />
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div>
+                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Fallback Action</label>
+                                <select
+                                    value={String(voiceBehavior.fallback || 'Human Handoff')}
+                                    onChange={(e) => updateVoiceField('fallback', e.target.value)}
+                                    className="w-full bg-gray-50 dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-xl p-3 text-[10px] font-bold uppercase tracking-wide outline-none"
+                                >
+                                    <option>Human Handoff</option>
+                                    <option>Collect Contact</option>
+                                    <option>End Call Politely</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Transfer Target</label>
+                                <input
+                                    value={String(voiceBehavior.transferTarget || '')}
+                                    onChange={(e) => updateVoiceField('transferTarget', e.target.value)}
+                                    placeholder="Optional: +1 555 123 4567"
+                                    className="w-full bg-gray-50 dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-xl p-3 text-[11px] font-semibold outline-none"
+                                />
                             </div>
                         </div>
 
                         <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/30 rounded-xl p-4 flex gap-3">
                             <span className="text-xl flex-shrink-0">💡</span>
                             <div>
-                                <p className="text-[10px] font-black text-blue-800 dark:text-blue-300 uppercase tracking-wide mb-1">Voice-optimized prompts</p>
-                                <p className="text-[9px] text-blue-700 dark:text-blue-400 leading-relaxed">Adjust your system prompt for natural conversation flow. Keep responses concise and conversational for the best phone experience.</p>
+                                <p className="text-[10px] font-black text-blue-800 dark:text-blue-300 uppercase tracking-wide mb-1">Keep connections separate</p>
+                                <p className="text-[9px] text-blue-700 dark:text-blue-400 leading-relaxed">Do not enter Twilio or provider details here. Agent Builder should only control call behavior, not workspace telephony connections.</p>
                             </div>
                         </div>
-
-                        <a
-                            href="https://www.twilio.com/docs/voice"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-center justify-center gap-2 w-full bg-sky-600 hover:bg-sky-700 text-white font-black py-3 rounded-xl text-[10px] uppercase tracking-widest shadow-lg active:scale-95 transition-all"
-                        >
-                            <ExternalLinkIcon className="w-4 h-4" /> View Twilio Voice Docs
-                        </a>
                     </div>
                 </AccordionSection>
             )}
 
-            {/* Social Handles - Hidden when PHONE CALL is selected */}
-            {!isVoiceChannel && (
-            <AccordionSection title={scopedHandleKey ? `${String(scopedHandleKey).toUpperCase()} Channel` : 'Social Handles'} icon={<GlobeIcon className="w-4 h-4" />} defaultOpen={true}>
+            {/* Website Widget Behavior - only for web/chat channel */}
+            {isWebChannel && (
+            <AccordionSection title="Website Widget Behavior" icon={<GlobeIcon className="w-4 h-4" />} defaultOpen={true}>
+                <div className="space-y-5">
+                    <div className="rounded-2xl border border-indigo-100 dark:border-indigo-500/20 bg-indigo-50/70 dark:bg-indigo-900/10 p-3.5">
+                        <p className="text-[9px] font-black text-indigo-600 dark:text-indigo-300 uppercase tracking-widest">🌐 Widget Channel</p>
+                        <p className="mt-1 text-[10px] font-bold text-indigo-700/80 dark:text-indigo-200/80">
+                            These settings control how the chat widget behaves on your website. The visual design is managed in the Web UI designer tab.
+                        </p>
+                    </div>
+
+                    <ToggleRow
+                        label="Collect Lead Info"
+                        checked={webConfig.collectLeadInfo === true}
+                        onChange={v => updateWebField('collectLeadInfo', v)}
+                    />
+                    {webConfig.collectLeadInfo === true && (
+                        <div className="space-y-3 pl-2">
+                            <ToggleRow label="Require Name" checked={webConfig.requireName !== false} onChange={v => updateWebField('requireName', v)} />
+                            <ToggleRow label="Require Email" checked={webConfig.requireEmail !== false} onChange={v => updateWebField('requireEmail', v)} />
+                        </div>
+                    )}
+
+                    <ToggleRow
+                        label="Auto-Open Widget"
+                        checked={webConfig.autoOpen === true}
+                        onChange={v => updateWebField('autoOpen', v)}
+                    />
+                    {webConfig.autoOpen === true && (
+                        <div>
+                            <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Auto-Open Delay (seconds)</label>
+                            <input
+                                type="number"
+                                min={0}
+                                max={60}
+                                value={String(webConfig.autoOpenDelay ?? 3)}
+                                onChange={e => updateWebField('autoOpenDelay', parseInt(e.target.value, 10) || 0)}
+                                className="w-full bg-gray-50 dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-xl p-3 text-[11px] font-semibold outline-none"
+                            />
+                        </div>
+                    )}
+
+                    <div>
+                        <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Allowed Domains</label>
+                        <input
+                            value={String(webConfig.allowedDomains ?? '')}
+                            onChange={e => updateWebField('allowedDomains', e.target.value)}
+                            placeholder="e.g. yoursite.com, app.yoursite.com"
+                            className="w-full bg-gray-50 dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-xl p-3 text-[11px] font-semibold outline-none"
+                        />
+                        <p className="text-[9px] text-gray-400 mt-1 px-1">Comma-separated. Leave blank to allow all domains.</p>
+                    </div>
+
+                    <div>
+                        <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Offline Message</label>
+                        <textarea
+                            rows={2}
+                            value={String(webConfig.offlineMessage ?? '')}
+                            onChange={e => updateWebField('offlineMessage', e.target.value)}
+                            placeholder="We're currently offline. Leave a message and we'll get back to you."
+                            className="w-full bg-gray-50 dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-2xl p-4 text-xs font-semibold outline-none resize-none"
+                        />
+                    </div>
+                </div>
+            </AccordionSection>
+            )}
+
+            {/* Flows / Integrations placeholder */}
+            {!isVoiceChannel && !isWebChannel && !isSocialChannel && (
+            <div className="rounded-3xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/[0.02] p-6">
+                <p className="text-[9px] font-black text-indigo-600 dark:text-indigo-300 uppercase tracking-widest mb-1">Channel Routing</p>
+                <p className="text-[10px] font-bold text-gray-600 dark:text-gray-300 leading-relaxed">
+                    This channel's behavior is managed outside the agent builder. Use the Flows builder or workspace Integrations panel to configure routing rules and connections for <span className="uppercase font-black text-gray-900 dark:text-white">{channel}</span>.
+                </p>
+            </div>
+            )}
+
+            {/* Social Channel Behavior - only shown for social channels (whatsapp, instagram, etc.) */}
+            {isSocialChannel && (
+            <AccordionSection title={`${String(scopedHandleKey).toUpperCase()} Behavior`} icon={<GlobeIcon className="w-4 h-4" />} defaultOpen={true}>
                 <div className="space-y-4">
                     <div className="rounded-2xl border border-indigo-100 dark:border-indigo-500/20 bg-indigo-50/70 dark:bg-indigo-900/10 p-3.5">
                         <p className="text-[9px] font-black text-indigo-600 dark:text-indigo-300 uppercase tracking-widest">Connection Scope</p>
                         <p className="mt-1 text-[10px] font-bold text-indigo-700/80 dark:text-indigo-200/80">
-                            Credentials and webhook URLs are workspace-level connections. This panel controls agent enablement and per-channel behavior.
+                            Workspace connections live in Integrations and Settings. This panel should only assign this agent to a channel and define channel-specific behavior.
                         </p>
                     </div>
 
@@ -663,7 +816,7 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
                                         <p className={`text-[10px] font-bold uppercase tracking-wider ${
                                             handleConfig.connected ? 'text-gray-500' : 'text-gray-400'
                                         }`}>
-                                            {handleConfig.connected ? `Enabled · ${String(handleConfig.verificationStatus).toUpperCase()}` : 'Disabled'}
+                                            {handleConfig.connected ? `Assigned · ${String(handleConfig.verificationStatus).toUpperCase()}` : 'Not Assigned'}
                                         </p>
                                         {(handleConfig as any).credentialsStoredSecurely && (
                                             <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 text-[8px] font-black uppercase tracking-wider">🔒 Secured</span>
@@ -675,7 +828,7 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
                                             onClick={() => setHandleConnection(handle.key, !handleConfig.connected)}
                                             className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${handleConfig.connected ? 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-300' : 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20'}`}
                                         >
-                                            {handleConfig.connected ? 'Disable' : 'Enable'}
+                                            {handleConfig.connected ? 'Remove Agent' : 'Use Agent'}
                                         </button>
                                     </div>
                                 </div>
@@ -685,7 +838,7 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
                                         <div className="bg-indigo-50/70 dark:bg-indigo-900/10 border border-indigo-100 dark:border-indigo-500/20 rounded-xl px-3 py-2.5">
                                             <p className="text-[9px] font-black text-indigo-700 dark:text-indigo-300 uppercase tracking-widest">Connection Setup</p>
                                             <p className="mt-1 text-[10px] font-bold text-indigo-700/80 dark:text-indigo-200/80">
-                                                Configure credentials and webhook in the Integrations tab. This section controls only behavior and routing for this agent.
+                                                Configure credentials and webhooks in the workspace connection areas. This section controls only behavior and routing for this agent.
                                             </p>
                                         </div>
 
@@ -758,7 +911,7 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
                     })}
                 </div>
             </AccordionSection>
-                )}
+            )}
         </div>
     );
 }

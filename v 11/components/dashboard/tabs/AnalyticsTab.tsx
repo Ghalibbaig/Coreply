@@ -41,34 +41,30 @@ const ACTION_LABELS: Record<string, string> = {
   BRANDING_UPDATED:  'Branding updated',
 };
 
-const DEMO_KPI: KpiData = {
-  totalConversations: 1_247,
-  totalMessages: 8_932,
-  avgResponseTime: '1.2s',
-  resolutionRate: 87,
-  activeAgents: 4,
-  topChannels: [
-    { name: 'WhatsApp', count: 523, pct: 42, color: 'bg-green-500' },
-    { name: 'Instagram', count: 312, pct: 25, color: 'bg-pink-500' },
-    { name: 'Website', count: 287, pct: 23, color: 'bg-blue-500' },
-    { name: 'Facebook', count: 125, pct: 10, color: 'bg-indigo-500' },
-  ],
-  satisfaction: { good: 72, neutral: 18, bad: 10 },
-  hourlyVolume: [12,8,5,3,2,4,15,35,52,48,42,38,45,50,47,40,35,42,38,28,22,18,15,13],
+const EMPTY_KPI: KpiData = {
+  totalConversations: 0,
+  totalMessages: 0,
+  avgResponseTime: '--',
+  resolutionRate: 0,
+  activeAgents: 0,
+  topChannels: [],
+  satisfaction: { good: 0, neutral: 0, bad: 0 },
+  hourlyVolume: Array(24).fill(0),
   weeklyTrend: [
-    { label: 'Mon', value: 186 }, { label: 'Tue', value: 215 },
-    { label: 'Wed', value: 198 }, { label: 'Thu', value: 242 },
-    { label: 'Fri', value: 178 }, { label: 'Sat', value: 95  },
-    { label: 'Sun', value: 72  },
+    { label: 'Mon', value: 0 }, { label: 'Tue', value: 0 },
+    { label: 'Wed', value: 0 }, { label: 'Thu', value: 0 },
+    { label: 'Fri', value: 0 }, { label: 'Sat', value: 0 },
+    { label: 'Sun', value: 0 },
   ],
-  totalCost: 4.82,
-  costPerMessage: 0.00054,
+  totalCost: 0,
+  costPerMessage: 0,
 };
 
 const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ workspaceId }) => {
   const [timeRange, setTimeRange] = useState<TimeRange>('30d');
   const [view, setView]           = useState<AnalyticsView>('overview');
-  const [kpi, setKpi]             = useState<KpiData>(DEMO_KPI);
+  const [kpi, setKpi]             = useState<KpiData>(EMPTY_KPI);
+  const [isUsingFallbackData, setIsUsingFallbackData] = useState(false);
   const [activity, setActivity]   = useState<ActivityEntry[]>([]);
   const [isLoadingKpi, setIsLoadingKpi]             = useState(false);
   const [isLoadingActivity, setIsLoadingActivity]   = useState(false);
@@ -83,8 +79,9 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ workspaceId }) => {
     if (!workspaceId) return;
     setIsLoadingKpi(true);
     try {
+      // inbox_conversations is the canonical table; conversations is the legacy name
       const { data: convos } = await supabase
-        .from('conversations')
+        .from('inbox_conversations')
         .select('id, channel, status, created_at')
         .eq('workspace_id', workspaceId)
         .gte('created_at', since);
@@ -92,8 +89,11 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ workspaceId }) => {
       const convoIds = (convos ?? []).map((c: any) => c.id);
 
       const [{ count: msgCount }, { count: agentCount }, { data: usageData }] = await Promise.all([
-        supabase.from('messages').select('*', { count: 'exact', head: true }).in('conversation_id', convoIds),
-        supabase.from('agents').select('*', { count: 'exact', head: true }).eq('workspace_id', workspaceId).eq('is_active', true),
+        // inbox_messages is the canonical table
+        supabase.from('inbox_messages').select('*', { count: 'exact', head: true }).in('conversation_id', convoIds),
+        // is_active is synced from status via DB trigger
+        supabase.from('agents').select('*', { count: 'exact', head: true }).eq('workspace_id', workspaceId).eq('status', 'Live'),
+        // usage_events is a view over usage_logs exposing cost_usd
         supabase.from('usage_events').select('cost_usd').eq('workspace_id', workspaceId).gte('created_at', since),
       ]);
 
@@ -137,7 +137,14 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ workspaceId }) => {
         satisfaction: { good: resolutionRate, neutral: Math.max(0, 20 - Math.round(resolutionRate * 0.2)), bad: Math.max(0, 100 - resolutionRate - 15) },
         hourlyVolume: hourCounts, weeklyTrend, totalCost, costPerMessage,
       });
-    } catch { setKpi(DEMO_KPI); }
+      setIsUsingFallbackData(false);
+    } catch {
+      setKpi((prev) => {
+        const hasRealData = prev.totalConversations > 0 || prev.totalMessages > 0;
+        return hasRealData ? prev : EMPTY_KPI;
+      });
+      setIsUsingFallbackData(true);
+    }
       finally { setIsLoadingKpi(false); }
   }, [workspaceId, since]);
 
@@ -168,6 +175,11 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ workspaceId }) => {
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
             {isLoadingKpi ? 'Loading live data' : 'Performance metrics for your workspace.'}
           </p>
+          {isUsingFallbackData && !isLoadingKpi && (
+            <p className="text-xs font-bold text-amber-600 dark:text-amber-400 mt-1">
+              Live metrics unavailable right now. Showing last known/empty metrics.
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           <div className="flex bg-gray-100 dark:bg-white/5 rounded-xl p-1 border border-gray-200 dark:border-white/10">

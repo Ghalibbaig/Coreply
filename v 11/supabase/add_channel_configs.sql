@@ -136,13 +136,7 @@ CREATE POLICY "Workspace admins can delete channel configs"
     )
   );
 
--- Policy: Service role (backend) has full access for webhook processing
-CREATE POLICY "Service role full access to channel configs"
-  ON workspace_channel_configs
-  FOR ALL
-  TO service_role
-  USING (true)
-  WITH CHECK (true);
+-- Service role bypasses RLS in Supabase, so no extra permissive policy is needed.
 
 -- ============================================================================
 -- AI VOICE CALLING CONFIGURATION
@@ -228,12 +222,7 @@ CREATE POLICY "Workspace admins manage voice settings"
     )
   );
 
-CREATE POLICY "Service role full access to voice settings"
-  ON workspace_voice_settings
-  FOR ALL
-  TO service_role
-  USING (true)
-  WITH CHECK (true);
+-- Service role bypasses RLS in Supabase, so no extra permissive policy is needed.
 
 -- ============================================================================
 -- CALL LOGS TABLE
@@ -300,12 +289,7 @@ CREATE POLICY "Users see own workspace call logs"
     )
   );
 
-CREATE POLICY "Service role full access to call logs"
-  ON voice_call_logs
-  FOR ALL
-  TO service_role
-  USING (true)
-  WITH CHECK (true);
+-- Service role bypasses RLS in Supabase, so no extra permissive policy is needed.
 
 -- ============================================================================
 -- GRANT PERMISSIONS

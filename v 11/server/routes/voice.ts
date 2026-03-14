@@ -1,9 +1,90 @@
-import express, { Request, Response, Router } from 'express';
+import express, { Request, Response, Router, NextFunction } from 'express';
+import { validateRequest } from 'twilio';
 import { VoiceCallingAdapter } from '../adapters/voiceAdapter.js';
 import { ChannelKeyManager, type VoiceProvider } from '../services/channelKeyManager.js';
 import { verifyAuth } from '../middleware/auth.js';
+import { getSupabase } from '../lib/supabase.js';
 
 const router: Router = express.Router();
+
+/**
+ * Validate the X-Twilio-Signature header on incoming voice webhook callbacks.
+ * Prevents spoofed requests from triggering TwiML generation or call state changes.
+ * Set SKIP_TWILIO_VERIFY=true in local dev when tunneling without a valid authToken.
+ */
+async function verifyTwilioVoiceSignature(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  if (process.env.SKIP_TWILIO_VERIFY === 'true') {
+    return next();
+  }
+  try {
+    const { workspace_id } = req.params;
+    const signature = req.headers['x-twilio-signature'] as string | undefined;
+
+    if (!signature) {
+      console.warn(`[voice] Missing X-Twilio-Signature for workspace ${workspace_id}`);
+      res.status(403).type('application/xml').send(
+        '<?xml version="1.0" encoding="UTF-8"?><Response><Say>Forbidden</Say></Response>'
+      );
+      return;
+    }
+
+    const settings = await ChannelKeyManager.getVoiceSettings(String(workspace_id));
+    const authToken = (settings?.credentials as any)?.authToken;
+
+    if (!authToken) {
+      // No Twilio configured — let the route handler return an appropriate error
+      return next();
+    }
+
+    const baseUrl = process.env.BASE_URL || `${req.protocol}://${req.get('host')}`;
+    const url = `${baseUrl}${req.originalUrl}`;
+    const isValid = validateRequest(authToken, signature, url, req.body as Record<string, string>);
+
+    if (!isValid) {
+      console.warn(`[voice] Invalid Twilio signature for workspace ${workspace_id} url=${url}`);
+      res.status(403).type('application/xml').send(
+        '<?xml version="1.0" encoding="UTF-8"?><Response><Say>Forbidden</Say></Response>'
+      );
+      return;
+    }
+
+    next();
+  } catch (error) {
+    console.error('[voice] Signature verification error:', error);
+    // Fail closed on unexpected errors
+    res.status(403).type('application/xml').send(
+      '<?xml version="1.0" encoding="UTF-8"?><Response><Say>Internal Error</Say></Response>'
+    );
+  }
+}
+
+async function findWorkspaceCallBySid(workspaceId: string, callSid: string) {
+  const supabase = getSupabase();
+
+  const bySid = await supabase
+    .from('voice_call_logs')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .eq('call_sid', callSid)
+    .maybeSingle();
+
+  if (bySid.data) {
+    return { data: bySid.data, error: null };
+  }
+
+  const byCallId = await supabase
+    .from('voice_call_logs')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .eq('call_id', callSid)
+    .maybeSingle();
+
+  return { data: byCallId.data, error: bySid.error || byCallId.error };
+}
 
 // ============================================================================
 // VOICE CALLING API ENDPOINTS
@@ -23,9 +104,9 @@ router.post('/config', verifyAuth, async (req: Request, res: Response) => {
       system_prompt
     } = req.body;
 
-    if (!voice_provider || !credentials) {
+    if (!voice_provider || (!credentials && !voice_settings && !greeting_message && !system_prompt)) {
       return res.status(400).json({
-        error: 'Missing required fields: voice_provider, credentials'
+        error: 'Missing required fields: voice_provider and configuration payload'
       });
     }
 
@@ -136,6 +217,7 @@ router.post('/call', verifyAuth, async (req: Request, res: Response) => {
       from,
       greeting,
       systemPrompt,
+      agentId,
       maxDuration,
       enableRecording,
       enableTranscription
@@ -151,6 +233,7 @@ router.post('/call', verifyAuth, async (req: Request, res: Response) => {
       from,
       greeting,
       systemPrompt,
+      agentId,
       maxDuration,
       enableRecording,
       enableTranscription
@@ -226,16 +309,164 @@ router.get('/providers', verifyAuth, (req: Request, res: Response) => {
 });
 
 /**
+ * GET /api/voice/calls
+ * Get recent call logs for the workspace (MVP history panel)
+ */
+router.get('/calls', verifyAuth, async (req: Request, res: Response) => {
+  try {
+    const supabase = getSupabase();
+    const limitRaw = req.query.limit;
+    const parsedLimit = typeof limitRaw === 'string' ? Number(limitRaw) : Number(limitRaw || 20);
+    const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(100, parsedLimit)) : 20;
+
+    const { data, error } = await supabase
+      .from('voice_call_logs')
+      .select('*')
+      .eq('workspace_id', req.workspace_id)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error) {
+      return res.status(500).json({ error: 'Failed to load call history' });
+    }
+
+    const calls = (data || []).map((row: any) => ({
+      id: row.id,
+      provider: row.provider || null,
+      agent_id: row.agent_id || null,
+      call_sid: row.call_sid || row.call_id || null,
+      from_number: row.from_number || null,
+      to_number: row.to_number || null,
+      direction: row.direction || null,
+      status: row.status || null,
+      duration_seconds: row.duration_seconds || 0,
+      transcript: row.transcript || null,
+      call_summary: row.call_summary || null,
+      sentiment_score: typeof row.sentiment_score === 'number' ? row.sentiment_score : null,
+      recording_url: row.recording_url || null,
+      created_at: row.created_at || null,
+      ended_at: row.ended_at || null,
+    }));
+
+    return res.json({ success: true, calls });
+  } catch (error) {
+    console.error('Error loading voice call history:', error);
+    return res.status(500).json({ error: 'Failed to load call history' });
+  }
+});
+
+/**
+ * GET /api/voice/calls/:call_sid
+ * Get a single call log with full details
+ */
+router.get('/calls/:call_sid', verifyAuth, async (req: Request, res: Response) => {
+  try {
+    const { call_sid } = req.params as { call_sid: string };
+    const lookup = await findWorkspaceCallBySid(req.workspace_id!, call_sid);
+
+    if (!lookup.data) {
+      return res.status(404).json({ error: 'Call not found' });
+    }
+
+    const row: any = lookup.data;
+    return res.json({
+      success: true,
+      call: {
+        id: row.id,
+        provider: row.provider || null,
+        agent_id: row.agent_id || null,
+        call_sid: row.call_sid || row.call_id || null,
+        from_number: row.from_number || null,
+        to_number: row.to_number || null,
+        direction: row.direction || null,
+        status: row.status || null,
+        duration_seconds: row.duration_seconds || 0,
+        transcript: row.transcript || null,
+        call_summary: row.call_summary || null,
+        sentiment_score: typeof row.sentiment_score === 'number' ? row.sentiment_score : null,
+        recording_url: row.recording_url || null,
+        created_at: row.created_at || null,
+        ended_at: row.ended_at || null,
+      }
+    });
+  } catch (error) {
+    console.error('Error loading call detail:', error);
+    return res.status(500).json({ error: 'Failed to load call detail' });
+  }
+});
+
+/**
+ * POST /api/voice/calls/:call_sid/retry
+ * Retry an outbound call using previous call numbers/agent
+ */
+router.post('/calls/:call_sid/retry', verifyAuth, async (req: Request, res: Response) => {
+  try {
+    const { call_sid } = req.params as { call_sid: string };
+    const lookup = await findWorkspaceCallBySid(req.workspace_id!, call_sid);
+
+    if (!lookup.data) {
+      return res.status(404).json({ error: 'Call not found' });
+    }
+
+    const previousCall: any = lookup.data;
+    if (!previousCall.to_number) {
+      return res.status(400).json({ error: 'Previous call has no target number to retry' });
+    }
+
+    const {
+      greeting,
+      systemPrompt,
+      maxDuration,
+      enableRecording,
+      enableTranscription,
+      from,
+      to
+    } = req.body || {};
+
+    const result = await VoiceCallingAdapter.makeCall({
+      workspaceId: req.workspace_id!,
+      to: String(to || previousCall.to_number),
+      from: from || previousCall.from_number || undefined,
+      greeting,
+      systemPrompt,
+      agentId: previousCall.agent_id || undefined,
+      maxDuration: typeof maxDuration === 'number' ? maxDuration : 5,
+      enableRecording: typeof enableRecording === 'boolean' ? enableRecording : true,
+      enableTranscription: typeof enableTranscription === 'boolean' ? enableTranscription : true,
+    });
+
+    if (!result.success) {
+      return res.status(400).json({
+        error: result.error,
+        provider: result.provider
+      });
+    }
+
+    return res.json({
+      success: true,
+      previous_call_sid: previousCall.call_sid || previousCall.call_id || null,
+      retried_call_sid: result.call_sid,
+      provider: result.provider,
+      estimated_cost: result.estimated_cost,
+    });
+  } catch (error) {
+    console.error('Error retrying call:', error);
+    return res.status(500).json({ error: 'Failed to retry call' });
+  }
+});
+
+/**
  * POST /api/voice/twiml/:workspace_id
  * Generate TwiML for call greeting and voice interaction
  * Called by Twilio during call setup
  */
-router.post('/twiml/:workspace_id', async (req: Request, res: Response) => {
+router.post('/twiml/:workspace_id', verifyTwilioVoiceSignature, async (req: Request, res: Response) => {
   try {
     const { workspace_id } = req.params as { workspace_id: string };
     const callSid = req.body.CallSid;
+    const agentId = typeof req.query.agent_id === 'string' ? req.query.agent_id : undefined;
 
-    const twiml = await VoiceCallingAdapter.generateTwiML(workspace_id as string, callSid);
+    const twiml = await VoiceCallingAdapter.generateTwiML(workspace_id as string, callSid, agentId);
 
     res.type('application/xml').send(twiml);
   } catch (error) {
@@ -253,17 +484,19 @@ router.post('/twiml/:workspace_id', async (req: Request, res: Response) => {
  * Process speech input and generate AI response
  * Called by Twilio when user speaks
  */
-router.post('/respond/:workspace_id/:call_sid', async (req: Request, res: Response) => {
+router.post('/respond/:workspace_id/:call_sid', verifyTwilioVoiceSignature, async (req: Request, res: Response) => {
   try {
     const { workspace_id, call_sid } = req.params as { workspace_id: string; call_sid: string };
     const speechResult = req.body.SpeechResult;
     const confidence = parseFloat(req.body.Confidence) || 0;
+    const agentId = typeof req.query.agent_id === 'string' ? req.query.agent_id : undefined;
 
     const twiml = await VoiceCallingAdapter.processVoiceInput(
       workspace_id as string,
       call_sid as string,
       speechResult,
-      confidence
+      confidence,
+      agentId
     );
 
     res.type('application/xml').send(twiml);
@@ -280,7 +513,7 @@ router.post('/respond/:workspace_id/:call_sid', async (req: Request, res: Respon
  * POST /api/voice/status/:workspace_id
  * Receive call status updates from Twilio
  */
-router.post('/status/:workspace_id', async (req: Request, res: Response) => {
+router.post('/status/:workspace_id', verifyTwilioVoiceSignature, async (req: Request, res: Response) => {
   try {
     const { workspace_id } = req.params as { workspace_id: string };
     const callSid = req.body.CallSid;
@@ -305,7 +538,7 @@ router.post('/status/:workspace_id', async (req: Request, res: Response) => {
  * POST /api/voice/recording/:workspace_id
  * Receive recording URL when call ends
  */
-router.post('/recording/:workspace_id', async (req: Request, res: Response) => {
+router.post('/recording/:workspace_id', verifyTwilioVoiceSignature, async (req: Request, res: Response) => {
   try {
     const { workspace_id } = req.params;
     const callSid = req.body.CallSid;

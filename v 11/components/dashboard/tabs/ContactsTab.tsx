@@ -456,7 +456,7 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
 
                 <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 flex-1 overflow-hidden flex flex-col relative">
                     {selectedContactIds.size > 0 && (
-                        <div className="absolute top-0 left-0 right-0 bg-indigo-600 text-white p-3 z-20 flex items-center justify-between animate-in slide-in-from-top-2 duration-200">
+                        <div className="absolute top-0 left-0 right-0 bg-indigo-600 text-white p-3 z-20 flex items-center justify-between slide-in-from-top-2 duration-200">
                             <div className="flex items-center gap-4 px-4">
                                 <span className="font-bold">{selectedContactIds.size} Selected</span>
                                 <div className="h-4 w-px bg-indigo-400"></div>

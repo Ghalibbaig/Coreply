@@ -13,6 +13,21 @@ import { logAudit } from '../services/usageTracking.js';
 
 const router = Router();
 
+function resolveStripePriceId(plan: string, clientPriceId?: string): string | null {
+  if (typeof clientPriceId === 'string' && clientPriceId.trim().length > 0) {
+    return clientPriceId.trim();
+  }
+
+  switch (String(plan).toLowerCase()) {
+    case 'starter':
+      return process.env.STRIPE_STARTER_PRICE_ID || null;
+    case 'pro':
+      return process.env.STRIPE_PRO_PRICE_ID || null;
+    default:
+      return null;
+  }
+}
+
 function getFrontendUrl(req: Request): string {
   if (process.env.FRONTEND_URL) {
     return process.env.FRONTEND_URL;
@@ -216,6 +231,13 @@ router.post(
       }
 
       const { workspace_id, plan, stripe_price_id } = req.body;
+      const resolvedStripePriceId = resolveStripePriceId(plan, stripe_price_id);
+
+      if (!resolvedStripePriceId) {
+        return res.status(400).json({
+          error: `Stripe price is not configured for plan '${plan}'.`,
+        });
+      }
 
       // Verify user has access
       const { data: membership } = await supabase
@@ -247,7 +269,7 @@ router.post(
         payment_method_types: ['card'],
         line_items: [
           {
-            price: stripe_price_id,
+            price: resolvedStripePriceId,
             quantity: 1,
           },
         ],

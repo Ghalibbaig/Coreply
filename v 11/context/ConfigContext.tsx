@@ -1,64 +1,7 @@
 
-import React, { createContext, useState, useContext, useEffect, useRef, ReactNode, useMemo } from 'react';
-import { ChatbotConfig, PrebuiltVoiceName } from '../types';
-
-const DEFAULT_CONFIG: ChatbotConfig = {
-  assistantName: 'Assistant',
-  role: 'Support Specialist',
-  systemPrompt: `You are a professional AI assistant. Your primary goal is to assist visitors and answer their questions clearly and helpfully.
-
-Core Responsibilities:
-1. Customer Support: Answer questions about our products and services.
-2. Lead Qualification: Identify visitor needs and route them appropriately.
-3. Appointment Booking: Collect Full Name, Phone, Date, Time, Email step-by-step.
-
-Strict Rules:
-- Never claim to be or impersonate a specific human.
-- Confirm booking details before finalizing.`,
-  welcomeMessage: "Hello! I'm your virtual assistant. How can I help you today?",
-  headerColor: '#6366f1',
-  avatarUrl: 'https://randomuser.me/api/portraits/women/44.jpg',
-  launcherIconUrl: undefined,
-  voice: PrebuiltVoiceName.KORE,
-  language: 'English',
-  knowledgeSources: [],
-  faqs: [],
-  autoPlayAudio: true,
-  showPlayAudioButton: true,
-  llmModel: 'gemini-3-flash-preview', 
-  websiteUrl: '',
-  layout: 'Compact',
-  mobileSize: 'Standard',
-  launcherSize: 'Medium',
-  launcherPosition: 'Right',
-  showGreeting: true,
-  showButtons: true,
-  greetingButtons: [
-    { id: `btn-1`, text: 'Book Appointment' },
-    { id: `btn-2`, text: 'Customer Support' },
-  ],
-  useBluePulse: true,
-  useLargeLauncher: true,
-  
-  // Pre-Chat Defaults
-  enablePreChat: true,
-  preChatTitle: 'Chat with a client advisor',
-  preChatDisclaimer: 'Your personal data is collected in the course of providing remote chat assistance.',
-  requireName: true,
-  requireEmail: true,
-  requirePhone: false,
-
-  enableChat: true,
-  enableVoice: true,
-  enableHistory: true,
-  enableCalendar: true,
-  enableForms: true,
-  enableTasks: true,
-  enableContacts: true,
-  enableAutomations: true,
-  activeIntegrations: [],
-  integrationConfig: {}
-};
+import React, { createContext, useState, useContext, useEffect, useRef, ReactNode } from 'react';
+import { ChatbotConfig } from '../types';
+import { DEFAULT_CONFIG } from '../data/mock';
 
 interface ConfigContextType {
   config: ChatbotConfig;

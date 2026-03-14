@@ -38,7 +38,6 @@ import { PhoneOutgoingIcon } from '../icons/PhoneOutgoingIcon';
 import { PaperclipIcon } from '../icons/PaperclipIcon';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { GoogleGenAI } from '@google/genai';
 import MobileDrawerHeader from './common/MobileDrawerHeader';
 
 const CHANNEL_ICONS: Record<string, React.FC<any>> = {
@@ -317,7 +316,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
     const [isOnline, setIsOnline] = useState<boolean>(() => navigator.onLine);
     const [offlineQueue, setOfflineQueue] = useState<Array<{
         id: string; convId: string; content: string; type: string; channel?: string;
-        recipientId?: string; agentId?: string; timestamp: string;
+        recipientId?: string; agentId?: string; workspaceId?: string; timestamp: string; dbSynced?: boolean;
     }>>(() => {
         try { return JSON.parse(localStorage.getItem('inbox_offline_queue') || '[]'); } catch { return []; }
     });
@@ -336,24 +335,64 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
     const flushOfflineQueue = useCallback(async (queue: typeof offlineQueue) => {
         if (!queue.length) return;
         const remaining: typeof offlineQueue = [];
+
+        const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+        const postWithRetry = async (url: string, options: RequestInit, attempts = 3) => {
+            let lastError: unknown = null;
+            for (let attempt = 1; attempt <= attempts; attempt++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) {
+                        const errorBody = await response.text().catch(() => '');
+                        throw new Error(`Provider send failed (${response.status}): ${errorBody}`);
+                    }
+                    return;
+                } catch (error) {
+                    lastError = error;
+                    if (attempt < attempts) {
+                        await wait(250 * attempt);
+                    }
+                }
+            }
+            throw lastError instanceof Error ? lastError : new Error('Provider send failed after retries');
+        };
+
         for (const item of queue) {
+            let dbSynced = item.dbSynced === true;
             try {
-                await supabase.from('inbox_messages').insert({
-                    conversation_id: item.convId, role: 'agent', content: item.content, type: item.type
-                });
                 // Attempt provider delivery if needed
                 if (item.channel && item.recipientId && item.agentId) {
                     const { data: { session } } = await supabase.auth.getSession();
                     if (session?.access_token) {
-                        await fetch(`/api/integrations/${item.channel}/send`, {
+                        await postWithRetry(`/api/integrations/${item.channel}/send`, {
                             method: 'POST',
-                            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-                            body: JSON.stringify({ agentId: item.agentId, recipientId: item.recipientId, message: item.content }),
-                        }).catch(() => null);
+                            headers: {
+                                'Content-Type': 'application/json',
+                                Authorization: `Bearer ${session.access_token}`,
+                                ...(item.workspaceId ? { 'x-workspace-id': item.workspaceId } : {}),
+                            },
+                            body: JSON.stringify({
+                                workspace_id: item.workspaceId,
+                                agent_id: item.agentId,
+                                recipientId: item.recipientId,
+                                message: item.content,
+                            }),
+                        });
+                    } else {
+                        throw new Error('Missing auth session for provider delivery');
                     }
                 }
-            } catch {
-                remaining.push(item);
+
+                if (!dbSynced) {
+                    await supabase.from('inbox_messages').insert({
+                        conversation_id: item.convId, role: 'agent', content: item.content, type: item.type
+                    });
+                    dbSynced = true;
+                }
+            } catch (error) {
+                console.error('Offline queue send failed, keeping queued item:', error);
+                remaining.push({ ...item, dbSynced });
             }
         }
         setOfflineQueue(remaining);
@@ -589,16 +628,58 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
         if (!selectedConversation || selectedConversation.messages.length === 0) return;
         setIsGeneratingSuggestions(true);
         try {
-            const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+            const { data: { session } } = await supabase.auth.getSession();
+            const token = session?.access_token;
+            if (!token || !selectedConversation.workspaceId || !selectedConversation.agentId) {
+                setAiReplySuggestions([]);
+                return;
+            }
+
             const context = selectedConversation.messages.slice(-5).map(m => `${m.role}: ${m.text}`).join('\n');
-            const response = await ai.models.generateContent({
-                model: 'gemini-3-flash-preview',
-                contents: `Based on this chat context, suggest 3 short professional replies. JSON array of 3 strings. Context: ${context}`,
-                config: { responseMimeType: "application/json" }
+            const response = await fetch('/api/gemini/chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`,
+                    'x-workspace-id': selectedConversation.workspaceId,
+                },
+                body: JSON.stringify({
+                    workspace_id: selectedConversation.workspaceId,
+                    agent_id: selectedConversation.agentId,
+                    message:
+                        'Return exactly 3 short professional replies for this conversation. Output strict JSON array of 3 strings only. Context:\n' +
+                        context,
+                    conversationHistory: selectedConversation.messages.slice(-8).map(m => ({
+                        role: m.role === 'user' ? 'user' : 'assistant',
+                        content: m.text,
+                    })),
+                }),
             });
-            const text = response.text;
-            if (text) setAiReplySuggestions(JSON.parse(text));
+
+            const data = await response.json().catch(() => ({}));
+            const raw = typeof data.response === 'string' ? data.response : '';
+            if (!raw) {
+                setAiReplySuggestions([]);
+                return;
+            }
+
+            let suggestions: string[] = [];
+            try {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) {
+                    suggestions = parsed.map((item) => String(item)).filter(Boolean).slice(0, 3);
+                }
+            } catch {
+                suggestions = raw
+                    .split('\n')
+                    .map((line) => line.replace(/^[-\d\.)\s]+/, '').trim())
+                    .filter(Boolean)
+                    .slice(0, 3);
+            }
+
+            setAiReplySuggestions(suggestions);
         } catch (e) {
+            console.error('AI suggestions failed:', e);
         } finally {
             setIsGeneratingSuggestions(false);
         }
@@ -655,8 +736,13 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                 bookingQuery = bookingQuery.eq('conversation_id', selectedConversation.id);
             }
             
-            const { data: bookings } = await bookingQuery.order('event_date', { ascending: false });
-            setRecentBookings(bookings || []);
+            const { data: bookings } = await bookingQuery;
+            const sortedBookings = [...(bookings || [])].sort((left, right) => {
+                const leftValue = `${left.date || left.event_date || ''}T${left.time || left.event_time || '00:00'}`;
+                const rightValue = `${right.date || right.event_date || ''}T${right.time || right.event_time || '00:00'}`;
+                return rightValue.localeCompare(leftValue);
+            });
+            setRecentBookings(sortedBookings);
         };
         fetchContactData();
     }, [selectedConversation?.id, selectedConversation?.email]);
@@ -820,7 +906,9 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                 channel: PROVIDER_SEND_CHANNELS.includes(channel) ? providerKey : undefined,
                 recipientId: recipientId || undefined,
                 agentId: convo?.agentId || undefined,
+                workspaceId: convo?.workspaceId || activeWorkspace?.id || undefined,
                 timestamp: new Date().toISOString(),
+                dbSynced: false,
             };
             const newQueue = [...offlineQueue, queuedItem];
             setOfflineQueue(newQueue);
@@ -847,38 +935,63 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
         }));
         setTimeout(() => { if(chatScrollRef.current) chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight; }, 50);
 
-        await supabase.from('inbox_messages').insert({ conversation_id: selectedConversationId, role: 'agent', content, type });
+        const persistMessage = async () => {
+            await supabase.from('inbox_messages').insert({ conversation_id: selectedConversationId, role: 'agent', content, type });
+        };
+
         if (type === 'note') {
+            await persistMessage();
             const updatedNotes = (convo?.notes || '') + (convo?.notes ? '\n' : '') + content;
             await supabase.from('inbox_conversations').update({ notes: updatedNotes }).eq('id', selectedConversationId);
             setConversations(prev => prev.map(c => c.id === selectedConversationId ? { ...c, notes: updatedNotes } : c));
         } else {
-            await supabase.from('inbox_conversations').update({ last_message_preview: content, unread: false }).eq('id', selectedConversationId);
-
             // Deliver reply via provider API for social channels
             if (convo && PROVIDER_SEND_CHANNELS.includes(channel)) {
                 try {
                     const { data: { session } } = await supabase.auth.getSession();
                     const token = session?.access_token;
                     if (token && recipientId && convo.agentId) {
-                        await fetch(`/api/integrations/${providerKey}/send`, {
+                        const response = await fetch(`/api/integrations/${providerKey}/send`, {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
                                 'Authorization': `Bearer ${token}`,
+                                ...(convo.workspaceId ? { 'x-workspace-id': convo.workspaceId } : {}),
                             },
                             body: JSON.stringify({
-                                workspace_id: activeWorkspace?.id,
+                                workspace_id: convo.workspaceId || activeWorkspace?.id,
                                 agent_id: convo.agentId,
                                 recipientId,
                                 message: content,
                             }),
                         });
+                        if (!response.ok) {
+                            throw new Error(`Provider send failed (${response.status})`);
+                        }
                     }
                 } catch (err) {
                     console.error('Failed to send via provider:', err);
+                    const retryItem = {
+                        id: `offline-${Date.now()}`,
+                        convId: selectedConversationId,
+                        content,
+                        type,
+                        channel: providerKey,
+                        recipientId: recipientId || undefined,
+                        agentId: convo?.agentId || undefined,
+                        workspaceId: convo?.workspaceId || activeWorkspace?.id || undefined,
+                        timestamp: new Date().toISOString(),
+                        dbSynced: false,
+                    };
+                    const newQueue = [...offlineQueue, retryItem];
+                    setOfflineQueue(newQueue);
+                    localStorage.setItem('inbox_offline_queue', JSON.stringify(newQueue));
+                    return;
                 }
             }
+
+            await persistMessage();
+            await supabase.from('inbox_conversations').update({ last_message_preview: content, unread: false }).eq('id', selectedConversationId);
         }
         setAiReplySuggestions([]);
     };
@@ -1915,7 +2028,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                 {recentBookings.map((booking, i) => (
                                     <div key={booking.id} className={`p-4 rounded-[20px] shadow-sm bg-white dark:bg-white/5 border border-gray-100 dark:border-white/10`}>
                                         <p className={`text-xs font-black mb-1 uppercase tracking-tight text-gray-900 dark:text-white`}>{booking.title}</p>
-                                        <div className={`flex justify-between text-[9px] font-black uppercase tracking-widest text-indigo-600`}><span>{booking.event_date}</span><span>{booking.event_time}</span></div>
+                                        <div className={`flex justify-between text-[9px] font-black uppercase tracking-widest text-indigo-600`}><span>{booking.date || booking.event_date}</span><span>{booking.time || booking.event_time}</span></div>
                                     </div>
                                 ))}
                                 {recentBookings.length === 0 && <p className="text-center text-[10px] uppercase font-bold text-gray-400">No Bookings</p>}

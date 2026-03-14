@@ -1,6 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../../lib/supabase';
 
+async function buildApiHeaders(workspaceId?: string, includeJson = false): Promise<Record<string, string>> {
+  const token = (await supabase.auth.getSession()).data.session?.access_token || '';
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+  };
+  if (workspaceId) {
+    headers['x-workspace-id'] = workspaceId;
+  }
+  if (includeJson) {
+    headers['Content-Type'] = 'application/json';
+  }
+  return headers;
+}
+
 interface LLMConfig {
   id: string;
   provider: string;
@@ -88,14 +102,19 @@ const LLMConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: string) =>
     try {
       setIsLoading(true);
       const response = await fetch(`/api/llm/config`, {
-        headers: {
-          'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session?.access_token || ''}`
-        }
+        headers: await buildApiHeaders(workspaceId)
       });
       const data = await response.json();
-      if (data.success) {
-        setConfigs(data.llm_configs || []);
-      }
+      const configsFromProviders = Array.isArray(data.providers)
+        ? data.providers.map((p: any, idx: number) => ({
+            id: `${p.provider}-${idx}`,
+            provider: p.provider,
+            model_name: p.model,
+            is_active: Boolean(p.is_active),
+          }))
+        : [];
+
+      setConfigs(data.llm_configs || configsFromProviders || []);
     } catch (error) {
       console.error('Error fetching LLM configs:', error);
     } finally {
@@ -113,10 +132,7 @@ const LLMConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: string) =>
     try {
       const response = await fetch(`/api/llm/validate`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session?.access_token || ''}`
-        },
+        headers: await buildApiHeaders(workspaceId, true),
         body: JSON.stringify({
           provider: selectedProvider,
           api_key: apiKey
@@ -145,10 +161,7 @@ const LLMConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: string) =>
     try {
       const response = await fetch(`/api/llm/config`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session?.access_token || ''}`
-        },
+        headers: await buildApiHeaders(workspaceId, true),
         body: JSON.stringify({
           provider: selectedProvider,
           model_name: modelName,
@@ -175,9 +188,7 @@ const LLMConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: string) =>
     try {
       const response = await fetch(`/api/llm/config/${provider}`, {
         method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session?.access_token || ''}`
-        }
+        headers: await buildApiHeaders(workspaceId)
       });
 
       if (response.ok) {

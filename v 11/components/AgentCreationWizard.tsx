@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AgentChannel, PrebuiltVoiceName } from '../types';
 import { CloseIcon } from './icons/CloseIcon';
 import { CheckCircleIcon } from './icons/CheckCircleIcon';
@@ -11,17 +11,14 @@ import { InstagramIcon } from './icons/InstagramIcon';
 import { PhoneIcon } from './icons/PhoneIcon';
 import { GlobeIcon } from './icons/GlobeIcon';
 import { UploadIcon } from './icons/UploadIcon';
+import { supabase } from '../lib/supabase';
 
-const PRESET_AVATARS = [
-    "https://randomuser.me/api/portraits/women/44.jpg",
-    "https://randomuser.me/api/portraits/women/68.jpg",
-    "https://randomuser.me/api/portraits/women/83.jpg",
-    "https://randomuser.me/api/portraits/men/32.jpg",
-    "https://randomuser.me/api/portraits/women/14.jpg",
-    "https://randomuser.me/api/portraits/men/75.jpg",
-    "https://randomuser.me/api/portraits/women/90.jpg",
-    "https://randomuser.me/api/portraits/men/12.jpg",
+const FALLBACK_AVATARS = [
+    '/icons/icon-192x192.png',
+    '/icons/icon-512x512.png',
 ];
+
+const FAVORITE_VOICES_STORAGE_KEY = 'agent_wizard_favorite_voices';
 
 const AGENT_ROLES = [
     { value: 'support', label: 'Customer Support', icon: '🛟', prompt: 'You are a helpful customer support assistant.' },
@@ -31,12 +28,44 @@ const AGENT_ROLES = [
     { value: 'custom', label: 'Custom Role', icon: '✨', prompt: 'You are a helpful AI assistant.' },
 ];
 
-const VOICE_OPTIONS = [
-    { value: PrebuiltVoiceName.KORE, label: 'Kore (Professional F)', demo: '🎤' },
-    { value: PrebuiltVoiceName.ZEPHYR, label: 'Zephyr (Friendly F)', demo: '🎤' },
-    { value: PrebuiltVoiceName.CHARON, label: 'Charon (Business M)', demo: '🎤' },
-    { value: PrebuiltVoiceName.FENRIR, label: 'Fenrir (Deep M)', demo: '🎤' },
-];
+const VOICE_STYLE_HINTS: Record<PrebuiltVoiceName, string> = {
+    [PrebuiltVoiceName.ZEPHYR]: 'Bright',
+    [PrebuiltVoiceName.PUCK]: 'Upbeat',
+    [PrebuiltVoiceName.CHARON]: 'Informative',
+    [PrebuiltVoiceName.KORE]: 'Firm',
+    [PrebuiltVoiceName.FENRIR]: 'Excitable',
+    [PrebuiltVoiceName.LEDA]: 'Youthful',
+    [PrebuiltVoiceName.ORUS]: 'Firm',
+    [PrebuiltVoiceName.AOEDE]: 'Breezy',
+    [PrebuiltVoiceName.CALLIRRHOE]: 'Easy-going',
+    [PrebuiltVoiceName.AUTONOE]: 'Bright',
+    [PrebuiltVoiceName.ENCELADUS]: 'Breathy',
+    [PrebuiltVoiceName.IAPETUS]: 'Clear',
+    [PrebuiltVoiceName.UMBRIEL]: 'Easy-going',
+    [PrebuiltVoiceName.ALGIEBA]: 'Smooth',
+    [PrebuiltVoiceName.DESPINA]: 'Smooth',
+    [PrebuiltVoiceName.ERINOME]: 'Clear',
+    [PrebuiltVoiceName.ALGENIB]: 'Gravelly',
+    [PrebuiltVoiceName.RASALGETHI]: 'Informative',
+    [PrebuiltVoiceName.LAOMEDEIA]: 'Upbeat',
+    [PrebuiltVoiceName.ACHERNAR]: 'Soft',
+    [PrebuiltVoiceName.ALNILAM]: 'Firm',
+    [PrebuiltVoiceName.SCHEDAR]: 'Even',
+    [PrebuiltVoiceName.GACRUX]: 'Mature',
+    [PrebuiltVoiceName.PULCHERRIMA]: 'Forward',
+    [PrebuiltVoiceName.ACHIRD]: 'Friendly',
+    [PrebuiltVoiceName.ZUBENELGENUBI]: 'Casual',
+    [PrebuiltVoiceName.VINDEMIATRIX]: 'Gentle',
+    [PrebuiltVoiceName.SADACHBIA]: 'Lively',
+    [PrebuiltVoiceName.SADALTAGER]: 'Knowledgeable',
+    [PrebuiltVoiceName.SULAFAT]: 'Warm',
+};
+
+const VOICE_OPTIONS = Object.values(PrebuiltVoiceName).map((voiceName) => ({
+    value: voiceName,
+    label: `${voiceName} (${VOICE_STYLE_HINTS[voiceName] || 'Balanced'})`,
+    demo: '🎤',
+}));
 
 const CHANNELS = [
     { value: 'web' as AgentChannel, label: 'Website Chat', icon: GlobeIcon, desc: 'Embed on your website', popular: true },
@@ -66,8 +95,13 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
     const [name, setName] = useState('');
     const [nameError, setNameError] = useState('');
     const [role, setRole] = useState('support');
-    const [avatarUrl, setAvatarUrl] = useState(PRESET_AVATARS[0]);
+    const [avatarUrl, setAvatarUrl] = useState('');
+    const [avatarOptions, setAvatarOptions] = useState<string[]>([]);
+    const [isLoadingAvatars, setIsLoadingAvatars] = useState(false);
+    const [customAvatarUrl, setCustomAvatarUrl] = useState('');
     const [voice, setVoice] = useState<PrebuiltVoiceName>(PrebuiltVoiceName.KORE);
+    const [voiceSearch, setVoiceSearch] = useState('');
+    const [favoriteVoices, setFavoriteVoices] = useState<PrebuiltVoiceName[]>([]);
     const [knowledgeFiles, setKnowledgeFiles] = useState<File[]>([]);
     const [websiteUrls, setWebsiteUrls] = useState<string[]>([]);
     const [newUrl, setNewUrl] = useState('');
@@ -75,6 +109,66 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
 
     const progress = (step / 4) * 100;
     const selectedRole = AGENT_ROLES.find(r => r.value === role);
+
+    useEffect(() => {
+        const loadAvatarGallery = async () => {
+            setIsLoadingAvatars(true);
+            const { data, error } = await supabase
+                .from('avatar_gallery')
+                .select('url')
+                .eq('is_active', true)
+                .limit(24);
+
+            const urls = error || !data || data.length === 0
+                ? FALLBACK_AVATARS
+                : data.map((row: any) => row.url).filter(Boolean);
+
+            setAvatarOptions(urls);
+            if (!avatarUrl) {
+                setAvatarUrl(urls[0] || '');
+            }
+            setIsLoadingAvatars(false);
+        };
+
+        void loadAvatarGallery();
+    }, []);
+
+    useEffect(() => {
+        try {
+            const raw = localStorage.getItem(FAVORITE_VOICES_STORAGE_KEY);
+            if (!raw) return;
+            const parsed = JSON.parse(raw);
+            if (!Array.isArray(parsed)) return;
+            const valid = parsed.filter((item): item is PrebuiltVoiceName => Object.values(PrebuiltVoiceName).includes(item));
+            setFavoriteVoices(valid);
+        } catch {
+            // Ignore invalid local storage payloads.
+        }
+    }, []);
+
+    useEffect(() => {
+        localStorage.setItem(FAVORITE_VOICES_STORAGE_KEY, JSON.stringify(favoriteVoices));
+    }, [favoriteVoices]);
+
+    const toggleFavoriteVoice = (voiceName: PrebuiltVoiceName) => {
+        setFavoriteVoices((prev) => {
+            if (prev.includes(voiceName)) {
+                return prev.filter((item) => item !== voiceName);
+            }
+            return [voiceName, ...prev].slice(0, 8);
+        });
+    };
+
+    const normalizedVoiceSearch = voiceSearch.trim().toLowerCase();
+    const filteredVoiceOptions = VOICE_OPTIONS.filter((option) => {
+        if (!normalizedVoiceSearch) return true;
+        return option.label.toLowerCase().includes(normalizedVoiceSearch) || option.value.toLowerCase().includes(normalizedVoiceSearch);
+    }).sort((a, b) => {
+        const aFav = favoriteVoices.includes(a.value) ? 0 : 1;
+        const bFav = favoriteVoices.includes(b.value) ? 0 : 1;
+        if (aFav !== bFav) return aFav - bFav;
+        return a.value.localeCompare(b.value);
+    });
 
     const validateStep1 = (): boolean => {
         if (!name.trim()) {
@@ -144,15 +238,15 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
     };
 
     return (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-xl p-4 fade-in duration-300">
-            <div className="w-full max-w-4xl bg-white dark:bg-[#0B0C10] rounded-[32px] shadow-[0_40px_100px_rgba(99,102,241,0.4)] border border-gray-100 dark:border-white/10 overflow-hidden zoom-in-95 duration-300">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-xl p-3 md:p-4 fade-in duration-300">
+            <div className="w-full max-w-4xl max-h-[94vh] bg-white dark:bg-[#0B0C10] rounded-[24px] md:rounded-[32px] shadow-[0_40px_100px_rgba(99,102,241,0.4)] border border-gray-100 dark:border-white/10 overflow-hidden zoom-in-95 duration-300 flex flex-col">
                 {/* Progress Bar */}
                 <div className="h-1 bg-gray-100 dark:bg-white/5">
                     <div className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-500" style={{ width: `${progress}%` }} />
                 </div>
 
                 {/* Header */}
-                <div className="px-8 py-6 border-b border-gray-100 dark:border-white/10 flex items-center justify-between bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-950/20 dark:to-purple-950/20">
+                <div className="px-5 md:px-8 py-4 md:py-6 border-b border-gray-100 dark:border-white/10 flex items-center justify-between bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-950/20 dark:to-purple-950/20">
                     <div>
                         <h2 className="text-xl font-black text-gray-900 dark:text-white uppercase tracking-tight">Create New Agent</h2>
                         <p className="text-xs text-gray-500 dark:text-gray-400 font-bold uppercase tracking-wider mt-1">Step {step} of 4</p>
@@ -163,10 +257,10 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
                 </div>
 
                 {/* Content */}
-                <div className="p-8 min-h-[500px]">
+                <div className="p-5 md:p-8 overflow-y-auto">
                     {/* Step 1: Agent Identity */}
                     {step === 1 && (
-                        <div className="space-y-8 fade-in duration-300">
+                        <div className="space-y-6 md:space-y-8 fade-in duration-300">
                             <div className="text-center mb-8">
                                 <div className="w-16 h-16 bg-gradient-to-br from-indigo-500 to-purple-500 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
                                     <BotIcon className="w-8 h-8 text-white" />
@@ -220,7 +314,7 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
                             <div>
                                 <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block">Choose Avatar</label>
                                 <div className="grid grid-cols-4 lg:grid-cols-8 gap-3">
-                                    {PRESET_AVATARS.map(url => (
+                                    {avatarOptions.map(url => (
                                         <button
                                             key={url}
                                             onClick={() => setAvatarUrl(url)}
@@ -234,26 +328,115 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
                                         </button>
                                     ))}
                                 </div>
+                                {isLoadingAvatars && (
+                                    <p className="mt-2 text-[10px] font-semibold text-gray-400">Loading avatar gallery...</p>
+                                )}
+                                <div className="mt-3 flex flex-col md:flex-row gap-2">
+                                    <input
+                                        type="url"
+                                        value={customAvatarUrl}
+                                        onChange={e => setCustomAvatarUrl(e.target.value)}
+                                        placeholder="Or paste your avatar URL"
+                                        className="flex-1 bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm font-semibold outline-none dark:text-white focus:border-indigo-500"
+                                    />
+                                    <button
+                                        onClick={() => {
+                                            if (!customAvatarUrl.trim()) return;
+                                            setAvatarUrl(customAvatarUrl.trim());
+                                        }}
+                                        className="px-4 py-3 bg-indigo-600 text-white text-xs font-black uppercase tracking-wider rounded-xl hover:bg-indigo-700 transition-colors"
+                                    >
+                                        Use URL
+                                    </button>
+                                </div>
                             </div>
 
                             <div>
                                 <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block">Voice</label>
-                                <div className="grid grid-cols-2 gap-3">
-                                    {VOICE_OPTIONS.map(v => (
+                                <p className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 mb-3">Gemini TTS voices available in free tier limits: {VOICE_OPTIONS.length}</p>
+                                <div className="flex flex-col md:flex-row gap-2 mb-3">
+                                    <input
+                                        type="text"
+                                        value={voiceSearch}
+                                        onChange={(e) => setVoiceSearch(e.target.value)}
+                                        placeholder="Search voice by name or style"
+                                        className="flex-1 bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm font-semibold outline-none dark:text-white focus:border-indigo-500"
+                                    />
+                                    {voiceSearch.trim() && (
                                         <button
-                                            key={v.value}
-                                            onClick={() => setVoice(v.value)}
-                                            className={`p-4 rounded-2xl border-2 transition-all flex items-center gap-3 ${
-                                                voice === v.value 
-                                                    ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/10' 
-                                                    : 'border-gray-200 dark:border-white/10 hover:border-indigo-300'
-                                            }`}
+                                            onClick={() => setVoiceSearch('')}
+                                            className="px-4 py-3 bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-200 text-xs font-black uppercase tracking-wider rounded-xl hover:bg-gray-200 dark:hover:bg-white/20 transition-colors"
                                         >
-                                            <span className="text-2xl">{v.demo}</span>
-                                            <span className="text-sm font-bold text-gray-900 dark:text-white">{v.label}</span>
+                                            Clear
                                         </button>
-                                    ))}
+                                    )}
                                 </div>
+                                {favoriteVoices.length > 0 && (
+                                    <div className="mb-3">
+                                        <p className="text-[10px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-widest mb-2">Favorites</p>
+                                        <div className="flex flex-wrap gap-2">
+                                            {favoriteVoices.map((fav) => (
+                                                <button
+                                                    key={`fav-${fav}`}
+                                                    onClick={() => setVoice(fav)}
+                                                    className={`px-3 py-2 rounded-xl border text-xs font-black transition-colors ${
+                                                        voice === fav
+                                                            ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300'
+                                                            : 'border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/20'
+                                                    }`}
+                                                >
+                                                    {fav}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[280px] overflow-y-auto pr-1">
+                                    {filteredVoiceOptions.map(v => {
+                                        const isFavorite = favoriteVoices.includes(v.value);
+                                        return (
+                                            <div
+                                                key={v.value}
+                                                role="button"
+                                                tabIndex={0}
+                                                onClick={() => setVoice(v.value)}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === 'Enter' || e.key === ' ') {
+                                                        e.preventDefault();
+                                                        setVoice(v.value);
+                                                    }
+                                                }}
+                                                className={`p-4 rounded-2xl border-2 transition-all flex items-center gap-3 cursor-pointer ${
+                                                    voice === v.value
+                                                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/10'
+                                                        : 'border-gray-200 dark:border-white/10 hover:border-indigo-300'
+                                                }`}
+                                            >
+                                                <span className="text-2xl">{v.demo}</span>
+                                                <div className="flex-1 min-w-0">
+                                                    <span className="text-xs font-bold text-gray-900 dark:text-white block truncate">{v.label}</span>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        toggleFavoriteVoice(v.value);
+                                                    }}
+                                                    className={`text-lg leading-none transition-colors ${
+                                                        isFavorite ? 'text-amber-500' : 'text-gray-300 hover:text-amber-400'
+                                                    }`}
+                                                    aria-label={isFavorite ? `Remove ${v.value} from favorites` : `Add ${v.value} to favorites`}
+                                                >
+                                                    {isFavorite ? '★' : '☆'}
+                                                </button>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                                {filteredVoiceOptions.length === 0 && (
+                                    <p className="mt-3 text-[10px] font-semibold text-gray-500 dark:text-gray-400">No voices matched your search.</p>
+                                )}
+                                <p className="mt-3 text-[10px] font-semibold text-gray-500 dark:text-gray-400">Tip: star voices to pin them on top for faster setup.</p>
                             </div>
                         </div>
                     )}
@@ -385,7 +568,13 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
 
                             <div className="bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-950/20 dark:to-purple-950/20 border border-indigo-100 dark:border-indigo-500/20 rounded-3xl p-8">
                                 <div className="flex items-start gap-6">
-                                    <img src={avatarUrl} alt="Avatar" className="w-24 h-24 rounded-2xl shadow-xl border-4 border-white dark:border-white/10" />
+                                    {avatarUrl ? (
+                                        <img src={avatarUrl} alt="Avatar" className="w-24 h-24 rounded-2xl shadow-xl border-4 border-white dark:border-white/10 object-cover" />
+                                    ) : (
+                                        <div className="w-24 h-24 rounded-2xl shadow-xl border-4 border-white dark:border-white/10 bg-indigo-100 dark:bg-indigo-500/20 flex items-center justify-center">
+                                            <BotIcon className="w-10 h-10 text-indigo-600 dark:text-indigo-300" />
+                                        </div>
+                                    )}
                                     <div className="flex-1">
                                         <h4 className="text-2xl font-black text-gray-900 dark:text-white mb-1">{name || 'New Assistant'}</h4>
                                         <p className="text-sm text-gray-500 dark:text-gray-400 font-bold mb-4">{selectedRole?.label} • {VOICE_OPTIONS.find(v => v.value === voice)?.label}</p>
@@ -422,7 +611,7 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
                 </div>
 
                 {/* Footer */}
-                <div className="px-8 py-6 border-t border-gray-100 dark:border-white/10 flex items-center justify-between bg-gray-50 dark:bg-white/[0.02]">
+                <div className="px-5 md:px-8 py-4 md:py-6 border-t border-gray-100 dark:border-white/10 flex items-center justify-between bg-gray-50 dark:bg-white/[0.02]">
                     <button 
                         onClick={handleBack}
                         disabled={step === 1}

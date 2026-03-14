@@ -526,14 +526,31 @@ export class ChannelKeyManager {
   static async saveVoiceSettings(
     workspaceId: string,
     voiceProvider: VoiceProvider,
-    credentials: VoiceCredentials,
+    credentials?: VoiceCredentials,
     voiceSettings?: VoiceSettings['voice_settings'],
     greetingMessage?: string,
     systemPrompt?: string
   ): Promise<{ success: boolean; error?: string }> {
     try {
       const supabase = getSupabase();
-      const credentialsEncrypted = this.encrypt(JSON.stringify(credentials));
+      let credentialsEncrypted: string | null = null;
+
+      if (credentials) {
+        credentialsEncrypted = this.encrypt(JSON.stringify(credentials));
+      } else {
+        const { data: existingConfig } = await supabase
+          .from('workspace_voice_settings')
+          .select('voice_credentials_encrypted')
+          .eq('workspace_id', workspaceId)
+          .eq('voice_provider', voiceProvider)
+          .single();
+
+        credentialsEncrypted = existingConfig?.voice_credentials_encrypted || null;
+      }
+
+      if (!credentialsEncrypted) {
+        return { success: false, error: 'Voice credentials are required for first-time setup' };
+      }
 
       const { error } = await supabase
         .from('workspace_voice_settings')

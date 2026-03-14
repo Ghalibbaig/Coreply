@@ -7,9 +7,8 @@ import { CloseIcon } from '../../icons/CloseIcon';
 import { supabase } from '../../../lib/supabase';
 import ChannelsConfigTab from '../settings/ChannelsConfigTab';
 import LLMConfigTab from '../settings/LLMConfigTab';
-import VoiceSettingsTab from '../settings/VoiceSettingsTab';
 
-type SettingsView = 'team' | 'channels' | 'llm' | 'voice';
+type SettingsView = 'team' | 'channels' | 'llm';
 
 const getRoleColor = (role: 'Admin' | 'Editor' | 'Viewer' | 'Pending') => {
     switch (role) {
@@ -24,7 +23,7 @@ const getRoleColor = (role: 'Admin' | 'Editor' | 'Viewer' | 'Pending') => {
 interface SettingsTabProps {
     showToast: (message: string) => void;
     workspaceId?: string;
-    initialView?: 'team' | 'channels' | 'llm' | 'voice';
+    initialView?: 'team' | 'channels' | 'llm';
     onViewChange?: (view: SettingsView) => void;
 }
 
@@ -250,16 +249,6 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                     >
                         🧠 LLM Models
                     </button>
-                    <button
-                        onClick={() => handleViewChange('voice')}
-                        className={`px-4 py-3 font-medium text-sm whitespace-nowrap border-b-2 transition ${
-                            activeView === 'voice'
-                                ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
-                                : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
-                        }`}
-                    >
-                        ☎️ Voice
-                    </button>
                 </div>
             </div>
 
@@ -358,14 +347,6 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                 {/* LLM Models Tab */}
                 {activeView === 'llm' && (
                     <LLMConfigTab 
-                        workspaceId={workspaceId} 
-                        showToast={showToast}
-                    />
-                )}
-
-                {/* Voice Settings Tab */}
-                {activeView === 'voice' && (
-                    <VoiceSettingsTab 
                         workspaceId={workspaceId} 
                         showToast={showToast}
                     />

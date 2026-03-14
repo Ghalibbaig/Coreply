@@ -11,6 +11,7 @@ import { CloseIcon } from '../icons/CloseIcon';
 import { TrashIcon } from '../icons/TrashIcon';
 import { AlertTriangleIcon } from '../icons/AlertTriangleIcon';
 import { DEFAULT_CONFIG } from '../../data/mock';
+import { setActiveWorkspaceId as persistActiveWorkspaceId } from '../../lib/workspaceContext';
 
 import OnboardingWizard, { OnboardingData } from '../OnboardingWizard';
 import AgentCreationWizard, { AgentCreationData } from '../AgentCreationWizard';
@@ -81,6 +82,10 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
     const notifiedMessageIdsRef = useRef<Set<string>>(new Set());
     const [inboxUnreadCount, setInboxUnreadCount] = useState(0);
     const [soundEnabled, setSoundEnabled] = useState<boolean>(() => localStorage.getItem('notif_sound') !== 'false');
+
+    useEffect(() => {
+        persistActiveWorkspaceId(selectedWorkspaceId);
+    }, [selectedWorkspaceId]);
 
     const toggleSound = () => {
         const next = !soundEnabled;
@@ -522,6 +527,13 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         setSelectedAgentId(null);
     };
 
+    const handleWorkspaceLocalUpdate = (updates: Partial<Workspace>) => {
+        if (!selectedWorkspaceId) return;
+        setWorkspaces(prev => prev.map(ws => (
+            ws.id === selectedWorkspaceId ? { ...ws, ...updates } : ws
+        )));
+    };
+
     const renderMainContent = () => {
         if (workspaceScreen === 'builder' && selectedAgentId && selectedWorkspaceId) {
             const agent = workspaces.find(w => w.id === selectedWorkspaceId)?.agents?.find(a => a.id === selectedAgentId);
@@ -543,7 +555,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                 onOpenAgent={(id) => { setSelectedAgentId(id); setWorkspaceScreen('builder'); }} 
                 onNewAgent={() => handleShowAgentWizard(ws.id)} 
                 onBack={() => { setWorkspaceScreen('list'); setIsWorkspaceInboxActive(false); }} 
-                onUpdateWorkspace={() => {}} 
+                onUpdateWorkspace={handleWorkspaceLocalUpdate} 
                 onDeleteAgent={(id) => setAgentToDelete(id)} 
                 onRenameAgent={handleRenameAgent} 
                 onUpdateGlobalPlan={() => {}} 

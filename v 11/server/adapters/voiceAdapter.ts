@@ -15,6 +15,7 @@ export interface VoiceCallConfig {
   from?: string;
   greeting?: string;
   systemPrompt?: string;
+  agentId?: string;
   maxDuration?: number; // minutes
   enableRecording?: boolean;
   enableTranscription?: boolean;
@@ -33,6 +34,12 @@ export interface CallTranscript {
   text: string;
   timestamp: string;
   confidence?: number;
+}
+
+interface AgentVoiceContext {
+  greeting?: string;
+  systemPrompt?: string;
+  ttsVoice?: string;
 }
 
 export class VoiceCallingAdapter {
@@ -93,7 +100,7 @@ export class VoiceCallingAdapter {
       const url = `https://api.twilio.com/2010-04-01/Accounts/${credentials.account_sid}/Calls.json`;
 
       // Build TwiML URL for AI voice interaction
-      const twimlUrl = `${process.env.BASE_URL}/api/voice/twiml/${config.workspaceId}`;
+      const twimlUrl = `${process.env.BASE_URL}/api/voice/twiml/${config.workspaceId}${config.agentId ? `?agent_id=${encodeURIComponent(config.agentId)}` : ''}`;
 
       const formData = new URLSearchParams();
       formData.append('To', config.to);
@@ -136,6 +143,7 @@ export class VoiceCallingAdapter {
         .from('voice_call_logs')
         .insert({
           workspace_id: config.workspaceId,
+          agent_id: config.agentId || null,
           call_sid: result.sid,
           from_number: config.from || credentials.phone_numbers[0],
           to_number: config.to,
@@ -159,33 +167,132 @@ export class VoiceCallingAdapter {
     }
   }
 
+  private static mapPrebuiltVoiceToTwilioPolly(voiceName?: string): string {
+    const normalized = String(voiceName || '').trim().toLowerCase();
+    const voiceMap: Record<string, string> = {
+      zephyr: 'Polly.Joanna',
+      puck: 'Polly.Matthew',
+      charon: 'Polly.Brian',
+      kore: 'Polly.Emma',
+      fenrir: 'Polly.Joey',
+      leda: 'Polly.Kendra',
+      orus: 'Polly.Matthew',
+      aoede: 'Polly.Amy',
+      callirrhoe: 'Polly.Emma',
+      autonoe: 'Polly.Joanna',
+      enceladus: 'Polly.Kimberly',
+      iapetus: 'Polly.Brian',
+      umbriel: 'Polly.Amy',
+      algieba: 'Polly.Emma',
+      despina: 'Polly.Kendra',
+      erinome: 'Polly.Joanna',
+      algenib: 'Polly.Matthew',
+      rasalgethi: 'Polly.Brian',
+      laomedeia: 'Polly.Joey',
+      achernar: 'Polly.Amy',
+      alnilam: 'Polly.Matthew',
+      schedar: 'Polly.Joanna',
+      gacrux: 'Polly.Brian',
+      pulcherrima: 'Polly.Emma',
+      achird: 'Polly.Joanna',
+      zubenelgenubi: 'Polly.Kevin',
+      vindemiatrix: 'Polly.Amy',
+      sadachbia: 'Polly.Kendra',
+      sadaltager: 'Polly.Matthew',
+      sulafat: 'Polly.Joanna',
+    };
+
+    return voiceMap[normalized] || 'Polly.Joanna';
+  }
+
+  private static async getAgentVoiceContext(workspaceId: string, agentId?: string): Promise<AgentVoiceContext | null> {
+    if (!agentId) {
+      return null;
+    }
+
+    try {
+      const { data: agent } = await supabase
+        .from('agents')
+        .select('id, name, config, workspace_id')
+        .eq('id', agentId)
+        .eq('workspace_id', workspaceId)
+        .single();
+
+      if (!agent) {
+        return null;
+      }
+
+      const agentConfig = (agent as any).config || {};
+      const voiceConfig = agentConfig.integrationConfig?.voice || {};
+
+      return {
+        greeting: voiceConfig.incomingGreeting || agentConfig.welcomeMessage || `Hello, this is ${agent.name}. How can I help you today?`,
+        systemPrompt: voiceConfig.systemPrompt || agentConfig.systemPrompt,
+        ttsVoice: this.mapPrebuiltVoiceToTwilioPolly(agentConfig.voice || voiceConfig.voice),
+      };
+    } catch (error) {
+      console.error('Error loading agent voice context:', error);
+      return null;
+    }
+  }
+
+  private static async getAssignedInboundAgentId(workspaceId: string): Promise<string | undefined> {
+    try {
+      const { data: agents } = await supabase
+        .from('agents')
+        .select('id, status, config')
+        .eq('workspace_id', workspaceId);
+
+      if (!agents || agents.length === 0) {
+        return undefined;
+      }
+
+      const voiceAgents = agents.filter((agent: any) => Array.isArray(agent.config?.activeIntegrations) && agent.config.activeIntegrations.includes('voice'));
+      const liveVoiceAgent = voiceAgents.find((agent: any) => String(agent.status).toLowerCase() === 'live');
+
+      return liveVoiceAgent?.id || voiceAgents[0]?.id;
+    } catch (error) {
+      console.error('Error resolving inbound voice agent:', error);
+      return undefined;
+    }
+  }
+
   // ============================================================================
   // GENERATE TWIML FOR AI CONVERSATION
   // ============================================================================
 
-  static async generateTwiML(workspaceId: string, callSid: string): Promise<string> {
+  static async generateTwiML(workspaceId: string, callSid: string, agentId?: string): Promise<string> {
     try {
       // Get voice settings
       const voiceSettings = await ChannelKeyManager.getVoiceSettings(workspaceId);
-      const greeting = voiceSettings?.greeting_message || 
+      const voiceSettingsMeta = (voiceSettings?.voice_settings || {}) as Record<string, unknown>;
+      const defaultOutboundAgentId = typeof voiceSettingsMeta.default_outbound_agent_id === 'string'
+        ? voiceSettingsMeta.default_outbound_agent_id
+        : undefined;
+      const inboundAgentId = await this.getAssignedInboundAgentId(workspaceId);
+      const resolvedAgentId = agentId || inboundAgentId || defaultOutboundAgentId;
+      const agentContext = await this.getAgentVoiceContext(workspaceId, resolvedAgentId);
+      const greeting = agentContext?.greeting || voiceSettings?.greeting_message || 
         'Hello! Thanks for calling. How can I help you today?';
+      const sayVoice = agentContext?.ttsVoice || String(voiceSettingsMeta.tts_voice || 'Polly.Joanna');
+      const query = resolvedAgentId ? `?agent_id=${encodeURIComponent(String(resolvedAgentId))}` : '';
 
       // TwiML response with AI-powered speech recognition
       const twiml = `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Say voice="Polly.Joanna">${greeting}</Say>
+  <Say voice="${sayVoice}">${this.escapeXml(greeting)}</Say>
   <Gather
     input="speech"
-    action="${process.env.BASE_URL}/api/voice/respond/${workspaceId}/${callSid}"
+    action="${process.env.BASE_URL}/api/voice/respond/${workspaceId}/${callSid}${query}"
     method="POST"
     speechTimeout="3"
     speechModel="phone_call"
     enhanced="true"
     language="en-US"
   >
-    <Say voice="Polly.Joanna">Please speak after the tone.</Say>
+    <Say voice="${sayVoice}">Please speak after the tone.</Say>
   </Gather>
-  <Say voice="Polly.Joanna">I didn't hear anything. Goodbye!</Say>
+  <Say voice="${sayVoice}">I didn't hear anything. Goodbye!</Say>
 </Response>`;
 
       return twiml;
@@ -207,7 +314,8 @@ export class VoiceCallingAdapter {
     workspaceId: string,
     callSid: string,
     speechResult: string,
-    confidence: number
+    confidence: number,
+    agentId?: string
   ): Promise<string> {
     try {
       // Get call log for this call
@@ -239,8 +347,17 @@ export class VoiceCallingAdapter {
 
       // Get AI configuration
       const voiceSettings = await ChannelKeyManager.getVoiceSettings(workspaceId);
-      const systemPrompt = voiceSettings?.system_prompt ||
+      const voiceSettingsMeta = (voiceSettings?.voice_settings || {}) as Record<string, unknown>;
+      const defaultOutboundAgentId = typeof voiceSettingsMeta.default_outbound_agent_id === 'string'
+        ? voiceSettingsMeta.default_outbound_agent_id
+        : undefined;
+      const inboundAgentId = await this.getAssignedInboundAgentId(workspaceId);
+      const resolvedAgentId = agentId || inboundAgentId || defaultOutboundAgentId;
+      const agentContext = await this.getAgentVoiceContext(workspaceId, resolvedAgentId);
+      const systemPrompt = agentContext?.systemPrompt || voiceSettings?.system_prompt ||
         'You are a helpful phone assistant. Keep responses brief and conversational since this is a voice call. Avoid long explanations.';
+      const sayVoice = agentContext?.ttsVoice || String(voiceSettingsMeta.tts_voice || 'Polly.Joanna');
+      const query = resolvedAgentId ? `?agent_id=${encodeURIComponent(String(resolvedAgentId))}` : '';
 
       // Generate AI response
       const aiResponse = await UniversalLLMAdapter.chat(
@@ -262,19 +379,19 @@ export class VoiceCallingAdapter {
       // Generate TwiML response
       const twiml = `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Say voice="Polly.Joanna">${this.escapeXml(aiResponse.content)}</Say>
+  <Say voice="${sayVoice}">${this.escapeXml(aiResponse.content)}</Say>
   <Gather
     input="speech"
-    action="${process.env.BASE_URL}/api/voice/respond/${workspaceId}/${callSid}"
+    action="${process.env.BASE_URL}/api/voice/respond/${workspaceId}/${callSid}${query}"
     method="POST"
     speechTimeout="3"
     speechModel="phone_call"
     enhanced="true"
     language="en-US"
   >
-    <Say voice="Polly.Joanna">Is there anything else I can help you with?</Say>
+    <Say voice="${sayVoice}">Is there anything else I can help you with?</Say>
   </Gather>
-  <Say voice="Polly.Joanna">Thank you for calling. Goodbye!</Say>
+  <Say voice="${sayVoice}">Thank you for calling. Goodbye!</Say>
   <Hangup/>
 </Response>`;
 
@@ -367,8 +484,113 @@ export class VoiceCallingAdapter {
           sentiment_score: Math.max(-1, Math.min(1, sentimentScore))
         })
         .eq('call_sid', callSid);
+
+      await this.syncOutboundLeadOutcome(callSid, workspaceId, callLog, summary.content, sentimentScore);
     } catch (error) {
       console.error('Error generating call summary:', error);
+    }
+  }
+
+  private static detectLeadOutcome(transcript: string, summary: string) {
+    const full = `${transcript || ''}\n${summary || ''}`.toLowerCase();
+    const isBooked = /(booked|appointment|schedule|meeting confirmed)/.test(full);
+    const doNotCall = /(do not call|don't call|stop calling|unsubscribe)/.test(full);
+    const notInterested = /(not interested|no thanks|no longer interested)/.test(full);
+
+    if (doNotCall) return { stage: 'do_not_call', doNotCall: true };
+    if (isBooked) return { stage: 'booked', doNotCall: false };
+    if (notInterested) return { stage: 'not_interested', doNotCall: false };
+    return { stage: 'connected', doNotCall: false };
+  }
+
+  private static async postIntegrationWebhook(url: string | undefined, payload: Record<string, unknown>) {
+    if (!url) {
+      return;
+    }
+
+    try {
+      await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+    } catch (error) {
+      console.error('Integration webhook dispatch failed:', error);
+    }
+  }
+
+  private static async syncOutboundLeadOutcome(
+    callSid: string,
+    workspaceId: string,
+    callLog: any,
+    summary: string,
+    sentimentScore: number
+  ) {
+    try {
+      if (!callLog?.campaign_id || !callLog?.lead_id) {
+        return;
+      }
+
+      const outcome = this.detectLeadOutcome(String(callLog.transcript || ''), summary);
+      const now = new Date().toISOString();
+
+      const { data: lead } = await supabase
+        .from('outbound_campaign_leads')
+        .update({
+          stage: outcome.stage,
+          do_not_call: outcome.doNotCall,
+          last_call_status: String(callLog.status || 'completed'),
+          updated_at: now,
+        })
+        .eq('workspace_id', workspaceId)
+        .eq('id', callLog.lead_id)
+        .select('*')
+        .maybeSingle();
+
+      const { data: campaign } = await supabase
+        .from('outbound_voice_campaigns')
+        .select('*')
+        .eq('workspace_id', workspaceId)
+        .eq('id', callLog.campaign_id)
+        .maybeSingle();
+
+      if (!campaign) {
+        return;
+      }
+
+      const metadata = (campaign.metadata || {}) as Record<string, any>;
+      const webhooks = (metadata.integration_webhooks || {}) as Record<string, string>;
+
+      const payload = {
+        event: 'outbound_call_completed',
+        workspace_id: workspaceId,
+        campaign_id: campaign.id,
+        lead_id: callLog.lead_id,
+        call_sid: callSid,
+        status: callLog.status || 'completed',
+        outcome_stage: outcome.stage,
+        do_not_call: outcome.doNotCall,
+        sentiment_score: Math.max(-1, Math.min(1, Number(sentimentScore || 0))),
+        summary,
+        transcript: callLog.transcript || '',
+        lead,
+        campaign_name: campaign.name,
+        created_at: now,
+      };
+
+      if (campaign.crm_sync_enabled) {
+        await this.postIntegrationWebhook(webhooks.crm, { ...payload, target: 'crm' });
+      }
+
+      if (campaign.form_capture_enabled) {
+        await this.postIntegrationWebhook(webhooks.form, { ...payload, target: 'form' });
+      }
+
+      if (campaign.booking_enabled && outcome.stage === 'booked') {
+        await this.postIntegrationWebhook(webhooks.calendar, { ...payload, target: 'calendar' });
+      }
+    } catch (error) {
+      console.error('Error syncing outbound lead outcome:', error);
     }
   }
 
