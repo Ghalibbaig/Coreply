@@ -5,6 +5,7 @@
  *  - Single write: inbox_conversations + inbox_messages only (no legacy dual-write)
  *  - Actual token counts forwarded to logUsage cost_credits
  */
+import crypto from 'node:crypto';
 import { getSupabase } from '../lib/supabase.js';
 import { logUsage, type UsageLog } from './usageTracking.js';
 import { UniversalLLMAdapter, LLMMessage } from '../adapters/llmAdapter.js';
@@ -93,7 +94,7 @@ export async function routeIncomingMessage(
     const agentConfig = agent.config || {};
     const systemPrompt = agentConfig.systemPrompt || 'You are a helpful assistant responding via messaging.';
 
-    // ── Step 2: Upsert contact ─────────────────────────────────────────────────
+    // ── Step 2: Upsert contact (phone_or_id + provider columns added via migration) ──
     let contactId: string | undefined;
     const { data: contact } = await supabase
       .from('contacts')
@@ -108,16 +109,35 @@ export async function routeIncomingMessage(
     } else {
       const { data: newContact, error: createError } = await supabase
         .from('contacts')
-        .insert([{ workspace_id: workspaceId, phone_or_id: senderPhone, provider: providerAlias, created_at: new Date().toISOString() }])
+        .insert([{
+          workspace_id: workspaceId,
+          phone_or_id: senderPhone,
+          phone: senderPhone,        // populate human-readable phone for UI display
+          name: senderPhone,         // default display name until enriched
+          provider: providerAlias,
+          created_at: new Date().toISOString(),
+        }])
         .select('id')
         .single();
       if (!createError) contactId = newContact?.id;
     }
 
-    // ── Step 3: Load last 10 messages from Unified Inbox as history ────────────
-    const inboxConvId = `${providerAlias}_${senderPhone.replace(/[^\w]/g, '_')}_${workspaceId}`;
+    // ── Step 3: Resolve or create conversation ID (must be a valid UUID) ────────
+    // Look up existing conversation by workspace + phone + channel using the unique index
+    // added via migration. Fall back to a fresh UUID for new conversations.
     const now = new Date().toISOString();
 
+    const { data: existingConv } = await supabase
+      .from('inbox_conversations')
+      .select('id')
+      .eq('workspace_id', workspaceId)
+      .eq('phone', senderPhone)
+      .eq('channel', providerAlias)
+      .maybeSingle();
+
+    const inboxConvId: string = existingConv?.id ?? crypto.randomUUID();
+
+    // ── Step 4: Load last 10 messages as conversation history ─────────────────
     const { data: historyRows } = await supabase
       .from('inbox_messages')
       .select('role, content')

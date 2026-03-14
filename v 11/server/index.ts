@@ -29,11 +29,21 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 const NODE_ENV = process.env.NODE_ENV || 'development';
 
-// Fail fast for LLM key encryption setup in non-test environments.
+// Fail fast for encryption key setup in non-test environments.
 if (NODE_ENV !== 'test') {
   const llmKey = process.env.LLM_KEY_ENCRYPTION_SECRET || '';
   if (llmKey && llmKey.length !== 64) {
     throw new Error('LLM_KEY_ENCRYPTION_SECRET must be 64 hex characters (32 bytes).');
+  }
+
+  const channelKey = process.env.CHANNEL_KEY_ENCRYPTION_SECRET || '';
+  if (!channelKey) {
+    throw new Error(
+      'CHANNEL_KEY_ENCRYPTION_SECRET is required. Generate with: openssl rand -hex 32'
+    );
+  }
+  if (channelKey.length !== 64) {
+    throw new Error('CHANNEL_KEY_ENCRYPTION_SECRET must be 64 hex characters (32 bytes).');
   }
 }
 

@@ -598,6 +598,18 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                 return <ProfileScreen showToast={showToast} userProfile={{name: dashboardUser.name, avatar: dashboardUser.avatar}} setUserProfile={() => {}} />;
             case 'settings':
                 return <SettingsScreen showToast={showToast} themeMode={themeMode} setThemeMode={setThemeMode} user={dashboardUser} onUpdatePlan={() => {}} />;
+            case 'affiliate':
+                return (
+                    <div className="flex flex-col items-center justify-center h-full p-12 text-center">
+                        <div className="w-20 h-20 bg-indigo-100 dark:bg-indigo-900/30 rounded-3xl flex items-center justify-center mb-6">
+                            <span className="text-4xl">🤝</span>
+                        </div>
+                        <h2 className="text-2xl font-black text-gray-900 dark:text-white mb-3">Affiliate Program</h2>
+                        <p className="text-gray-500 dark:text-gray-400 max-w-sm text-sm leading-relaxed">
+                            Earn commission by referring new customers to Coreply. The affiliate portal is coming soon — check back shortly.
+                        </p>
+                    </div>
+                );
             case 'workspaces':
             default:
                 return workspaceScreen === 'create'
