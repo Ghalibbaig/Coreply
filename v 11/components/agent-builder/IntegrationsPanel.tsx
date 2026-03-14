@@ -13,6 +13,7 @@ import { supabase } from '../../lib/supabase';
 
 interface IntegrationsPanelProps {
     showToast: (message: string) => void;
+    workspaceId?: string;
 }
 
 interface IntegrationField {
@@ -189,7 +190,7 @@ const AVAILABLE_INTEGRATIONS: IntegrationDefinition[] = [
     },
 ];
 
-const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast }) => {
+const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast, workspaceId }) => {
     const { config, setConfig } = useConfig();
     const [selectedIntegration, setSelectedIntegration] = useState<IntegrationDefinition | null>(null);
     const [formValues, setFormValues] = useState<Record<string, string>>({});
@@ -250,6 +251,7 @@ const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast }) => {
                         method: 'DELETE',
                         headers: {
                             Authorization: `Bearer ${session.access_token}`,
+                            ...(workspaceId ? { 'x-workspace-id': workspaceId } : {}),
                         },
                     }).catch((err) => console.warn('Failed to remove backend channel config:', err));
                 });
@@ -279,7 +281,23 @@ const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast }) => {
                 return;
             }
 
-            const popupUrl = `/api/channels/oauth/meta/start?provider=${provider}&token=${encodeURIComponent(token)}`;
+            const wsId = workspaceId || null;
+            const bootstrapResponse = await fetch('/api/channels/oauth/meta/start', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                    ...(wsId ? { 'x-workspace-id': wsId } : {}),
+                },
+                body: JSON.stringify({ provider, ...(wsId ? { workspace_id: wsId } : {}) }),
+            });
+
+            const bootstrapPayload = await bootstrapResponse.json().catch(() => ({}));
+            if (!bootstrapResponse.ok || !bootstrapPayload.auth_url) {
+                throw new Error(bootstrapPayload.error || 'Failed to initialize Meta OAuth');
+            }
+
+            const popupUrl = String(bootstrapPayload.auth_url);
             const width = 640;
             const height = 760;
             const left = Math.max(0, Math.round((window.screen.width - width) / 2));
@@ -312,6 +330,7 @@ const handleConfirmConnection = async (e: React.FormEvent) => {
                     headers: {
                         'Content-Type': 'application/json',
                         Authorization: `Bearer ${session.access_token}`,
+                        ...(workspaceId ? { 'x-workspace-id': workspaceId } : {}),
                     },
                     body: JSON.stringify({
                         channel_type: channelType,

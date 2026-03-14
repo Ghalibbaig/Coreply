@@ -310,19 +310,14 @@ router.post('/send', verifyAuth, async (req: Request, res: Response) => {
 // META OAUTH QUICK CONNECT (FACEBOOK / INSTAGRAM)
 // ============================================================================
 
-router.get('/oauth/meta/start', async (req: Request, res: Response) => {
+router.post('/oauth/meta/start', verifyAuth, async (req: Request, res: Response) => {
   try {
     cleanupMetaOAuthState();
 
-    const provider = req.query.provider as MetaProvider;
-    const token = req.query.token as string;
+    const provider = req.body?.provider as MetaProvider;
 
     if (!provider || !['facebook', 'instagram'].includes(provider)) {
       return res.status(400).json({ error: 'Invalid provider' });
-    }
-
-    if (!token) {
-      return res.status(401).json({ error: 'Missing token' });
     }
 
     const appId = process.env.META_APP_ID;
@@ -334,19 +329,21 @@ router.get('/oauth/meta/start', async (req: Request, res: Response) => {
     }
 
     const sb = getSupabase();
-    const { data: userData, error: userErr } = await sb.auth.getUser(token);
-    if (userErr || !userData.user) {
-      return res.status(401).json({ error: 'Invalid or expired token' });
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ error: 'Missing authenticated user' });
     }
 
-    const requestedWorkspaceId = req.query.workspace_id as string | undefined;
+    const requestedWorkspaceId = typeof req.body?.workspace_id === 'string'
+      ? req.body.workspace_id
+      : undefined;
     let workspaceId = requestedWorkspaceId || '';
 
     if (requestedWorkspaceId) {
       const { data: membership, error: memberErr } = await sb
         .from('workspace_members')
         .select('workspace_id')
-        .eq('user_id', userData.user.id)
+        .eq('user_id', userId)
         .eq('workspace_id', requestedWorkspaceId)
         .maybeSingle();
 
@@ -358,7 +355,7 @@ router.get('/oauth/meta/start', async (req: Request, res: Response) => {
       const { data: membership, error: memberErr } = await sb
         .from('workspace_members')
         .select('workspace_id')
-        .eq('user_id', userData.user.id)
+        .eq('user_id', userId)
         .limit(1)
         .maybeSingle();
 
@@ -370,7 +367,7 @@ router.get('/oauth/meta/start', async (req: Request, res: Response) => {
 
     const state = crypto.randomBytes(24).toString('hex');
     metaOAuthState.set(state, {
-      userId: userData.user.id,
+      userId,
       workspaceId,
       provider,
       createdAt: Date.now(),
@@ -389,7 +386,8 @@ router.get('/oauth/meta/start', async (req: Request, res: Response) => {
       scope: scopes,
     });
 
-    return res.redirect(`https://www.facebook.com/v18.0/dialog/oauth?${params.toString()}`);
+    const auth_url = `https://www.facebook.com/v18.0/dialog/oauth?${params.toString()}`;
+    return res.json({ auth_url });
   } catch (error) {
     console.error('Meta OAuth start error:', error);
     return res.status(500).json({ error: 'Failed to start Meta OAuth' });

@@ -1,4 +1,6 @@
 import express, { Request, Response, Router } from 'express';
+import crypto from 'node:crypto';
+import { validateRequest as validateTwilioRequest } from 'twilio';
 import { ChannelKeyManager } from '../services/channelKeyManager.js';
 import { supabase } from '../lib/supabase.js';
 import { queueWebhookMessage } from '../services/messageRouting.js';
@@ -8,6 +10,55 @@ const router: Router = express.Router();
 function buildWebhookUrl(req: Request, workspaceId: string, channelType: string, token: string): string {
   const baseUrl = process.env.BASE_URL || `${req.protocol}://${req.get('host')}`;
   return `${baseUrl}/api/webhooks/${workspaceId}/${channelType}/${token}`;
+}
+
+function readHeader(req: Request, headerName: string): string {
+  const value = req.headers[headerName.toLowerCase()];
+  if (Array.isArray(value)) return String(value[0] || '');
+  return String(value || '');
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  const left = Buffer.from(String(a || ''), 'utf8');
+  const right = Buffer.from(String(b || ''), 'utf8');
+  if (left.length !== right.length) return false;
+  return crypto.timingSafeEqual(left, right);
+}
+
+function verifyProviderSignature(
+  req: Request,
+  channelType: string,
+  credentials: Record<string, any>,
+  webhookUrl: string
+): boolean {
+  // Twilio callbacks
+  if (channelType === 'whatsapp_twilio' || channelType === 'twilio_sms') {
+    const signature = readHeader(req, 'x-twilio-signature');
+    const authToken = String(credentials.auth_token || credentials.authToken || '');
+    if (!signature || !authToken) return false;
+    return validateTwilioRequest(authToken, signature, webhookUrl, req.body as Record<string, string>);
+  }
+
+  // Telegram optional secret header validation
+  if (channelType === 'telegram_bot') {
+    const configuredSecret = String(
+      credentials.webhookSecret || credentials.webhook_secret || credentials.secret_token || ''
+    );
+    if (!configuredSecret) return true;
+    const incomingSecret = readHeader(req, 'x-telegram-bot-api-secret-token');
+    return timingSafeEqual(incomingSecret, configuredSecret);
+  }
+
+  // Generic token header validation (for custom integrations that provide a shared secret)
+  const sharedSecret = String(
+    credentials.webhook_secret || credentials.webhookSecret || credentials.signature_secret || ''
+  );
+  if (!sharedSecret) {
+    return true;
+  }
+
+  const incoming = readHeader(req, 'x-webhook-token') || readHeader(req, 'x-signature-token');
+  return timingSafeEqual(incoming, sharedSecret);
 }
 
 async function verifyWebhookTarget(req: Request, workspaceId: string, channelType: string, token: string) {
@@ -103,6 +154,17 @@ router.post('/:workspace_id/:channel_type/:token', async (req: Request, res: Res
     const verification = await verifyWebhookTarget(req, workspace_id, channel_type, token);
     if (!verification.ok) {
       return res.status(verification.code).send(verification.error);
+    }
+
+    const webhookUrl = buildWebhookUrl(req, workspace_id, channel_type, token);
+    const isSignatureValid = verifyProviderSignature(
+      req,
+      channel_type,
+      (verification.config.credentials || {}) as Record<string, any>,
+      webhookUrl
+    );
+    if (!isSignatureValid) {
+      return res.status(401).send('Invalid webhook signature');
     }
 
     // Acknowledge receipt immediately (required by providers)

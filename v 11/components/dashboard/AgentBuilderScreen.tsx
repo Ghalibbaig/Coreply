@@ -289,7 +289,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
     const renderMainContent = () => {
         switch (activeTab) {
             case 'train': return <TrainPanel onSave={handleSave} />;
-            case 'integrations': return <IntegrationsPanel showToast={showToast} />;
+            case 'integrations': return <IntegrationsPanel showToast={showToast} workspaceId={agent.workspaceId || agent.workspace_id} />;
             case 'publish': return <PublishPanel agent={agent} selectedChannel={selectedChannel === 'chat' ? 'web' : selectedChannel} showToast={showToast} />;
             case 'monitor': return <WorkflowMonitorPanel agentId={agent.id} workspaceId={agent.workspaceId || agent.workspace_id || ''} />;
             case 'build':
