@@ -150,7 +150,7 @@ export async function routeIncomingMessage(
       content: r.content,
     }));
 
-    // ── Step 4: Call workspace LLM (BYOK — any provider) ──────────────────────
+    // ── Step 5: Call workspace LLM (BYOK — any provider) ──────────────────────
     const messages: LLMMessage[] = [
       ...conversationHistory,
       { role: 'user', content: senderMessage },
@@ -160,7 +160,7 @@ export async function routeIncomingMessage(
     const aiText = aiResponse.content || 'Unable to generate response';
     const tokensUsed = aiResponse.usage?.totalTokens;
 
-    // ── Step 5: Single write to Unified Inbox ─────────────────────────────────
+    // ── Step 6: Single write to Unified Inbox ─────────────────────────────────
     const { data: inboxConv, error: inboxConvError } = await supabase
       .from('inbox_conversations')
       .upsert(
@@ -191,13 +191,13 @@ export async function routeIncomingMessage(
       ]);
     }
 
-    // ── Step 6: Send reply via channel provider ────────────────────────────────
+    // ── Step 7: Send reply via channel provider ────────────────────────────────
     const sendResult = await sendMessageViaProvider(workspaceId, providerAlias, senderPhone, aiText);
     if (!sendResult.success) {
       console.error(`Failed to send via ${providerAlias}:`, sendResult.error);
     }
 
-    // ── Step 7: Log usage with real token count ────────────────────────────────
+    // ── Step 8: Log usage with real token count ────────────────────────────────
     await logUsage({
       workspace_id: workspaceId,
       user_id: 'system',

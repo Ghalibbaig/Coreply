@@ -5,6 +5,30 @@ import { queueWebhookMessage } from '../services/messageRouting.js';
 
 const router: Router = express.Router();
 
+function buildWebhookUrl(req: Request, workspaceId: string, channelType: string, token: string): string {
+  const baseUrl = process.env.BASE_URL || `${req.protocol}://${req.get('host')}`;
+  return `${baseUrl}/api/webhooks/${workspaceId}/${channelType}/${token}`;
+}
+
+async function verifyWebhookTarget(req: Request, workspaceId: string, channelType: string, token: string) {
+  const webhookUrl = buildWebhookUrl(req, workspaceId, channelType, token);
+  const config = await ChannelKeyManager.getChannelConfigByWebhook(webhookUrl);
+
+  if (!config) {
+    return { ok: false as const, code: 404, error: 'Channel not found' };
+  }
+
+  const cfg: any = config;
+  if (cfg.workspace_id && cfg.workspace_id !== workspaceId) {
+    return { ok: false as const, code: 403, error: 'Workspace mismatch' };
+  }
+  if (cfg.channel_type && cfg.channel_type !== channelType) {
+    return { ok: false as const, code: 403, error: 'Channel mismatch' };
+  }
+
+  return { ok: true as const, config };
+}
+
 // ============================================================================
 // UNIFIED WEBHOOK HANDLER - Multi-Channel Incoming Messages
 // ============================================================================
@@ -18,20 +42,18 @@ const router: Router = express.Router();
  */
 router.get('/:workspace_id/:channel_type/:token', async (req: Request, res: Response) => {
   try {
-    const { workspace_id, channel_type, token } = req.params;
+    const workspace_id = String(req.params.workspace_id || '');
+    const channel_type = String(req.params.channel_type || '');
+    const token = String(req.params.token || '');
     const mode = req.query['hub.mode'];
     const verifyToken = req.query['hub.verify_token'];
     const challenge = req.query['hub.challenge'];
 
-    // Construct webhook URL
-    const webhookUrl = `${process.env.BASE_URL}/api/webhooks/${workspace_id}/${channel_type}/${token}`;
-    
-    // Get channel config to verify token
-    const config = await ChannelKeyManager.getChannelConfigByWebhook(webhookUrl);
-    
-    if (!config) {
-      return res.status(404).send('Channel not found');
+    const verification = await verifyWebhookTarget(req, workspace_id, channel_type, token);
+    if (!verification.ok) {
+      return res.status(verification.code).send(verification.error);
     }
+    const config = verification.config;
 
     // Verify webhook token
     if (mode === 'subscribe') {
@@ -72,8 +94,16 @@ router.get('/:workspace_id/:channel_type/:token', async (req: Request, res: Resp
  */
 router.post('/:workspace_id/:channel_type/:token', async (req: Request, res: Response) => {
   try {
-    const { workspace_id, channel_type, token } = req.params;
+    const workspace_id = String(req.params.workspace_id || '');
+    const channel_type = String(req.params.channel_type || '');
+    const token = String(req.params.token || '');
     const body = req.body;
+
+    // Enforce webhook URL token + channel/workspace match before accepting payload
+    const verification = await verifyWebhookTarget(req, workspace_id, channel_type, token);
+    if (!verification.ok) {
+      return res.status(verification.code).send(verification.error);
+    }
 
     // Acknowledge receipt immediately (required by providers)
     res.status(200).send('OK');

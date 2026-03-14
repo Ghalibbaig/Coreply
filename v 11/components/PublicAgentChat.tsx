@@ -31,12 +31,13 @@ const PublicAgentChat: React.FC<PublicAgentChatProps> = ({ agentId }) => {
                 // Fetch public agent details
                 const { data, error } = await supabase
                     .from('agents')
-                    .select('config, workspace_id')
+                    .select('config, workspace_id, status')
                     .eq('id', agentId)
+                    .in('status', ['Live', 'live'])
                     .single();
 
                 if (error) throw error;
-                if (!data) throw new Error("Agent not found");
+                if (!data) throw new Error("Agent not found or not published");
 
                 setConfig(data.config as ChatbotConfig);
                 setWorkspaceId(data.workspace_id);

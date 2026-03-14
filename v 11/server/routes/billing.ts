@@ -247,7 +247,8 @@ router.post(
         .eq('user_id', req.user?.id)
         .single();
 
-      if (!membership || membership.role !==  'owner') {
+      const role = String(membership?.role || '').toLowerCase();
+      if (!membership || (role !== 'owner' && role !== 'admin')) {
         return res.status(403).json({ error: 'Only workspace owner can upgrade' });
       }
 

@@ -1,3 +1,5 @@
+import twilio from 'twilio';
+
 /**
  * Twilio WhatsApp Integration Adapter
  * Handles sending/receiving WhatsApp messages via Twilio
@@ -35,7 +37,6 @@ export class TwilioWhatsAppAdapter {
   }> {
     try {
       // Using Twilio SDK (requires: npm install twilio)
-      const twilio = require('twilio');
       const client = twilio(this.config.accountSid, this.config.authToken);
 
       const body = message.mediaUrl
@@ -75,12 +76,11 @@ export class TwilioWhatsAppAdapter {
     url: string
   ): boolean {
     try {
-      const twilio = require('twilio');
       return twilio.validateRequest(
         this.config.authToken,
         signature,
         url,
-        body
+        body as any
       );
     } catch (error) {
       console.error('Signature verification failed:', error);
