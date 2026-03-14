@@ -20,6 +20,8 @@ import channelsRouter from './routes/channels.js';
 import voiceRouter from './routes/voice.js';
 import webhooksRouter from './routes/webhooks.js';
 import outboundRouter from './routes/outbound.js';
+import workspacesRouter from './routes/workspaces.js';
+import agentsRouter from './routes/agents.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
 import { errorHandler } from './middleware/validation.js';
 
@@ -81,7 +83,7 @@ app.use(cors({
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-workspace-id']
 }));
 
 // Stripe requires raw body for webhook signature verification
@@ -120,6 +122,8 @@ app.use('/api/llm', apiLimiter, llmRouter);
 app.use('/api/channels', apiLimiter, channelsRouter);
 app.use('/api/voice', apiLimiter, voiceRouter);
 app.use('/api/outbound', apiLimiter, outboundRouter);
+app.use('/api/workspaces', apiLimiter, workspacesRouter);
+app.use('/api/agents', apiLimiter, agentsRouter);
 
 // Webhook routes (no rate limiting for callbacks)
 app.use('/api/webhooks', webhooksRouter);

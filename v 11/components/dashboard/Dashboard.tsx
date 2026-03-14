@@ -93,6 +93,26 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         localStorage.setItem('notif_sound', next ? 'true' : 'false');
     };
 
+    const getAuthHeaders = useCallback(async (workspaceId?: string) => {
+        const { data: { session } } = await supabase.auth.getSession();
+        const token = session?.access_token;
+
+        if (!token) {
+            throw new Error('Authentication required. Please sign in again.');
+        }
+
+        const headers: Record<string, string> = {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+        };
+
+        if (workspaceId) {
+            headers['x-workspace-id'] = workspaceId;
+        }
+
+        return headers;
+    }, []);
+
     const playNotifSound = () => {
         try {
             const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
@@ -286,21 +306,25 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
 
         setIsSubmitting(true);
         try {
-            const { data: wsData, error: wsErr } = await supabase.from('workspaces').insert({
-                name,
-                accent_color: color,
-                logo_url: logo
-            }).select().single();
-            if (wsErr) throw wsErr;
-
-            const { error: memErr } = await supabase.from('workspace_members').insert({
-                workspace_id: wsData.id, user_id: user.id, role: 'Admin'
+            const headers = await getAuthHeaders();
+            const response = await fetch('/api/workspaces', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({
+                    name,
+                    accent_color: color,
+                    logo_url: logo,
+                }),
             });
-            if (memErr) throw memErr;
+            const payload = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                throw new Error(payload?.error || 'Failed to create workspace');
+            }
 
             showToast("Workspace Launched!");
             setWorkspaceScreen('list');
-            fetchDashboardData();
+            await fetchDashboardData();
         } catch (e: any) {
             console.error("Create Workspace Failed:", e);
             const msg = String(e?.message || 'Failed to create workspace');
@@ -400,15 +424,28 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                 config: agentConfig
             };
 
-            const { data, error } = await supabase.from('agents').insert(newAgentPayload).select().single();
-            
-            if (error) throw error;
+            const headers = await getAuthHeaders(workspaceId);
+            const response = await fetch('/api/agents', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify(newAgentPayload),
+            });
+            const payload = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                throw new Error(payload?.error || 'Failed to create agent');
+            }
+
+            const createdAgent = payload?.agent;
+            if (!createdAgent?.id) {
+                throw new Error('Agent created but response was invalid');
+            }
 
             showToast("Agent initialized successfully!");
             await fetchDashboardData();
 
             setSelectedWorkspaceId(workspaceId);
-            setSelectedAgentId(data.id);
+            setSelectedAgentId(createdAgent.id);
             setWorkspaceScreen('builder');
             
         } catch(err: any) {
@@ -423,14 +460,24 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         if (!editingWorkspace || !editedWorkspaceName.trim()) return;
         setIsSubmitting(true);
         try {
-            const { error } = await supabase.from('workspaces').update({ 
-                name: editedWorkspaceName, 
-                accent_color: editedWorkspaceColor 
-            }).eq('id', editingWorkspace.id);
-            if (error) throw error;
+            const headers = await getAuthHeaders(editingWorkspace.id);
+            const response = await fetch(`/api/workspaces/${editingWorkspace.id}`, {
+                method: 'PATCH',
+                headers,
+                body: JSON.stringify({
+                    name: editedWorkspaceName,
+                    accent_color: editedWorkspaceColor,
+                }),
+            });
+            const payload = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                throw new Error(payload?.error || 'Failed to update workspace');
+            }
+
             showToast("Workspace updated!");
             setEditingWorkspace(null);
-            fetchDashboardData();
+            await fetchDashboardData();
         } catch (e: any) { 
              showToast(`Update failed: ${e.message}`);
         }
@@ -441,15 +488,19 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         if (!window.confirm(`Delete "${ws.name}"? This cannot be undone.`)) return;
         setIsSubmitting(true);
         try {
-            // Delete agents first
-            const agentIds = (ws.agents || []).map(a => a.id);
-            if (agentIds.length > 0) {
-                await supabase.from('agents').delete().in('id', agentIds);
+            const headers = await getAuthHeaders(ws.id);
+            const response = await fetch(`/api/workspaces/${ws.id}`, {
+                method: 'DELETE',
+                headers,
+            });
+            const payload = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                throw new Error(payload?.error || 'Failed to delete workspace');
             }
-            const { error } = await supabase.from('workspaces').delete().eq('id', ws.id);
-            if (error) throw error;
+
             showToast(`"${ws.name}" deleted.`);
-            fetchDashboardData();
+            await fetchDashboardData();
         } catch (e: any) {
             showToast(`Delete failed: ${e.message}`);
         } finally {
@@ -460,6 +511,15 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
     const confirmDeleteAgent = async () => {
         if (!agentToDelete) return;
         const agentId = agentToDelete;
+        const ownerWorkspace = workspaces.find(ws => (ws.agents || []).some(a => a.id === agentId));
+        const ownerWorkspaceId = ownerWorkspace?.id;
+
+        if (!ownerWorkspaceId) {
+            showToast('Unable to resolve agent workspace.');
+            setAgentToDelete(null);
+            return;
+        }
+
         setIsSubmitting(true);
         const prevWorkspaces = [...workspaces]; 
         
@@ -475,12 +535,16 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         }
 
         try {
-            await supabase.from('contacts').update({ assigned_agent_id: null }).eq('assigned_agent_id', agentId);
-            await supabase.from('inbox_conversations').update({ agent_id: null }).eq('agent_id', agentId);
-            await supabase.from('calendar_events').update({ agent_id: null }).eq('agent_id', agentId);
+            const headers = await getAuthHeaders(ownerWorkspaceId);
+            const response = await fetch(`/api/agents/${agentId}`, {
+                method: 'DELETE',
+                headers,
+            });
+            const payload = await response.json().catch(() => ({}));
 
-            const { error: deleteError } = await supabase.from('agents').delete().eq('id', agentId);
-            if (deleteError) throw deleteError;
+            if (!response.ok) {
+                throw new Error(payload?.error || 'Failed to delete agent');
+            }
 
             showToast("Agent purged successfully.");
             await fetchDashboardData();
@@ -508,14 +572,23 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                 systemPrompt: agent.config.systemPrompt.replace(new RegExp(oldName, 'gi'), newName)
             };
 
-            const { error } = await supabase.from('agents').update({ 
-                name: newName,
-                config: updatedConfig
-            }).eq('id', agentId);
-            
-            if (error) throw error;
+            const headers = await getAuthHeaders(ws?.id);
+            const response = await fetch(`/api/agents/${agentId}`, {
+                method: 'PATCH',
+                headers,
+                body: JSON.stringify({
+                    name: newName,
+                    config: updatedConfig,
+                }),
+            });
+            const payload = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                throw new Error(payload?.error || 'Failed to rename agent');
+            }
+
             showToast("Agent synced and renamed!");
-            fetchDashboardData();
+            await fetchDashboardData();
         } catch (e: any) { 
              showToast(`Error: ${e.message}`);
         }

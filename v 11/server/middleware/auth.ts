@@ -98,6 +98,43 @@ export async function verifyAuth(
 }
 
 /**
+ * Verify Supabase JWT token only (no workspace resolution/membership checks).
+ * Use for operations that can run without an existing workspace context.
+ */
+export async function verifyAuthTokenOnly(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  try {
+    const supabase = getSupabase();
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({ error: 'Missing authorization token' });
+    }
+
+    const token = authHeader.slice(7);
+    const { data, error } = await supabase.auth.getUser(token);
+
+    if (error || !data.user) {
+      return res.status(401).json({ error: 'Invalid or expired token' });
+    }
+
+    req.user = {
+      id: data.user.id,
+      email: data.user.email || '',
+      workspace_id: '',
+    };
+
+    next();
+  } catch (error: any) {
+    console.error('Token-only auth middleware error:', error);
+    res.status(500).json({ error: 'Authentication failed' });
+  }
+}
+
+/**
  * Extract workspace_id and agent_id from request body or query
  */
 export function extractWorkspaceAndAgent(
