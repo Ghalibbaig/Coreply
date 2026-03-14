@@ -1,5 +1,5 @@
 import express, { Request, Response, Router, NextFunction } from 'express';
-import { validateRequest } from 'twilio';
+import twilio from 'twilio';
 import { VoiceCallingAdapter } from '../adapters/voiceAdapter.js';
 import { ChannelKeyManager, type VoiceProvider } from '../services/channelKeyManager.js';
 import { verifyAuth } from '../middleware/auth.js';
@@ -42,7 +42,7 @@ async function verifyTwilioVoiceSignature(
 
     const baseUrl = process.env.BASE_URL || `${req.protocol}://${req.get('host')}`;
     const url = `${baseUrl}${req.originalUrl}`;
-    const isValid = validateRequest(authToken, signature, url, req.body as Record<string, string>);
+    const isValid = twilio.validateRequest(authToken, signature, url, req.body as Record<string, string>);
 
     if (!isValid) {
       console.warn(`[voice] Invalid Twilio signature for workspace ${workspace_id} url=${url}`);

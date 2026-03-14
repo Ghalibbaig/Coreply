@@ -1,6 +1,6 @@
 import express, { Request, Response, Router } from 'express';
 import crypto from 'node:crypto';
-import { validateRequest as validateTwilioRequest } from 'twilio';
+import twilio from 'twilio';
 import { ChannelKeyManager } from '../services/channelKeyManager.js';
 import { supabase } from '../lib/supabase.js';
 import { queueWebhookMessage } from '../services/messageRouting.js';
@@ -36,7 +36,7 @@ function verifyProviderSignature(
     const signature = readHeader(req, 'x-twilio-signature');
     const authToken = String(credentials.auth_token || credentials.authToken || '');
     if (!signature || !authToken) return false;
-    return validateTwilioRequest(authToken, signature, webhookUrl, req.body as Record<string, string>);
+    return twilio.validateRequest(authToken, signature, webhookUrl, req.body as Record<string, string>);
   }
 
   // Telegram optional secret header validation
