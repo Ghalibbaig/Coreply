@@ -21,6 +21,9 @@ echo "[1/4] Building backend..."
 cd "$APP_DIR/server"
 npm install
 npx tsc
+# CRITICAL: dotenv loads from __dirname = server/dist/ in production
+cp .env dist/.env
+echo "  [✓] .env copied to dist/"
 
 # ----------------------------
 # Build Frontend
