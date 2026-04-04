@@ -285,7 +285,12 @@ export function useLiveChat(
 
     speechRecognitionRef.current = recognition;
     recognition.start();
-  }, [config.language, processUserTurn]);
+
+    // Trigger initial greeting if this is a fresh connection
+    if (transcript.length === 0) {
+        processUserTurn("User connected. Please introduce yourself.");
+    }
+  }, [config.language, processUserTurn, transcript.length]);
 
   const startChat = useCallback(async () => {
     if (connectionState !== 'idle' && connectionState !== 'error' && connectionState !== 'ended') {

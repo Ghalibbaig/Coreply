@@ -1110,20 +1110,20 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                         <div className="space-y-4">
                             {config.requireName && (
                                 <div>
-                                    <label className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Full Name</label>
-                                    <input value={guestName} onChange={e => setGuestName(e.target.value)} className="w-full bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-2xl p-4 text-sm font-bold outline-none dark:text-white" placeholder="John Doe" />
+                                    <label htmlFor="guestName" className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Full Name</label>
+                                    <input id="guestName" name="name" value={guestName} onChange={e => setGuestName(e.target.value)} className="w-full bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-2xl p-4 text-sm font-bold outline-none dark:text-white" placeholder="John Doe" />
                                 </div>
                             )}
                             {config.requireEmail && (
                                 <div>
-                                    <label className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Email Address</label>
-                                    <input type="email" value={guestEmail} onChange={e => setGuestEmail(e.target.value)} className="w-full bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-2xl p-4 text-sm font-bold outline-none dark:text-white" placeholder="john@example.com" />
+                                    <label htmlFor="guestEmail" className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Email Address</label>
+                                    <input id="guestEmail" name="email" type="email" value={guestEmail} onChange={e => setGuestEmail(e.target.value)} className="w-full bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-2xl p-4 text-sm font-bold outline-none dark:text-white" placeholder="john@example.com" />
                                 </div>
                             )}
                             {config.requirePhone && (
                                 <div>
-                                    <label className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Phone Number</label>
-                                    <input type="tel" value={guestPhone} onChange={e => setGuestPhone(e.target.value)} className="w-full bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-2xl p-4 text-sm font-bold outline-none dark:text-white" placeholder="+1 234 567 8900" />
+                                    <label htmlFor="guestPhone" className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Phone Number</label>
+                                    <input id="guestPhone" name="phone" type="tel" value={guestPhone} onChange={e => setGuestPhone(e.target.value)} className="w-full bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-2xl p-4 text-sm font-bold outline-none dark:text-white" placeholder="+1 234 567 8900" />
                                 </div>
                             )}
                         </div>

@@ -79,21 +79,21 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onLoginSuccess, onSwitchToLandi
                     <div className="space-y-5">
                         {mode === 'signup' && (
                             <div>
-                                <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Full Name</label>
-                                <input name="name" type="text" required autoComplete="name" value={fullName} onChange={e => setFullName(e.target.value)} className="w-full bg-gray-50 dark:bg-white/5 border border-transparent dark:border-white/5 rounded-2xl p-4 text-sm font-black text-gray-900 dark:text-white focus:ring-4 focus:ring-indigo-500/10 outline-none ring-0 transition-all" placeholder="Jane Doe" />
+                                <label htmlFor="signupName" className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Full Name</label>
+                                <input id="signupName" name="name" type="text" required autoComplete="name" value={fullName} onChange={e => setFullName(e.target.value)} className="w-full bg-gray-50 dark:bg-white/5 border border-transparent dark:border-white/5 rounded-2xl p-4 text-sm font-black text-gray-900 dark:text-white focus:ring-4 focus:ring-indigo-500/10 outline-none ring-0 transition-all" placeholder="Jane Doe" />
                             </div>
                         )}
                         <div>
-                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Email</label>
-                            <input name="email" type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} className="w-full bg-gray-50 dark:bg-white/5 border border-transparent dark:border-white/5 rounded-2xl p-4 text-sm font-black text-gray-900 dark:text-white focus:ring-4 focus:ring-indigo-500/10 outline-none ring-0 transition-all" placeholder="you@email.com" />
+                            <label htmlFor="authEmail" className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Email</label>
+                            <input id="authEmail" name="email" type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} className="w-full bg-gray-50 dark:bg-white/5 border border-transparent dark:border-white/5 rounded-2xl p-4 text-sm font-black text-gray-900 dark:text-white focus:ring-4 focus:ring-indigo-500/10 outline-none ring-0 transition-all" placeholder="you@email.com" />
                         </div>
                         {mode !== 'forgot-password' && (
                             <div>
                                 <div className="flex justify-between items-center mb-1.5">
-                                    <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest block">Password</label>
+                                    <label htmlFor="authPassword" className="text-[10px] font-black text-gray-400 uppercase tracking-widest block">Password</label>
                                     {mode === 'signin' && <button type="button" onClick={() => setMode('forgot-password')} className="text-[10px] font-black text-indigo-500 hover:underline uppercase tracking-widest">Forgot?</button>}
                                 </div>
-                                <input name="password" type="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} className="w-full bg-gray-50 dark:bg-white/5 border border-transparent dark:border-white/5 rounded-2xl p-4 text-sm font-black text-gray-900 dark:text-white focus:ring-4 focus:ring-indigo-500/10 outline-none ring-0 transition-all" placeholder="••••••••" />
+                                <input id="authPassword" name="password" type="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} className="w-full bg-gray-50 dark:bg-white/5 border border-transparent dark:border-white/5 rounded-2xl p-4 text-sm font-black text-gray-900 dark:text-white focus:ring-4 focus:ring-indigo-500/10 outline-none ring-0 transition-all" placeholder="••••••••" />
                             </div>
                         )}
                     </div>
