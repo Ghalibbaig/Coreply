@@ -1,0 +1,21 @@
+{
+  "name": "coreply-realtime-voice",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Real-time voice AI backend — Browser ⇄ WebSocket ⇄ Gemini Live API",
+  "scripts": {
+    "start": "node --loader ts-node/esm server.ts",
+    "dev": "tsx watch server.ts"
+  },
+  "dependencies": {
+    "@google/genai": "^1.0.0",
+    "dotenv": "^16.4.7",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.5.14",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}

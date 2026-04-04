@@ -1,0 +1,404 @@
+/**
+ * ═══════════════════════════════════════════════════════════════
+ * Coreply Realtime Voice Server
+ * ═══════════════════════════════════════════════════════════════
+ *
+ * Production-ready WebSocket server that bridges browser audio
+ * to the Google Gemini Live API for bi-directional voice streaming.
+ *
+ * Architecture:
+ *   Browser Mic (PCM 16kHz) ⇄ WebSocket ⇄ This Server ⇄ Gemini Live API
+ *
+ * Message Protocol:
+ *   Client → Server:  { type: "start", config? }
+ *                      { type: "audio", data: base64 }
+ *                      { type: "stop" }
+ *   Server → Client:  { type: "connected", sessionId }
+ *                      { type: "audio", data: base64 }
+ *                      { type: "transcript", role, text }
+ *                      { type: "interrupted" }
+ *                      { type: "error", message }
+ *                      { type: "end" }
+ */
+
+import 'dotenv/config';
+import { createServer, IncomingMessage } from 'http';
+import { WebSocketServer, WebSocket } from 'ws';
+import { GoogleGenAI, Session } from '@google/genai';
+import { randomUUID } from 'crypto';
+
+// ─── Configuration ───────────────────────────────────────────────────────────
+
+const PORT = parseInt(process.env.PORT || '3002', 10);
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+const GEMINI_LIVE_MODEL = process.env.GEMINI_LIVE_MODEL || 'gemini-2.0-flash-live-001';
+const DEFAULT_VOICE = process.env.DEFAULT_VOICE || 'Kore';
+const SYSTEM_INSTRUCTION = process.env.SYSTEM_INSTRUCTION || 'You are a helpful voice assistant. Keep responses concise and conversational.';
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+const MAX_RETRIES = 3;
+
+if (!GEMINI_API_KEY) {
+  console.error('FATAL: GEMINI_API_KEY environment variable is required.');
+  process.exit(1);
+}
+
+const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
+
+// ─── Types ───────────────────────────────────────────────────────────────────
+
+interface VoiceSession {
+  id: string;
+  ws: WebSocket;
+  geminiSession: Session | null;
+  isActive: boolean;
+  createdAt: number;
+  voiceName: string;
+  systemInstruction: string;
+}
+
+interface ClientMessage {
+  type: 'start' | 'audio' | 'stop';
+  data?: string;           // base64 audio for "audio" type
+  config?: {
+    voiceName?: string;
+    systemInstruction?: string;
+  };
+}
+
+interface ServerMessage {
+  type: 'connected' | 'audio' | 'transcript' | 'interrupted' | 'error' | 'end' | 'setup_complete';
+  sessionId?: string;
+  data?: string;
+  role?: 'user' | 'assistant';
+  text?: string;
+  message?: string;
+}
+
+// ─── Session Manager ─────────────────────────────────────────────────────────
+
+const sessions = new Map<string, VoiceSession>();
+
+function createSession(ws: WebSocket): VoiceSession {
+  const session: VoiceSession = {
+    id: randomUUID(),
+    ws,
+    geminiSession: null,
+    isActive: false,
+    createdAt: Date.now(),
+    voiceName: DEFAULT_VOICE,
+    systemInstruction: SYSTEM_INSTRUCTION,
+  };
+  sessions.set(session.id, session);
+  return session;
+}
+
+function destroySession(sessionId: string): void {
+  const session = sessions.get(sessionId);
+  if (!session) return;
+
+  session.isActive = false;
+
+  // Close the Gemini Live session
+  if (session.geminiSession) {
+    try {
+      session.geminiSession.close();
+    } catch {
+      // Ignore close errors during teardown
+    }
+    session.geminiSession = null;
+  }
+
+  sessions.delete(sessionId);
+  console.log(`[${sessionId.slice(0, 8)}] Session destroyed. Active: ${sessions.size}`);
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+/** Send a typed JSON message to the browser client */
+function sendToClient(ws: WebSocket, msg: ServerMessage): void {
+  if (ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify(msg));
+  }
+}
+
+/** Validate WebSocket upgrade origin against allowlist */
+function isOriginAllowed(origin: string | undefined): boolean {
+  if (ALLOWED_ORIGINS.length === 0) return true; // no restriction configured
+  if (!origin) return false;
+  return ALLOWED_ORIGINS.some(allowed => origin.startsWith(allowed));
+}
+
+// ─── Gemini Live Connection ──────────────────────────────────────────────────
+
+/**
+ * Connect a VoiceSession to Gemini Live API with retry logic.
+ * On success, audio + transcript callbacks stream data back to the browser.
+ */
+async function connectToGeminiLive(session: VoiceSession): Promise<void> {
+  let lastError: Error | null = null;
+
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      console.log(`[${session.id.slice(0, 8)}] Gemini Live connect attempt ${attempt}/${MAX_RETRIES}`);
+
+      const geminiSession = await ai.live.connect({
+        model: GEMINI_LIVE_MODEL,
+        config: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName: session.voiceName },
+            },
+          },
+          systemInstruction: {
+            parts: [{ text: session.systemInstruction }],
+          },
+        },
+        callbacks: {
+          // ── Setup Complete ──────────────────────────────────
+          onopen: () => {
+            console.log(`[${session.id.slice(0, 8)}] Gemini Live connection opened`);
+            session.isActive = true;
+            sendToClient(session.ws, { type: 'setup_complete', sessionId: session.id });
+          },
+
+          // ── Incoming Messages from Gemini ───────────────────
+          onmessage: (message: any) => {
+            if (!session.isActive || session.ws.readyState !== WebSocket.OPEN) return;
+
+            // Audio output from the model
+            const serverContent = message.serverContent;
+            if (serverContent) {
+              // Check if model was interrupted (turn_complete while generating)
+              if (serverContent.interrupted) {
+                sendToClient(session.ws, { type: 'interrupted' });
+                return;
+              }
+
+              const parts = serverContent.modelTurn?.parts;
+              if (parts) {
+                for (const part of parts) {
+                  // Audio chunk — forward to browser immediately
+                  if (part.inlineData?.data) {
+                    sendToClient(session.ws, {
+                      type: 'audio',
+                      data: part.inlineData.data,
+                    });
+                  }
+
+                  // Text transcript from model
+                  if (part.text) {
+                    sendToClient(session.ws, {
+                      type: 'transcript',
+                      role: 'assistant',
+                      text: part.text,
+                    });
+                  }
+                }
+              }
+
+              // Turn complete — model finished speaking
+              if (serverContent.turnComplete) {
+                sendToClient(session.ws, { type: 'end' });
+              }
+            }
+
+            // Tool calls (future extensibility)
+            if (message.toolCall) {
+              console.log(`[${session.id.slice(0, 8)}] Tool call received:`, message.toolCall);
+              // TODO: Handle tool calls and send toolResponse back
+            }
+          },
+
+          // ── Error ───────────────────────────────────────────
+          onerror: (error: any) => {
+            console.error(`[${session.id.slice(0, 8)}] Gemini Live error:`, error?.message || error);
+            sendToClient(session.ws, {
+              type: 'error',
+              message: 'Gemini Live connection error',
+            });
+          },
+
+          // ── Close ───────────────────────────────────────────
+          onclose: (event: any) => {
+            console.log(`[${session.id.slice(0, 8)}] Gemini Live connection closed`, event?.code || '');
+            session.isActive = false;
+            session.geminiSession = null;
+            sendToClient(session.ws, { type: 'end' });
+          },
+        },
+      });
+
+      session.geminiSession = geminiSession;
+      console.log(`[${session.id.slice(0, 8)}] Gemini Live connected on attempt ${attempt}`);
+      return; // success
+
+    } catch (err: any) {
+      lastError = err;
+      console.error(`[${session.id.slice(0, 8)}] Gemini connect attempt ${attempt} failed:`, err.message);
+
+      if (attempt < MAX_RETRIES) {
+        await new Promise(r => setTimeout(r, 1000 * attempt)); // exponential backoff
+      }
+    }
+  }
+
+  // All retries exhausted
+  throw lastError || new Error('Failed to connect to Gemini Live API');
+}
+
+// ─── Client Message Handler ──────────────────────────────────────────────────
+
+async function handleClientMessage(session: VoiceSession, raw: string | Buffer): Promise<void> {
+  let msg: ClientMessage;
+
+  try {
+    const text = typeof raw === 'string' ? raw : raw.toString('utf-8');
+    msg = JSON.parse(text);
+  } catch {
+    sendToClient(session.ws, { type: 'error', message: 'Invalid JSON message' });
+    return;
+  }
+
+  switch (msg.type) {
+    // ── START: Initialize Gemini Live session ─────────────────
+    case 'start': {
+      if (session.geminiSession) {
+        sendToClient(session.ws, { type: 'error', message: 'Session already started' });
+        return;
+      }
+
+      // Apply optional per-session config
+      if (msg.config?.voiceName) session.voiceName = msg.config.voiceName;
+      if (msg.config?.systemInstruction) session.systemInstruction = msg.config.systemInstruction;
+
+      try {
+        await connectToGeminiLive(session);
+        sendToClient(session.ws, { type: 'connected', sessionId: session.id });
+      } catch (err: any) {
+        console.error(`[${session.id.slice(0, 8)}] Failed to start:`, err.message);
+        sendToClient(session.ws, { type: 'error', message: `Connection failed: ${err.message}` });
+        destroySession(session.id);
+      }
+      break;
+    }
+
+    // ── AUDIO: Stream audio chunk to Gemini ───────────────────
+    case 'audio': {
+      if (!session.geminiSession || !session.isActive) {
+        // Silently drop audio before session is ready
+        return;
+      }
+
+      if (!msg.data) return;
+
+      try {
+        // Send real-time audio input to Gemini Live
+        // PCM 16-bit 16kHz mono from the browser
+        session.geminiSession.sendRealtimeInput({
+          media: {
+            data: msg.data,
+            mimeType: 'audio/pcm;rate=16000',
+          },
+        });
+      } catch (err: any) {
+        console.error(`[${session.id.slice(0, 8)}] Audio send error:`, err.message);
+      }
+      break;
+    }
+
+    // ── STOP: End the session ─────────────────────────────────
+    case 'stop': {
+      sendToClient(session.ws, { type: 'end' });
+      destroySession(session.id);
+      break;
+    }
+
+    default:
+      sendToClient(session.ws, { type: 'error', message: `Unknown message type: ${(msg as any).type}` });
+  }
+}
+
+// ─── HTTP + WebSocket Server ─────────────────────────────────────────────────
+
+const httpServer = createServer((_req, res) => {
+  // Basic health endpoint
+  res.writeHead(200, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify({
+    status: 'ok',
+    activeSessions: sessions.size,
+    model: GEMINI_LIVE_MODEL,
+    uptime: process.uptime(),
+  }));
+});
+
+const wss = new WebSocketServer({
+  server: httpServer,
+  path: '/ws/voice',
+  verifyClient: (info: { origin: string; req: IncomingMessage }, callback: (result: boolean, code?: number, message?: string) => void) => {
+    if (!isOriginAllowed(info.origin)) {
+      console.warn(`Rejected connection from origin: ${info.origin}`);
+      callback(false, 403, 'Origin not allowed');
+      return;
+    }
+    callback(true);
+  },
+});
+
+wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
+  const session = createSession(ws);
+  const tag = session.id.slice(0, 8);
+  console.log(`[${tag}] Client connected from ${req.socket.remoteAddress}. Active: ${sessions.size}`);
+
+  // ── Incoming messages from browser ──
+  ws.on('message', async (data: Buffer | string) => {
+    try {
+      await handleClientMessage(session, data);
+    } catch (err: any) {
+      console.error(`[${tag}] Unhandled message error:`, err.message);
+      sendToClient(ws, { type: 'error', message: 'Internal server error' });
+    }
+  });
+
+  // ── Client disconnect ──
+  ws.on('close', (code: number, reason: Buffer) => {
+    console.log(`[${tag}] Client disconnected (code: ${code}, reason: ${reason.toString() || 'none'})`);
+    destroySession(session.id);
+  });
+
+  // ── WebSocket error ──
+  ws.on('error', (err: Error) => {
+    console.error(`[${tag}] WebSocket error:`, err.message);
+    destroySession(session.id);
+  });
+});
+
+// ─── Graceful Shutdown ───────────────────────────────────────────────────────
+
+function shutdown(): void {
+  console.log('\nShutting down...');
+  for (const [id] of sessions) {
+    destroySession(id);
+  }
+  wss.close(() => {
+    httpServer.close(() => {
+      console.log('Server stopped.');
+      process.exit(0);
+    });
+  });
+}
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
+
+// ─── Start ───────────────────────────────────────────────────────────────────
+
+httpServer.listen(PORT, () => {
+  console.log('═══════════════════════════════════════════════════════');
+  console.log('  Coreply Realtime Voice Server');
+  console.log(`  WebSocket:  ws://localhost:${PORT}/ws/voice`);
+  console.log(`  Health:     http://localhost:${PORT}/`);
+  console.log(`  Model:      ${GEMINI_LIVE_MODEL}`);
+  console.log(`  Voice:      ${DEFAULT_VOICE}`);
+  console.log('═══════════════════════════════════════════════════════');
+});
