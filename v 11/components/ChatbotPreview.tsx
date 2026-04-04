@@ -810,6 +810,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
             }
 
             // Upsert contact — only for real identifiers, no fake preview emails
+            // Manual select→update/insert to avoid relying on unique constraints that may not exist
             if (isRealEmail || phone) {
                 const contactPayload: any = {
                     workspace_id: workspaceId,
@@ -817,11 +818,24 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                 };
                 if (isRealEmail) contactPayload.email = email;
                 if (phone) contactPayload.phone = phone;
-                // Prefer phone dedup; fall back to email
+
+                // Try to find an existing contact by phone (preferred) or email
+                let existingContactId: string | null = null;
                 if (phone) {
-                    await supabase.from('contacts').upsert(contactPayload, { onConflict: 'workspace_id,phone' }).catch(() => {});
+                    const { data: byPhone } = await supabase.from('contacts')
+                        .select('id').eq('workspace_id', workspaceId).eq('phone', phone).maybeSingle();
+                    if (byPhone) existingContactId = byPhone.id;
+                }
+                if (!existingContactId && isRealEmail) {
+                    const { data: byEmail } = await supabase.from('contacts')
+                        .select('id').eq('workspace_id', workspaceId).eq('email', email).maybeSingle();
+                    if (byEmail) existingContactId = byEmail.id;
+                }
+
+                if (existingContactId) {
+                    await supabase.from('contacts').update(contactPayload).eq('id', existingContactId).catch(() => {});
                 } else {
-                    await supabase.from('contacts').upsert(contactPayload, { onConflict: 'workspace_id,email' }).catch(() => {});
+                    await supabase.from('contacts').insert(contactPayload).catch(() => {});
                 }
             }
 
