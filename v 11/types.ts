@@ -140,6 +140,7 @@ export interface Agent {
     status: 'Live' | 'Draft' | 'Training';
     channels: AgentChannel[];
     config: ChatbotConfig;
+    updated_at?: string;
 }
 
 export interface Workspace {

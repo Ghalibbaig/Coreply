@@ -589,8 +589,69 @@ export class VoiceCallingAdapter {
       if (campaign.booking_enabled && outcome.stage === 'booked') {
         await this.postIntegrationWebhook(webhooks.calendar, { ...payload, target: 'calendar' });
       }
+
+      // E-6: Send post-call confirmation message when call outcome is 'booked'
+      if (outcome.stage === 'booked' && lead) {
+        await this.sendPostCallConfirmation(workspaceId, lead, campaign, summary).catch(err =>
+          console.error('[VoiceAdapter] post-call confirmation failed:', err.message)
+        );
+      }
     } catch (error) {
       console.error('Error syncing outbound lead outcome:', error);
+    }
+  }
+
+  /**
+   * E-6: Send a booking confirmation message to the lead via WhatsApp or SMS
+   * using the workspace's configured messaging channel adapter.
+   */
+  private static async sendPostCallConfirmation(
+    workspaceId: string,
+    lead: Record<string, any>,
+    campaign: Record<string, any>,
+    summary: string
+  ): Promise<void> {
+    const phone: string = String(lead.phone || lead.phone_number || '');
+    if (!phone) return;
+
+    const agentName: string = String(campaign.name || 'our team');
+    const confirmationText =
+      `Hi ${lead.first_name || 'there'}! Your appointment has been confirmed with ${agentName}. ` +
+      `We'll send you a reminder before your booking. Reply STOP to opt out.`;
+
+    // Try WhatsApp Twilio first, fall back to SMS
+    const { ChannelKeyManager } = await import('../services/channelKeyManager.js');
+    const { TwilioWhatsAppAdapter, TwilioSMSAdapter } = await import('./messagingAdapters.js');
+
+    // Attempt WhatsApp
+    const waConfig = await ChannelKeyManager.getChannelConfig(workspaceId, 'whatsapp_twilio');
+    if (waConfig?.credentials) {
+      const creds: any = waConfig.credentials;
+      const adapter = new TwilioWhatsAppAdapter({
+        accountSid:  creds.account_sid || creds.accountSid,
+        authToken:   creds.auth_token  || creds.authToken,
+        phoneNumber: creds.phone_number || creds.phoneNumber,
+      });
+      const result = await adapter.sendMessage({ to: phone, body: confirmationText });
+      if (result.success) {
+        console.log(`[VoiceAdapter] WhatsApp confirmation sent to ${phone}`);
+        return;
+      }
+    }
+
+    // Fall back to SMS
+    const smsConfig = await ChannelKeyManager.getChannelConfig(workspaceId, 'twilio_sms');
+    if (smsConfig?.credentials) {
+      const creds: any = smsConfig.credentials;
+      const adapter = new TwilioSMSAdapter({
+        accountSid:  creds.account_sid || creds.accountSid,
+        authToken:   creds.auth_token  || creds.authToken,
+        phoneNumber: creds.phone_number || creds.phoneNumber,
+      });
+      const result = await adapter.sendMessage(phone, confirmationText);
+      if (result.success) {
+        console.log(`[VoiceAdapter] SMS confirmation sent to ${phone}`);
+      }
     }
   }
 

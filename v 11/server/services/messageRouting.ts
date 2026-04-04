@@ -8,9 +8,14 @@
 import crypto from 'node:crypto';
 import { getSupabase } from '../lib/supabase.js';
 import { logUsage, type UsageLog } from './usageTracking.js';
-import { UniversalLLMAdapter, LLMMessage } from '../adapters/llmAdapter.js';
-import { TwilioWhatsAppAdapter, FacebookMessengerAdapter, InstagramMessagingAdapter } from '../adapters/messagingAdapters.js';
+import { UniversalLLMAdapter, LLMMessage, chatWithRetry } from '../adapters/llmAdapter.js';
+import { TwilioWhatsAppAdapter, FacebookMessengerAdapter, InstagramMessagingAdapter, TwilioSMSAdapter, TelegramBotAdapter } from '../adapters/messagingAdapters.js';
 import { ChannelKeyManager, type ChannelType } from './channelKeyManager.js';
+import { getProductContext } from './productContext.js';
+import { syncContactToSheets } from './sheetsSync.js';
+import { classifyIntent, buildIntentContextBlock, type MessageIntent } from './intentClassifier.js';
+import { fireAutomationEvent, advanceContactStage } from './automationEngine.js';
+import { executeFlows } from './flowExecutor.js';
 
 type ProviderAlias = 'whatsapp' | 'facebook' | 'instagram' | 'twilio_sms' | 'telegram_bot' | 'tiktok' | 'email_smtp';
 type RoutedChannel = ProviderAlias | 'whatsapp_twilio' | 'whatsapp_business_api' | 'facebook_messenger' | 'instagram_messaging';
@@ -78,27 +83,46 @@ export async function routeIncomingMessage(
     const providerAlias = normalizeProviderAlias(provider);
 
     // ── Step 1: Find agent with this channel active (JSONB containment — GIN-indexable) ──
+    // active_integrations lives inside agents.config JSONB, not as a top-level column.
     const { data: agent, error: agentError } = await supabase
       .from('agents')
       .select('id, config')
       .eq('workspace_id', workspaceId)
-      .contains('active_integrations', { [providerAlias]: true })
+      .eq('status', 'Live')
+      .contains('config', { active_integrations: { [providerAlias]: true } })
       .limit(1)
       .maybeSingle();
 
-    if (agentError || !agent) {
+    // Fallback: pick any Live agent for this workspace if the JSONB key is not populated
+    let resolvedAgent = agent;
+    if (!agent && !agentError) {
+      const { data: fallback } = await supabase
+        .from('agents')
+        .select('id, config')
+        .eq('workspace_id', workspaceId)
+        .eq('status', 'Live')
+        .limit(1)
+        .maybeSingle();
+      resolvedAgent = fallback;
+    }
+
+    if (!resolvedAgent) {
       console.log(`No active agent for ${providerAlias} in workspace ${workspaceId}`);
       return { success: false, error: 'No agent configured for this channel' };
     }
 
-    const agentConfig = agent.config || {};
+    const agentConfig = resolvedAgent.config || {};
     const systemPrompt = agentConfig.systemPrompt || 'You are a helpful assistant responding via messaging.';
+
+    // ── E-1: Classify intent before hitting the main LLM (fire parallel with contact upsert) ──
+    const intentPromise = classifyIntent(workspaceId, senderMessage);
 
     // ── Step 2: Upsert contact (phone_or_id + provider columns added via migration) ──
     let contactId: string | undefined;
+    let contactDisplayName: string | undefined;
     const { data: contact } = await supabase
       .from('contacts')
-      .select('id')
+      .select('id, name')
       .eq('workspace_id', workspaceId)
       .eq('phone_or_id', senderPhone)
       .eq('provider', providerAlias)
@@ -106,23 +130,36 @@ export async function routeIncomingMessage(
 
     if (contact) {
       contactId = contact.id;
+      contactDisplayName = contact.name || undefined;
     } else {
       const { data: newContact, error: createError } = await supabase
         .from('contacts')
         .insert([{
           workspace_id: workspaceId,
-          phone_or_id: senderPhone,
-          phone: senderPhone,        // populate human-readable phone for UI display
-          name: senderPhone,         // default display name until enriched
-          provider: providerAlias,
-          created_at: new Date().toISOString(),
+          phone_or_id:  senderPhone,
+          phone:        senderPhone,
+          name:         senderPhone,         // default display name until enriched
+          provider:     providerAlias,
+          status:       'New Lead',
+          source:       providerAlias,
+          created_at:   new Date().toISOString(),
         }])
         .select('id')
         .single();
-      if (!createError) contactId = newContact?.id;
+      if (!createError) {
+        contactId = newContact?.id;
+        // M-1: Sync new contact to Google Sheets (fire-and-forget)
+        syncContactToSheets(workspaceId, {
+          name:       senderPhone,
+          phone:      senderPhone,
+          source:     providerAlias,
+          status:     'New Lead',
+          created_at: new Date().toISOString(),
+        }).catch(() => {});
+      }
     }
 
-    // ── Step 3: Resolve or create conversation ID (must be a valid UUID) ────────
+    // ── Step 3: Resolve or create conversation ID (must be a valid UUID) ──────────────────────────────────────────────────────────────────────────────────────────
     // Look up existing conversation by workspace + phone + channel using the unique index
     // added via migration. Fall back to a fresh UUID for new conversations.
     const now = new Date().toISOString();
@@ -137,26 +174,77 @@ export async function routeIncomingMessage(
 
     const inboxConvId: string = existingConv?.id ?? crypto.randomUUID();
 
-    // ── Step 4: Load last 10 messages as conversation history ─────────────────
+    // ── Step 4: Load last 20 messages; compress older 14 into a summary (→ M-5) ──
     const { data: historyRows } = await supabase
       .from('inbox_messages')
       .select('role, content')
       .eq('conversation_id', inboxConvId)
       .order('created_at', { ascending: true })
-      .limit(10);
+      .limit(20);
 
-    const conversationHistory: LLMMessage[] = (historyRows || []).map(r => ({
+    const allHistory: LLMMessage[] = (historyRows || []).map(r => ({
       role: (r.role === 'agent' ? 'assistant' : r.role) as LLMMessage['role'],
       content: r.content,
     }));
 
-    // ── Step 5: Call workspace LLM (BYOK — any provider) ──────────────────────
+    // Compress oldest messages beyond the 6-message window into a system summary
+    let conversationHistory: LLMMessage[];
+    if (allHistory.length > 6) {
+      const older = allHistory.slice(0, allHistory.length - 6);
+      const recent = allHistory.slice(allHistory.length - 6);
+      const summaryLines = older.map(m => `${m.role === 'assistant' ? 'Agent' : 'User'}: ${m.content}`).join('\n');
+      conversationHistory = [
+        { role: 'system', content: `Previous conversation summary:\n${summaryLines}` },
+        ...recent,
+      ];
+    } else {
+      conversationHistory = allHistory;
+    }
+
+    // ── Step 5: Call workspace LLM with retry (BYOK — any provider) ──────────────────────────────────────────
     const messages: LLMMessage[] = [
       ...conversationHistory,
       { role: 'user', content: senderMessage },
     ];
 
-    const aiResponse = await UniversalLLMAdapter.chat(workspaceId, messages, systemPrompt);
+    // M-4: Inject product catalog context (Shopify / WooCommerce) if configured
+    const productCtx = await getProductContext(workspaceId).catch(() => '');
+
+    // E-1: Resolve intent (started in parallel earlier)
+    const intent: MessageIntent = await intentPromise;
+    const intentBlock = buildIntentContextBlock(intent);
+
+    // E-3: Inject available booking slots when user is asking to book
+    let slotsBlock = '';
+    if (intent === 'booking') {
+      const today = new Date().toISOString().split('T')[0];
+      const { data: bookedSlots } = await supabase
+        .from('calendar_events')
+        .select('event_date, event_time')
+        .eq('workspace_id', workspaceId)
+        .gte('event_date', today)
+        .order('event_date', { ascending: true })
+        .limit(20);
+      if (bookedSlots && bookedSlots.length > 0) {
+        const slotLines = bookedSlots.map(s => `${s.event_date} ${s.event_time}`).join(', ');
+        slotsBlock = `\n\n[ALREADY BOOKED SLOTS — do NOT offer these]: ${slotLines}`;
+      }
+    }
+
+    // Build final enriched system prompt
+    const enrichedSystemPrompt = [
+      systemPrompt,
+      productCtx || '',
+      intentBlock || '',
+      slotsBlock || '',
+    ].filter(Boolean).join('\n\n');
+
+    // E-7: If intent is spam, short-circuit — don't burn LLM tokens
+    if (intent === 'spam') {
+      return { success: true, agentId: resolvedAgent!.id, response: '' };
+    }
+
+    const aiResponse = await chatWithRetry(workspaceId, messages, enrichedSystemPrompt);
     const aiText = aiResponse.content || 'Unable to generate response';
     const tokensUsed = aiResponse.usage?.totalTokens;
 
@@ -167,9 +255,9 @@ export async function routeIncomingMessage(
         {
           id: inboxConvId,
           workspace_id: workspaceId,
-          agent_id: agent.id,
+          agent_id: resolvedAgent.id,
           channel: providerAlias,
-          contact_name: senderPhone,
+          contact_name: contactDisplayName || senderPhone,
           phone: senderPhone,
           last_message_preview: senderMessage,
           status: 'open',
@@ -201,7 +289,7 @@ export async function routeIncomingMessage(
     await logUsage({
       workspace_id: workspaceId,
       user_id: 'system',
-      agent_id: agent.id,
+      agent_id: resolvedAgent!.id,
       action: CHANNEL_USAGE_ACTIONS[providerAlias],
       status: 'success',
       cost_credits: tokensUsed ? Math.ceil(tokensUsed / 1000) : 1,
@@ -212,10 +300,56 @@ export async function routeIncomingMessage(
         llm_provider: aiResponse.provider,
         llm_model: aiResponse.model,
         tokens_used: tokensUsed,
+        intent,
       },
     });
 
-    return { success: true, agentId: agent.id, response: aiText };
+    // ── E-8: Auto-tag contact with detected intent (fire-and-forget) ───────────────────
+    const taggableIntents: MessageIntent[] = ['booking', 'support', 'sales'];
+    if (contactId && taggableIntents.includes(intent)) {
+      const intentTag = `intent:${intent}`;
+      Promise.resolve(
+        supabase
+          .from('contacts')
+          .select('tags')
+          .eq('id', contactId)
+          .eq('workspace_id', workspaceId)
+          .maybeSingle()
+      ).then(({ data: c }) => {
+          const tags: string[] = Array.isArray(c?.tags) ? c.tags : [];
+          if (!tags.includes(intentTag)) {
+            supabase.from('contacts')
+              .update({ tags: [...tags, intentTag] })
+              .eq('id', contactId!)
+              .eq('workspace_id', workspaceId)
+              .then(() => {});
+          }
+        })
+        .catch(() => {});
+    }
+
+    // ── E-4: Fire inbox_message automation + advance CRM stage (fire-and-forget) ──
+    if (contactId) {
+      fireAutomationEvent(workspaceId, 'inbox_message', {
+        contact_id:   contactId,
+        contact_name: contactDisplayName || senderPhone,
+        phone:        senderPhone,
+        channel:      providerAlias,
+        intent,
+      }).catch(() => {});
+
+      // E-2: Execute visual flows
+      executeFlows(workspaceId, 'inbox_message', {
+        contact_id:   contactId,
+        contact_name: contactDisplayName || senderPhone,
+        phone:        senderPhone,
+        channel:      providerAlias,
+        intent,
+        message:      senderMessage,
+      }).catch(() => {});
+    }
+
+    return { success: true, agentId: resolvedAgent!.id, response: aiText };
   } catch (error: any) {
     console.error('Message routing error:', error);
     return { success: false, error: error.message };
@@ -271,8 +405,26 @@ async function sendMessageViaProvider(
         const result = await adapter.sendMessage(recipientId, message);
         return { success: result.success, error: result.error };
       }
-      case 'twilio_sms':
-      case 'telegram_bot':
+      case 'twilio_sms': {
+        const channelRecord = await ChannelKeyManager.getChannelConfig(workspaceId, 'twilio_sms');
+        const creds = channelRecord?.credentials as any;
+        if (!creds?.account_sid) return { success: false, error: 'twilio_sms credentials not configured' };
+        const adapter = new TwilioSMSAdapter({
+          accountSid:  creds.account_sid,
+          authToken:   creds.auth_token,
+          phoneNumber: creds.phone_number,
+        });
+        const result = await adapter.sendMessage(recipientId, message);
+        return { success: result.success, error: result.error };
+      }
+      case 'telegram_bot': {
+        const channelRecord = await ChannelKeyManager.getChannelConfig(workspaceId, 'telegram_bot');
+        const creds = channelRecord?.credentials as any;
+        if (!creds?.bot_token) return { success: false, error: 'telegram_bot credentials not configured' };
+        const adapter = new TelegramBotAdapter({ bot_token: creds.bot_token });
+        const result = await adapter.sendMessage(recipientId, message);
+        return { success: result.success, error: result.error };
+      }
       case 'tiktok':
       case 'email_smtp':
         // Outbound replies for these channels are stored in the inbox.

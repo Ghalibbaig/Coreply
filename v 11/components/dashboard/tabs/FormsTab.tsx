@@ -22,6 +22,7 @@ interface FormField {
     required: boolean;
     placeholder?: string;
     options?: string[]; // for dropdown
+    [key: string]: unknown;
 }
 
 interface ExtendedForm extends Form {
@@ -82,7 +83,7 @@ const FormsTab: React.FC = () => {
             submissions: editingForm?.submissions || 0,
             status: formStatus,
             created: editingForm?.created || 'Just now',
-            fields: formFields as unknown as Array<Record<string, unknown>>
+            fields: formFields
         };
 
         if (editingForm) {

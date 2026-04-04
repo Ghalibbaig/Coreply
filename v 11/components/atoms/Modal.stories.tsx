@@ -44,19 +44,25 @@ const ModalDemo = ({ size, title }: { size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
   );
 };
 
+const noop = () => {};
+
 export const Medium: Story = {
+  args: { isOpen: false, onClose: noop, children: '' },
   render: () => <ModalDemo size="md" />,
 };
 
 export const Small: Story = {
+  args: { isOpen: false, onClose: noop, children: '' },
   render: () => <ModalDemo size="sm" title="Confirm Action" />,
 };
 
 export const Large: Story = {
+  args: { isOpen: false, onClose: noop, children: '' },
   render: () => <ModalDemo size="lg" title="Large Modal" />,
 };
 
 export const AllSizes: Story = {
+  args: { isOpen: false, onClose: noop, children: '' },
   render: () => (
     <div className="flex flex-wrap gap-3">
       {(['sm', 'md', 'lg', 'xl'] as const).map(s => (

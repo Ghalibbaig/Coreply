@@ -36,7 +36,13 @@ export type ChannelType =
   | 'facebook_messenger'
   | 'instagram_messaging'
   | 'twilio_sms'
-  | 'twilio_voice';
+  | 'twilio_voice'
+  | 'telegram_bot'
+  | 'google_sheets'
+  | 'google_calendar'
+  | 'slack_webhook'
+  | 'shopify'
+  | 'woocommerce';
 
 export type VoiceProvider = 'twilio' | 'bland_ai' | 'vapi' | 'retell_ai';
 
@@ -91,6 +97,38 @@ export interface TwilioVoiceCredentials {
   auth_token: string;
   twiml_app_sid: string;
   phone_numbers: string[];
+}
+
+export interface TelegramBotCredentials {
+  bot_token: string;
+  bot_username?: string;
+  webhook_secret?: string;
+}
+
+export interface GoogleSheetsCredentials {
+  webhookUrl?: string;
+  serviceAccountJson?: Record<string, any>;
+  spreadsheetId?: string;
+  sheetName?: string;
+}
+
+export interface GoogleCalendarCredentials {
+  webhookUrl?: string;
+}
+
+export interface SlackWebhookCredentials {
+  webhookUrl: string;
+}
+
+export interface ShopifyCredentials {
+  shopUrl: string;
+  accessToken: string;
+}
+
+export interface WooCommerceCredentials {
+  storeUrl: string;
+  consumerKey: string;
+  consumerSecret: string;
 }
 
 export interface BlandAICredentials {

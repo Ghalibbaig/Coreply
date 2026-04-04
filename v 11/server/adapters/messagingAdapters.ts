@@ -227,3 +227,79 @@ export class InstagramMessagingAdapter {
     }
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// TwilioSMSAdapter
+// ─────────────────────────────────────────────────────────────────────────────
+export class TwilioSMSAdapter {
+  private accountSid: string;
+  private authToken: string;
+  private fromNumber: string;
+
+  constructor(credentials: { accountSid: string; authToken: string; phoneNumber: string }) {
+    this.accountSid = credentials.accountSid;
+    this.authToken  = credentials.authToken;
+    this.fromNumber = credentials.phoneNumber;
+  }
+
+  async sendMessage(to: string, body: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      const url = `https://api.twilio.com/2010-04-01/Accounts/${this.accountSid}/Messages.json`;
+      const params = new URLSearchParams({
+        To:   to,
+        From: this.fromNumber,
+        Body: body,
+      });
+
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Basic ${Buffer.from(`${this.accountSid}:${this.authToken}`).toString('base64')}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: params.toString(),
+      });
+
+      if (!response.ok) {
+        const err: any = await response.json();
+        return { success: false, error: err.message || `HTTP ${response.status}` };
+      }
+
+      return { success: true };
+    } catch (error: any) {
+      return { success: false, error: error.message };
+    }
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// TelegramBotAdapter
+// ─────────────────────────────────────────────────────────────────────────────
+export class TelegramBotAdapter {
+  private botToken: string;
+  private static BASE = 'https://api.telegram.org/bot';
+
+  constructor(credentials: { bot_token: string }) {
+    this.botToken = credentials.bot_token;
+  }
+
+  async sendMessage(chatId: string | number, text: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      const url = `${TelegramBotAdapter.BASE}${this.botToken}/sendMessage`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML' }),
+      });
+
+      if (!response.ok) {
+        const err: any = await response.json();
+        return { success: false, error: err.description || `HTTP ${response.status}` };
+      }
+
+      return { success: true };
+    } catch (error: any) {
+      return { success: false, error: error.message };
+    }
+  }
+}

@@ -33,7 +33,7 @@ const ControlledTabs = ({ variant, size }: { variant?: 'underline' | 'pill' | 's
   const [active, setActive] = useState('overview');
   return (
     <div className="space-y-4">
-      <Tabs tabs={DEMO_TABS} activeTabId={active} onTabChange={setActive} variant={variant} size={size} />
+      <Tabs tabs={DEMO_TABS} activeTab={active} onChange={setActive} variant={variant} size={size} />
       <div className="p-4 bg-white/5 rounded-xl text-xs text-gray-300">
         Active tab: <span className="font-bold text-white">{active}</span>
       </div>
@@ -41,19 +41,25 @@ const ControlledTabs = ({ variant, size }: { variant?: 'underline' | 'pill' | 's
   );
 };
 
+const tabsDefaultArgs = { tabs: DEMO_TABS, activeTab: 'overview', onChange: () => {} };
+
 export const Underline: Story = {
+  args: tabsDefaultArgs,
   render: () => <ControlledTabs variant="underline" />,
 };
 
 export const Pill: Story = {
+  args: tabsDefaultArgs,
   render: () => <ControlledTabs variant="pill" />,
 };
 
 export const Segment: Story = {
+  args: tabsDefaultArgs,
   render: () => <ControlledTabs variant="segment" />,
 };
 
 export const AllVariants: Story = {
+  args: tabsDefaultArgs,
   render: () => (
     <div className="space-y-8">
       {(['underline', 'pill', 'segment'] as const).map(v => (

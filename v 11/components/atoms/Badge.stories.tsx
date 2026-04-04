@@ -39,6 +39,7 @@ export const WithPulseDot: Story = {
 };
 
 export const AllVariants: Story = {
+  args: { children: '' },
   render: () => (
     <div className="flex flex-wrap gap-2">
       {(['default', 'primary', 'success', 'warning', 'error', 'info', 'outline'] as const).map(v => (
@@ -49,6 +50,7 @@ export const AllVariants: Story = {
 };
 
 export const WithDots: Story = {
+  args: { children: '' },
   render: () => (
     <div className="flex flex-wrap gap-2">
       {(['success', 'warning', 'error', 'info'] as const).map(v => (

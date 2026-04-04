@@ -10,7 +10,7 @@ import { useQueryClient, useQuery } from '@tanstack/react-query';
 import { useWorkspaces, QK } from '../../hooks/useQueries';
 import { supabase } from '../../lib/supabase';
 import { WorkspacesSkeleton } from '../dashboard/skeletons/DashboardSkeletons';
-import type { User, Workspace } from '../../types';
+import type { User, Workspace, Agent } from '../../types';
 
 const WorkspacesScreen = lazy(() => import('../dashboard/WorkspacesScreen'));
 
@@ -48,7 +48,7 @@ export const WorkspacesContainer: React.FC<WorkspacesContainerProps> = ({
 
   const workspacesWithCounts: Workspace[] = (workspaces ?? []).map(ws => ({
     ...ws,
-    agents: (agentRows || []).filter((a: any) => a.workspace_id === ws.id),
+    agents: (agentRows || []).filter((a: any) => a.workspace_id === ws.id) as Agent[],
   }));
 
   // Optimistically refresh after a create / delete event from parent

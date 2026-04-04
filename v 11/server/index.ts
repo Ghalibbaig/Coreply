@@ -22,6 +22,9 @@ import webhooksRouter from './routes/webhooks.js';
 import outboundRouter from './routes/outbound.js';
 import workspacesRouter from './routes/workspaces.js';
 import agentsRouter from './routes/agents.js';
+import bookingsRouter from './routes/bookings.js';
+import formsRouter from './routes/forms.js';
+import { startScheduler } from './services/scheduledTriggers.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
 import { errorHandler } from './middleware/validation.js';
 
@@ -124,6 +127,8 @@ app.use('/api/voice', apiLimiter, voiceRouter);
 app.use('/api/outbound', apiLimiter, outboundRouter);
 app.use('/api/workspaces', apiLimiter, workspacesRouter);
 app.use('/api/agents', apiLimiter, agentsRouter);
+app.use('/api/bookings', apiLimiter, bookingsRouter);
+app.use('/api/forms', apiLimiter, formsRouter);
 
 // Webhook routes (no rate limiting for callbacks)
 app.use('/api/webhooks', webhooksRouter);
@@ -160,6 +165,9 @@ app.listen(PORT, () => {
   console.log(`🔗 Health: http://localhost:${PORT}/health`);
   console.log(`✅ Server started successfully`);
   console.log('=================================');
+
+  // E-5: Start scheduled automation trigger engine
+  startScheduler();
 });
 
 export default app;

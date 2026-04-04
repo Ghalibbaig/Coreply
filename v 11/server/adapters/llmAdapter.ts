@@ -1,20 +1,68 @@
 import { LLMKeyManager, LLMProvider } from '../services/llmKeyManager.js';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenerativeAI, FunctionDeclarationSchemaType } from '@google/generative-ai';
 
 export interface LLMMessage {
   role: 'user' | 'assistant' | 'system';
   content: string;
 }
 
+/** A function/tool definition passed to the LLM (OpenAI / Gemini format) */
+export interface LLMTool {
+  name: string;
+  description: string;
+  parameters: {
+    type: 'object';
+    properties: Record<string, { type: string; description?: string; enum?: string[] }>;
+    required?: string[];
+  };
+}
+
+/** A tool call returned by the LLM */
+export interface LLMToolCall {
+  id: string;
+  name: string;
+  args: Record<string, any>;
+}
+
 export interface LLMResponse {
   content: string;
   provider: LLMProvider;
   model: string;
+  toolCalls?: LLMToolCall[];
   usage?: {
     promptTokens: number;
     completionTokens: number;
     totalTokens: number;
   };
+}
+
+/**
+ * Retry wrapper — calls UniversalLLMAdapter.chat() up to 3 attempts
+ * with exponential backoff (1 s → 2 s) on transient errors.
+ */
+export async function chatWithRetry(
+  workspaceId: string,
+  messages: LLMMessage[],
+  systemPrompt?: string,
+  tools?: LLMTool[]
+): Promise<LLMResponse> {
+  const maxAttempts = 3;
+  let lastErr: Error = new Error('LLM unavailable');
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await UniversalLLMAdapter.chat(workspaceId, messages, systemPrompt, tools);
+    } catch (err: any) {
+      lastErr = err;
+      // Don't retry on clear config errors
+      if (err.message?.includes('No LLM configured') || err.message?.includes('Invalid') || err.message?.includes('Unauthorized')) {
+        throw err;
+      }
+      if (attempt < maxAttempts) {
+        await new Promise(r => setTimeout(r, 1000 * attempt));
+      }
+    }
+  }
+  throw lastErr;
 }
 
 /**
@@ -25,12 +73,14 @@ export interface LLMResponse {
 export class UniversalLLMAdapter {
   
   /**
-   * Send message to user's chosen LLM provider
+   * Send message to user's chosen LLM provider.
+   * Pass optional tools[] to enable function/tool calling (OpenAI + Gemini).
    */
   static async chat(
     workspaceId: string,
     messages: LLMMessage[],
-    systemPrompt?: string
+    systemPrompt?: string,
+    tools?: LLMTool[]
   ): Promise<LLMResponse> {
     
     // Get workspace's active LLM configuration
@@ -43,10 +93,10 @@ export class UniversalLLMAdapter {
     // Route to appropriate provider
     switch (config.provider) {
       case 'openai':
-        return this.chatOpenAI(config.apiKey, config.modelName, messages, systemPrompt);
+        return this.chatOpenAI(config.apiKey, config.modelName, messages, systemPrompt, tools);
       
       case 'google':
-        return this.chatGemini(config.apiKey, config.modelName, messages, systemPrompt);
+        return this.chatGemini(config.apiKey, config.modelName, messages, systemPrompt, tools);
       
       case 'anthropic':
         return this.chatClaude(config.apiKey, config.modelName, messages, systemPrompt);
@@ -66,28 +116,39 @@ export class UniversalLLMAdapter {
   }
   
   /**
-   * OpenAI (ChatGPT, GPT-4, GPT-4o)
+   * OpenAI (ChatGPT, GPT-4, GPT-4o) — supports tool calling
    */
   private static async chatOpenAI(
     apiKey: string,
     model: string,
     messages: LLMMessage[],
-    systemPrompt?: string
+    systemPrompt?: string,
+    tools?: LLMTool[]
   ): Promise<LLMResponse> {
     
+    const body: Record<string, any> = {
+      model: model || 'gpt-4o',
+      messages: [
+        ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
+        ...messages.map(m => ({ role: m.role, content: m.content }))
+      ]
+    };
+
+    if (tools && tools.length > 0) {
+      body.tools = tools.map(t => ({
+        type: 'function',
+        function: { name: t.name, description: t.description, parameters: t.parameters },
+      }));
+      body.tool_choice = 'auto';
+    }
+
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${apiKey}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({
-        model: model || 'gpt-4o',
-        messages: [
-          ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
-          ...messages.map(m => ({ role: m.role, content: m.content }))
-        ]
-      })
+      body: JSON.stringify(body)
     });
     
     if (!response.ok) {
@@ -96,11 +157,18 @@ export class UniversalLLMAdapter {
     }
     
     const data: any = await response.json();
-    
+    const choice = data.choices[0];
+    const toolCalls: LLMToolCall[] = (choice?.message?.tool_calls || []).map((tc: any) => ({
+      id:   tc.id,
+      name: tc.function?.name,
+      args: JSON.parse(tc.function?.arguments || '{}'),
+    }));
+
     return {
-      content: data.choices[0]?.message?.content || '',
+      content: choice?.message?.content || '',
       provider: 'openai',
       model: model,
+      ...(toolCalls.length > 0 ? { toolCalls } : {}),
       usage: {
         promptTokens: data.usage?.prompt_tokens || 0,
         completionTokens: data.usage?.completion_tokens || 0,
@@ -110,19 +178,38 @@ export class UniversalLLMAdapter {
   }
   
   /**
-   * Google Gemini (Flash, Pro, Ultra)
+   * Google Gemini (Flash, Pro, Ultra) — supports tool calling
    */
   private static async chatGemini(
     apiKey: string,
     model: string,
     messages: LLMMessage[],
-    systemPrompt?: string
+    systemPrompt?: string,
+    tools?: LLMTool[]
   ): Promise<LLMResponse> {
     
     const genAI = new GoogleGenerativeAI(apiKey);
     const geminiModel = genAI.getGenerativeModel({ 
       model: model || 'gemini-2.0-flash-exp',
-      systemInstruction: systemPrompt
+      systemInstruction: systemPrompt,
+      ...(tools && tools.length > 0 ? {
+        tools: [{
+          functionDeclarations: tools.map(t => ({
+            name: t.name,
+            description: t.description,
+            parameters: {
+              type: FunctionDeclarationSchemaType.OBJECT,
+              properties: Object.fromEntries(
+                Object.entries(t.parameters.properties).map(([k, v]) => [
+                  k,
+                  { type: (FunctionDeclarationSchemaType as any)[v.type.toUpperCase()] ?? v.type, description: v.description, ...(v.enum ? { enum: v.enum } : {}) }
+                ])
+              ),
+              required: t.parameters.required,
+            },
+          })),
+        }],
+      } : {}),
     });
     
     const chat = geminiModel.startChat({
@@ -134,11 +221,25 @@ export class UniversalLLMAdapter {
     
     const lastMessage = messages[messages.length - 1];
     const result = await chat.sendMessage(lastMessage.content);
-    
+    const candidate = result.response.candidates?.[0];
+    const parts = candidate?.content?.parts || [];
+
+    // Extract tool calls if present
+    const toolCalls: LLMToolCall[] = parts
+      .filter((p: any) => p.functionCall)
+      .map((p: any, i: number) => ({
+        id:   `gemini-tc-${i}`,
+        name: p.functionCall.name,
+        args: p.functionCall.args || {},
+      }));
+
+    const textContent = parts.find((p: any) => p.text)?.text || '';
+
     return {
-      content: result.response.candidates?.[0]?.content?.parts?.[0]?.text || '',
+      content: textContent,
       provider: 'google',
-      model: model
+      model: model,
+      ...(toolCalls.length > 0 ? { toolCalls } : {}),
     };
   }
   

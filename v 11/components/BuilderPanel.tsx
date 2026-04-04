@@ -488,7 +488,7 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
             ...fields,
             ...(existing.credentialsStoredSecurely !== undefined && { credentialsStoredSecurely: existing.credentialsStoredSecurely }),
             ...(existing.savedWebhookUrl !== undefined && { savedWebhookUrl: existing.savedWebhookUrl }),
-        };
+        } as { connected: boolean; credentialsStoredSecurely?: unknown; savedWebhookUrl?: unknown } & Record<keyof typeof DEFAULT_HANDLE_FIELDS, string>;
     };
 
     const setHandleConnection = (handleKey: string, connected: boolean) => {

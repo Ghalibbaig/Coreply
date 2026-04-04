@@ -68,6 +68,7 @@ export const Hoverable: Story = {
 };
 
 export const AllVariants: Story = {
+  args: { children: '' },
   render: () => (
     <div className="grid grid-cols-2 gap-4">
       {(['default', 'raised', 'outline', 'ghost', 'glass'] as const).map(v => (

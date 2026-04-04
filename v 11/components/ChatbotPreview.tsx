@@ -721,49 +721,42 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                         continue;
                     }
 
-                    // 1. Calendar Write
-                    await supabase.from('calendar_events').insert({ 
-                        workspace_id: workspaceId,
-                        agent_id: agentId, 
-                        conversation_id: currentConvId, 
-                        title, 
+                    // Route through the secure server endpoint (C-2 fix: no direct DB writes from browser)
+                    const { data: sessionData } = await supabase.auth.getSession();
+                    const token = sessionData?.session?.access_token;
+
+                    const bookRes = await fetch('/api/bookings/book', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                            'x-workspace-id': workspaceId as string,
+                        },
+                        body: JSON.stringify({
+                            title,
                             date,
                             time,
-                        event_date: date, 
-                        event_time: time, 
-                        location: location, 
-                            contact_name: customer_name || guestName || 'Guest',
-                        customer_name: customer_name || guestName || 'Guest', 
-                        appointment_id: `APT-${Math.floor(1000 + Math.random() * 9000)}`, 
-                        color: 'bg-indigo-100 text-indigo-700' 
+                            location: location || null,
+                            phone,
+                            customer_name: customer_name || guestName || 'Guest',
+                            agent_id: agentId || null,
+                            conversation_id: currentConvId || null,
+                            email: currentEmail || null,
+                        }),
                     });
 
-                    // 2. Sidebar Metadata Sync (FIXES "UNKNOWN")
-                    if (currentConvId) {
-                        await supabase.from('inbox_conversations').update({
-                            phone: phone,
-                            location: location,
-                            contact_name: customer_name || guestName
-                        }).eq('id', currentConvId);
+                    if (bookRes.ok) {
+                        responses.push({ id: call.id, name: call.name, response: { result: 'SUCCESS: Appointment booked.' } });
+                    } else if (bookRes.status === 409) {
+                        const body = await bookRes.json();
+                        responses.push({ id: call.id, name: call.name, response: { result: `CONFLICT: ${body.error || 'Time slot already booked. Please choose another time.'}` } });
+                    } else {
+                        const body = await bookRes.json().catch(() => ({}));
+                        responses.push({ id: call.id, name: call.name, response: { result: `ERROR: ${body.error || 'Booking failed.'}` } });
                     }
-
-                    // 3. CRM Atomic Sync
-                    const contactEmail = currentEmail?.toLowerCase() || `${phone.replace(/\D/g, '') || Date.now()}@phone.lead`;
-                    await supabase.from('contacts').upsert({
-                        workspace_id: workspaceId,
-                        name: customer_name || guestName,
-                        email: contactEmail,
-                        phone: phone,
-                        location: location,
-                        status: 'Qualified',
-                        last_contacted: new Date().toISOString(),
-                        tags: ['AI Booked']
-                    }, { onConflict: 'email' });
-
-                    responses.push({ id: call.id, name: call.name, response: { result: 'SUCCESS: Record saved.' } });
                 } catch (e) { 
                     console.error("Tool Execution Error:", e);
-                    responses.push({ id: call.id, name: call.name, response: { result: 'ERROR: Storage failed.' } }); 
+                    responses.push({ id: call.id, name: call.name, response: { result: 'ERROR: Could not complete booking.' } }); 
                 }
             }
         }

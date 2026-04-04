@@ -1,0 +1,283 @@
+/**
+ * bookings.ts — Secure server-side booking endpoint.
+ *
+ * Moves the book_appointment tool execution from the browser (C-2) to the
+ * server, adding calendar conflict detection (C-3) and Google Calendar
+ * webhook dispatch (C-4).
+ *
+ * Public routes:
+ *   POST /api/bookings/book          — AI tool call handler (requires auth)
+ *   GET  /api/bookings/slots         — Available time slots (requires auth)
+ *   GET  /api/bookings               — List workspace bookings (requires auth)
+ */
+
+import { Router, Request, Response } from 'express';
+import { z } from 'zod';
+import { getSupabase } from '../lib/supabase.js';
+import { verifyAuth } from '../middleware/auth.js';
+import { fireAutomationEvent } from '../services/automationEngine.js';
+import { sendSlackNotification } from '../services/automationEngine.js';
+import { syncBookingToSheets } from '../services/sheetsSync.js';
+import { executeFlows } from '../services/flowExecutor.js';
+
+const router = Router();
+
+// ── Validation schema ────────────────────────────────────────────────────────
+const BookSchema = z.object({
+  title:         z.string().min(1).max(200),
+  customer_name: z.string().min(1).max(200),
+  phone:         z.string().min(1).max(50),
+  date:          z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD'),
+  time:          z.string().regex(/^\d{2}:\d{2}$/, 'time must be HH:MM'),
+  location:      z.string().max(500).optional(),
+  agent_id:      z.string().uuid().optional(),
+  conversation_id: z.string().uuid().optional(),
+  email:         z.string().email().optional(),
+});
+
+// ── POST /api/bookings/book ──────────────────────────────────────────────────
+/**
+ * Creates a booking in calendar_events.
+ * - Checks for conflicts at the requested date+time (C-3).
+ * - Fires Google Calendar webhook if configured (C-4).
+ * - Upserts contact in CRM and fires booking_created automation (H-1).
+ */
+router.post('/book', verifyAuth, async (req: Request, res: Response) => {
+  const workspaceId = req.workspace_id;
+  if (!workspaceId) {
+    return res.status(400).json({ error: 'Workspace ID required' });
+  }
+
+  const parsed = BookSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(422).json({ error: 'Validation failed', details: parsed.error.flatten() });
+  }
+
+  const { title, customer_name, phone, date, time, location, agent_id, conversation_id, email } = parsed.data;
+  const supabase = getSupabase();
+
+  try {
+    // ── C-3: Check for existing booking at same workspace + date + time ────
+    const { data: conflict } = await supabase
+      .from('calendar_events')
+      .select('id')
+      .eq('workspace_id', workspaceId)
+      .eq('event_date', date)
+      .eq('event_time', time)
+      .maybeSingle();
+
+    if (conflict) {
+      return res.status(409).json({
+        error: 'Time slot already booked',
+        conflict_id: conflict.id,
+        suggestion: 'Please choose a different time.',
+      });
+    }
+
+    // ── Insert calendar event ───────────────────────────────────────────────
+    const appointmentId = `APT-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    const { data: calEvent, error: calError } = await supabase
+      .from('calendar_events')
+      .insert([{
+        workspace_id:    workspaceId,
+        agent_id:        agent_id        || null,
+        conversation_id: conversation_id || null,
+        title,
+        date,
+        time,
+        event_date:      date,
+        event_time:      time,
+        location:        location || null,
+        contact_name:    customer_name,
+        customer_name,
+        phone,
+        appointment_id:  appointmentId,
+        color:           'bg-indigo-100 text-indigo-700',
+        created_at:      new Date().toISOString(),
+      }])
+      .select('id')
+      .single();
+
+    if (calError) {
+      console.error('[Bookings] calendar_events insert error:', calError);
+      return res.status(500).json({ error: 'Failed to create booking' });
+    }
+
+    // ── Update conversation metadata if provided ────────────────────────────
+    if (conversation_id) {
+      await supabase
+        .from('inbox_conversations')
+        .update({ phone, location: location || null, contact_name: customer_name })
+        .eq('id', conversation_id)
+        .eq('workspace_id', workspaceId);
+    }
+
+    // ── Upsert contact in CRM ───────────────────────────────────────────────
+    let contactId: string | undefined;
+    const { data: existingContact } = await supabase
+      .from('contacts')
+      .select('id')
+      .eq('workspace_id', workspaceId)
+      .eq('phone', phone)
+      .maybeSingle();
+
+    if (existingContact) {
+      contactId = existingContact.id;
+      await supabase
+        .from('contacts')
+        .update({ name: customer_name, status: 'Qualified', last_contacted: new Date().toISOString(), tags: ['AI Booked'] })
+        .eq('id', contactId);
+    } else {
+      const contactPayload: Record<string, any> = {
+        workspace_id:   workspaceId,
+        name:           customer_name,
+        phone,
+        status:         'Qualified',
+        source:         'chatbot',
+        last_contacted: new Date().toISOString(),
+        tags:           ['AI Booked'],
+        created_at:     new Date().toISOString(),
+      };
+      if (email) contactPayload.email = email;
+
+      const { data: newContact } = await supabase
+        .from('contacts')
+        .insert([contactPayload])
+        .select('id')
+        .single();
+      contactId = newContact?.id;
+    }
+
+    // ── C-4: Fire Google Calendar webhook if channel configured ────────────
+    const { data: gcalConfig } = await supabase
+      .from('workspace_channel_configs')
+      .select('config')
+      .eq('workspace_id', workspaceId)
+      .eq('channel_type', 'google_calendar')
+      .maybeSingle();
+
+    if (gcalConfig?.config?.webhookUrl) {
+      fetch(gcalConfig.config.webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event:    'booking_created',
+          title,
+          customer: customer_name,
+          phone,
+          date,
+          time,
+          location: location || '',
+          appointment_id: appointmentId,
+        }),
+      }).catch(err => console.error('[Bookings] Google Calendar webhook failed:', err.message));
+    }
+
+    // ── H-1: Fire automation event ─────────────────────────────────────────
+    await fireAutomationEvent(workspaceId, 'booking_created', {
+      contact_id:   contactId || '',
+      contact_name: customer_name,
+      phone,
+      date,
+      time,
+      location:     location || '',
+      appointment_id: appointmentId,
+      calendar_event_id: calEvent.id,
+    });
+
+    // ── M-1: Sync booking to Google Sheets (fire-and-forget) ──────────────────────
+    syncBookingToSheets(workspaceId, {
+      appointment_id: appointmentId,
+      contact_name:   customer_name,
+      phone,
+      date,
+      time,
+      location:   location || '',
+      created_at: new Date().toISOString(),
+    }).catch(err => console.error('[Bookings] sheetsSync failed:', err.message));
+
+    // ── M-3: Slack notification (fire-and-forget) ──────────────────────────────
+    sendSlackNotification(
+      workspaceId,
+      `*New Booking* – ${customer_name}\n*Date:* ${date} at ${time}*Phone:* ${phone}${location ? `\n*Location:* ${location}` : ''}\n*ID:* ${appointmentId}`
+    ).catch(err => console.error('[Bookings] Slack notify failed:', err.message));
+
+    // E-2: Execute any matching visual flows (fire-and-forget)
+    executeFlows(workspaceId, 'booking_created', {
+      contact_id:   contactId || '',
+      contact_name: customer_name,
+      phone,
+      date,
+      time,
+      location:     location || '',
+      appointment_id: appointmentId,
+    }).catch(() => {});
+
+    return res.status(201).json({
+      success:        true,
+      appointment_id: appointmentId,
+      calendar_event_id: calEvent.id,
+      contact_id:     contactId,
+    });
+  } catch (err: any) {
+    console.error('[Bookings] /book error:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ── GET /api/bookings/slots ──────────────────────────────────────────────────
+/**
+ * Returns booked time slots for a given date so the AI can report availability.
+ * Query params: date (YYYY-MM-DD) required.
+ */
+router.get('/slots', verifyAuth, async (req: Request, res: Response) => {
+  const workspaceId = req.workspace_id;
+  const { date } = req.query as { date?: string };
+
+  if (!workspaceId) return res.status(400).json({ error: 'Workspace ID required' });
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return res.status(422).json({ error: 'date query param required (YYYY-MM-DD)' });
+  }
+
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from('calendar_events')
+    .select('event_time, title')
+    .eq('workspace_id', workspaceId)
+    .eq('event_date', date)
+    .order('event_time', { ascending: true });
+
+  if (error) return res.status(500).json({ error: error.message });
+
+  return res.json({ date, booked_slots: (data || []).map(r => r.event_time) });
+});
+
+// ── GET /api/bookings ────────────────────────────────────────────────────────
+/**
+ * Returns all bookings for the workspace. Optional query param: agent_id.
+ */
+router.get('/', verifyAuth, async (req: Request, res: Response) => {
+  const workspaceId = req.workspace_id;
+  if (!workspaceId) return res.status(400).json({ error: 'Workspace ID required' });
+
+  const { agent_id, limit = '50', offset = '0' } = req.query as Record<string, string>;
+  const supabase = getSupabase();
+
+  let query = supabase
+    .from('calendar_events')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .order('event_date', { ascending: false })
+    .order('event_time', { ascending: false })
+    .range(Number(offset), Number(offset) + Number(limit) - 1);
+
+  if (agent_id) query = query.eq('agent_id', agent_id);
+
+  const { data, error } = await query;
+  if (error) return res.status(500).json({ error: error.message });
+
+  return res.json({ bookings: data || [] });
+});
+
+export default router;
