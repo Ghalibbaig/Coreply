@@ -833,9 +833,17 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                 }
 
                 if (existingContactId) {
-                    await supabase.from('contacts').update(contactPayload).eq('id', existingContactId).catch(() => {});
+                    try {
+                        await supabase.from('contacts').update(contactPayload).eq('id', existingContactId);
+                    } catch (err) {
+                        console.error('[ChatbotPreview] Update contact error:', err);
+                    }
                 } else {
-                    await supabase.from('contacts').insert(contactPayload).catch(() => {});
+                    try {
+                        await supabase.from('contacts').insert(contactPayload);
+                    } catch (err) {
+                        console.error('[ChatbotPreview] Insert contact error:', err);
+                    }
                 }
             }
 
