@@ -190,7 +190,7 @@ export class UniversalLLMAdapter {
     
     const genAI = new GoogleGenerativeAI(apiKey);
     const geminiModel = genAI.getGenerativeModel({ 
-      model: model || 'gemini-2.0-flash-exp',
+      model: model || 'gemini-2.5-flash-native-audio-preview-12-2025',
       systemInstruction: systemPrompt,
       ...(tools && tools.length > 0 ? {
         tools: [{

@@ -156,7 +156,7 @@ export class LLMKeyManager {
     if (fallbackKey) {
       return {
         provider: 'google',
-        modelName: 'gemini-2.0-flash',
+        modelName: 'gemini-2.5-flash-native-audio-preview-12-2025',
         apiKey: fallbackKey,
       };
     }
@@ -271,7 +271,7 @@ export class LLMKeyManager {
     );
     
     if (response.ok) {
-      return { valid: true, model: 'gemini-2.0-flash-exp' };
+      return { valid: true, model: 'gemini-2.5-flash-native-audio-preview-12-2025' };
     }
     
     return { valid: false, error: 'Invalid Gemini API key' };

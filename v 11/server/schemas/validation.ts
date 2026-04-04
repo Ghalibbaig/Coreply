@@ -7,7 +7,7 @@ import { z } from 'zod';
 export const createGeminiSessionSchema = z.object({
   workspace_id: z.string().uuid('Invalid workspace ID'),
   agent_id: z.string().uuid('Invalid agent ID'),
-  modelName: z.string().optional().default('gemini-2.0-flash-exp'),
+  modelName: z.string().optional().default('gemini-2.5-flash-native-audio-preview-12-2025'),
   config: z.record(z.any()).optional().default({}),
 });
 

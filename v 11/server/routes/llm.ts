@@ -239,9 +239,9 @@ router.get(
           id: 'google',
           name: 'Google Gemini',
           models: [
-            { id: 'gemini-2.0-flash-exp', name: 'Gemini 2.0 Flash (Recommended)', pricing: 'FREE tier!' },
-            { id: 'gemini-1.5-pro', name: 'Gemini 1.5 Pro', pricing: '$0.05/1M tokens' },
-            { id: 'gemini-1.5-flash', name: 'Gemini 1.5 Flash', pricing: '$0.01/1M tokens' }
+            { id: 'gemini-2.5-flash-native-audio-preview-12-2025', name: 'Gemini 2.5 Flash Native Audio (Preview)', pricing: 'FREE tier!' },
+            { id: 'gemini-2.0-flash-exp', name: 'Gemini 2.0 Flash', pricing: 'FREE tier!' },
+            { id: 'gemini-1.5-pro', name: 'Gemini 1.5 Pro', pricing: '$0.05/1M tokens' }
           ],
           pricing: 'FREE tier available (60 req/min)',
           speed: 'Fast',
