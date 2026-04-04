@@ -8,7 +8,7 @@ import {
   verifyAgentOwnership 
 } from '../middleware/auth.js';
 import { geminiLimiter, checkPlanLimits, checkUsageQuota } from '../middleware/rateLimiter.js';
-import { UniversalLLMAdapter } from '../adapters/llmAdapter.js';
+import { UniversalLLMAdapter, chatWithRetry } from '../adapters/llmAdapter.js';
 import { LLMKeyManager } from '../services/llmKeyManager.js';
 import { AgentService } from '../services/AgentService.js';
 
@@ -207,9 +207,8 @@ router.post(
         : '';
       const systemPrompt = baseSystemPrompt + toolInstruction;
 
-      // Call user's configured LLM via UniversalLLMAdapter
-      // This automatically routes to the user's chosen provider (OpenAI/Gemini/Claude/Groq/Mistral/OpenRouter)
-      const aiResponse = await UniversalLLMAdapter.chat(
+      // Call user's configured LLM with retry (handles transient 429 / 5xx)
+      const aiResponse = await chatWithRetry(
         req.workspace_id!,
         [
           ...conversationHistory.map((msg: ChatMessage) => ({
@@ -331,7 +330,7 @@ router.post(
 
       const systemPrompt = agent.config?.systemPrompt || 'You are a helpful assistant.';
 
-      const aiResponse = await UniversalLLMAdapter.chat(
+      const aiResponse = await chatWithRetry(
         req.workspace_id!,
         [
           ...conversationHistory.map((msg: ChatMessage) => ({
@@ -467,7 +466,7 @@ router.post(
         return res.status(400).json({ error: 'systemPrompt is required' });
       }
 
-      const aiResponse = await UniversalLLMAdapter.chat(
+      const aiResponse = await chatWithRetry(
         req.workspace_id!,
         [
           {

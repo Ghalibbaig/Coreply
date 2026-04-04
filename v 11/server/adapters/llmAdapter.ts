@@ -212,12 +212,32 @@ export class UniversalLLMAdapter {
       } : {}),
     });
     
-    const chat = geminiModel.startChat({
-      history: messages.slice(0, -1).map(m => ({
-        role: m.role === 'user' ? 'user' : 'model',
-        parts: [{ text: m.content }]
-      }))
-    });
+    // Build Gemini-compatible history.
+    // Rules enforced by the SDK:
+    //   1. History must start with a 'user' turn (never 'model').
+    //   2. Turns must strictly alternate user → model → user → …
+    //      (no two consecutive turns with the same role).
+    const rawHistory = messages.slice(0, -1).map(m => ({
+      role: m.role === 'user' ? 'user' : 'model',
+      parts: [{ text: m.content }],
+    }));
+
+    // Drop any leading model turns
+    const firstUserIdx = rawHistory.findIndex(h => h.role === 'user');
+    const trimmedHistory = firstUserIdx > 0 ? rawHistory.slice(firstUserIdx) : rawHistory;
+
+    // Merge consecutive same-role turns into one (keeps alternating requirement)
+    const geminiHistory: { role: string; parts: { text: string }[] }[] = [];
+    for (const turn of trimmedHistory) {
+      const last = geminiHistory[geminiHistory.length - 1];
+      if (last && last.role === turn.role) {
+        last.parts[0] = { text: last.parts[0].text + '\n' + turn.parts[0].text };
+      } else {
+        geminiHistory.push({ role: turn.role, parts: [{ text: turn.parts[0].text }] });
+      }
+    }
+
+    const chat = geminiModel.startChat({ history: geminiHistory });
     
     const lastMessage = messages[messages.length - 1];
     const result = await chat.sendMessage(lastMessage.content);

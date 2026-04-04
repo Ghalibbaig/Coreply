@@ -14,7 +14,7 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { getSupabase } from '../lib/supabase.js';
-import { UniversalLLMAdapter } from '../adapters/llmAdapter.js';
+import { UniversalLLMAdapter, chatWithRetry } from '../adapters/llmAdapter.js';
 import { fireAutomationEvent } from '../services/automationEngine.js';
 import { sendSlackNotification } from '../services/automationEngine.js';
 import { syncBookingToSheets } from '../services/sheetsSync.js';
@@ -98,7 +98,7 @@ router.post('/chat', async (req: Request, res: Response) => {
   const systemPrompt = baseSystemPrompt + toolInstruction;
 
   try {
-    const aiResponse = await UniversalLLMAdapter.chat(
+    const aiResponse = await chatWithRetry(
       workspace_id,
       [
         ...conversationHistory.map((m: any) => ({ role: m.role as 'user' | 'assistant', content: m.content })),
@@ -334,7 +334,7 @@ router.post('/voice-turn', async (req: Request, res: Response) => {
   const systemPrompt = agentData.config?.systemPrompt || 'You are a helpful voice assistant.';
 
   try {
-    const aiResponse = await UniversalLLMAdapter.chat(
+    const aiResponse = await chatWithRetry(
       workspace_id,
       [
         ...conversationHistory.map((m: any) => ({ role: m.role as 'user' | 'assistant', content: m.content })),
