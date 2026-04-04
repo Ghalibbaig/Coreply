@@ -313,4 +313,47 @@ router.post('/book', async (req: Request, res: Response) => {
   }
 });
 
+// ── POST /api/public/voice-turn ──────────────────────────────────────────────
+/**
+ * One voice turn for anonymous visitors.
+ * Generates a text response from the agent's LLM.
+ * TTS audio generation is skipped (requires workspace Google TTS key).
+ */
+router.post('/voice-turn', async (req: Request, res: Response) => {
+  const { workspace_id, agent_id, message, conversationHistory = [], voiceName } = req.body;
+
+  if (!workspace_id || !agent_id || !message?.trim()) {
+    return res.status(400).json({ error: 'workspace_id, agent_id, and message are required' });
+  }
+
+  const agentData = await resolvePublicAgent(workspace_id, agent_id);
+  if (!agentData) {
+    return res.status(404).json({ error: 'Agent not found' });
+  }
+
+  const systemPrompt = agentData.config?.systemPrompt || 'You are a helpful voice assistant.';
+
+  try {
+    const aiResponse = await UniversalLLMAdapter.chat(
+      workspace_id,
+      [
+        ...conversationHistory.map((m: any) => ({ role: m.role as 'user' | 'assistant', content: m.content })),
+        { role: 'user' as const, content: message },
+      ],
+      systemPrompt
+    );
+
+    return res.json({
+      success: true,
+      response: aiResponse.content || '',
+      audioData: null, // TTS requires auth; browser falls back to Web Speech API
+      provider: aiResponse.provider,
+      model: aiResponse.model,
+    });
+  } catch (err: any) {
+    console.error('[PublicVoice] /voice-turn error:', err);
+    return res.status(500).json({ error: err.message || 'Voice AI error' });
+  }
+});
+
 export default router;

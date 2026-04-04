@@ -284,14 +284,14 @@ router.post(
       });
     } catch (error: any) {
       console.error('LLM chat error:', error);
-
-      await logUsage({
+      // Fire-and-forget — do not await; a logUsage failure must never block the 500 response
+      logUsage({
         workspace_id: req.workspace_id || 'unknown',
         user_id: req.user?.id || 'unknown',
         agent_id: req.agent_id || 'unknown',
         action: 'gemini_chat',
         status: 'failed',
-      });
+      }).catch(() => {});
 
       res.status(500).json({
         error: 'Failed to process message',
@@ -374,13 +374,13 @@ router.post(
     } catch (error: any) {
       console.error('voice-turn error:', error);
 
-      await logUsage({
+      logUsage({
         workspace_id: req.workspace_id || 'unknown',
         user_id: req.user?.id || 'unknown',
         agent_id: req.agent_id || 'unknown',
         action: 'gemini_chat',
         status: 'failed',
-      });
+      }).catch(() => {});
 
       return res.status(500).json({ error: 'Failed to process voice turn', details: error.message });
     }

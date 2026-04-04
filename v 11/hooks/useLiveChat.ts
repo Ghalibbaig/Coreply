@@ -89,8 +89,14 @@ export function useLiveChat(
 
       const session = await supabase.auth.getSession();
       const token = session.data.session?.access_token;
-      if (!token) {
-        return { success: false, error: 'Please sign in again to continue voice chat.' };
+
+      // Use authenticated endpoint for logged-in users (admin/builder preview),
+      // fall back to public endpoint for anonymous website visitors.
+      const voiceEndpoint = token ? '/api/gemini/voice-turn' : '/api/public/voice-turn';
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+        headers['x-workspace-id'] = workspaceId;
       }
 
       const recentHistory = transcript.slice(-10).map((msg) => ({
@@ -98,13 +104,9 @@ export function useLiveChat(
         content: msg.text,
       }));
 
-      const response = await fetch('/api/gemini/voice-turn', {
+      const response = await fetch(voiceEndpoint, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-          'x-workspace-id': workspaceId,
-        },
+        headers,
         body: JSON.stringify({
           workspace_id: workspaceId,
           agent_id: agentId,
