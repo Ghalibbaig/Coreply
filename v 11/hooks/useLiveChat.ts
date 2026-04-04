@@ -44,6 +44,13 @@ export function useLiveChat(
   const speechRecognitionRef = useRef<any>(null);
   const pendingTurnRef = useRef(false);
   const durationTimerRef = useRef<number | null>(null);
+  // Ref so recognition.onend always sees the latest connectionState (avoids stale closure bug)
+  const connectionStateRef = useRef(connectionState);
+
+  // Keep ref in sync so recognition.onend always sees current state
+  useEffect(() => {
+    connectionStateRef.current = connectionState;
+  }, [connectionState]);
 
   const appendTranscript = useCallback((entry: TranscriptEntry) => {
     setTranscript((prev) => [...prev, entry]);
@@ -267,7 +274,7 @@ export function useLiveChat(
     };
 
     recognition.onend = () => {
-      if (connectionState === 'active' && speechRecognitionRef.current === recognition) {
+      if (connectionStateRef.current === 'active' && speechRecognitionRef.current === recognition) {
         try {
           recognition.start();
         } catch {
@@ -278,7 +285,7 @@ export function useLiveChat(
 
     speechRecognitionRef.current = recognition;
     recognition.start();
-  }, [config.language, connectionState, processUserTurn]);
+  }, [config.language, processUserTurn]);
 
   const startChat = useCallback(async () => {
     if (connectionState !== 'idle' && connectionState !== 'error' && connectionState !== 'ended') {

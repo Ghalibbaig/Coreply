@@ -628,13 +628,15 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         // Guard: only auto-start once per component mount
         if (hasStartedRef.current) return;
         const savedEmail = localStorage.getItem('coreply_last_email');
+        const savedPhone = localStorage.getItem('coreply_last_phone');
         const savedName = localStorage.getItem('coreply_last_name');
-        if (savedEmail && savedName && !savedEmail.includes('@preview.local')) {
+        const hasRealEmail = savedEmail && !savedEmail.includes('@preview.local');
+        if (savedName && (hasRealEmail || savedPhone)) {
             hasStartedRef.current = true;
-            setGuestEmail(savedEmail);
-            guestEmailRef.current = savedEmail;
+            if (hasRealEmail) { setGuestEmail(savedEmail!); guestEmailRef.current = savedEmail!; }
+            if (savedPhone) setGuestPhone(savedPhone);
             setGuestName(savedName);
-            handleStartConversation(savedEmail, savedName);
+            handleStartConversation(hasRealEmail ? savedEmail! : undefined, savedName);
         } else if (!config.enablePreChat) {
             // No pre-chat form required — auto-start with a guest identity
             hasStartedRef.current = true;
@@ -786,11 +788,16 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         const name = (nameOverride || guestName || 'Guest').trim();
         const canPersist = Boolean(workspaceId && agentId);
         const isRealEmail = email && !email.includes('@preview.local');
+        const phone = guestPhone.trim() || undefined;
         setIsTyping(true);
         try {
             if (isRealEmail) {
                 localStorage.setItem('coreply_last_email', email);
                 localStorage.setItem('coreply_last_name', name);
+            }
+            if (phone) {
+                localStorage.setItem('coreply_last_phone', phone);
+                if (!isRealEmail) localStorage.setItem('coreply_last_name', name);
             }
             guestEmailRef.current = email;
             setGuestEmail(email);
@@ -801,27 +808,51 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                 activeConvIdRef.current = null;
                 return;
             }
-            
-            const phone = guestPhone.trim() || undefined;
-            // Only save real contacts — skip fake preview emails
-            if (isRealEmail) {
-                await supabase.from('contacts').upsert({
+
+            // Upsert contact — only for real identifiers, no fake preview emails
+            if (isRealEmail || phone) {
+                const contactPayload: any = {
                     workspace_id: workspaceId,
-                    name: name, email: email, ...(phone ? { phone } : {}), status: 'New', last_contacted: new Date().toISOString(), tags: ['Web Lead']
-                }, { onConflict: 'workspace_id,email' });
+                    name, status: 'New', last_contacted: new Date().toISOString(), tags: ['Web Lead']
+                };
+                if (isRealEmail) contactPayload.email = email;
+                if (phone) contactPayload.phone = phone;
+                // Prefer phone dedup; fall back to email
+                if (phone) {
+                    await supabase.from('contacts').upsert(contactPayload, { onConflict: 'workspace_id,phone' }).catch(() => {});
+                } else {
+                    await supabase.from('contacts').upsert(contactPayload, { onConflict: 'workspace_id,email' }).catch(() => {});
+                }
             }
 
-            const { data: existingConv } = await supabase.from('inbox_conversations').select('*').eq('agent_id', agentId).eq('email', email).order('updated_at', { ascending: false }).limit(1).maybeSingle();
-            
+            // Look for existing conversation — phone first (most reliable for return visitors)
+            let existingConv: any = null;
+            if (phone) {
+                const { data } = await supabase.from('inbox_conversations').select('*')
+                    .eq('agent_id', agentId).eq('phone', phone)
+                    .order('updated_at', { ascending: false }).limit(1).maybeSingle();
+                existingConv = data;
+            }
+            if (!existingConv && isRealEmail) {
+                const { data } = await supabase.from('inbox_conversations').select('*')
+                    .eq('agent_id', agentId).eq('email', email)
+                    .order('updated_at', { ascending: false }).limit(1).maybeSingle();
+                existingConv = data;
+            }
+
             if (existingConv) {
                 setActiveConversationId(existingConv.id);
                 activeConvIdRef.current = existingConv.id;
                 const { data: oldMsgs } = await supabase.from('inbox_messages').select('*').eq('conversation_id', existingConv.id).order('created_at', { ascending: true }).limit(20);
                 if (oldMsgs) setMessages(oldMsgs.map(m => ({ id: m.id, role: m.role === 'user' ? 'user' : 'assistant', text: m.content, timestamp: new Date(m.created_at).getTime() })));
             } else {
-                const { data } = await supabase.from('inbox_conversations').insert({ 
-                    workspace_id: workspaceId, agent_id: agentId, contact_name: name, email: email, channel: 'web', status: 'New', unread: true
-                }).select().single();
+                // Insert new conversation — never set fake @preview.local email in DB
+                const convInsert: any = {
+                    workspace_id: workspaceId, agent_id: agentId, contact_name: name, channel: 'web', status: 'New', unread: true
+                };
+                if (isRealEmail) convInsert.email = email;
+                if (phone) convInsert.phone = phone;
+                const { data } = await supabase.from('inbox_conversations').insert(convInsert).select().single();
                 if (data) {
                     setActiveConversationId(data.id);
                     activeConvIdRef.current = data.id;
