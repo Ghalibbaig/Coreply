@@ -1,18 +1,30 @@
 #!/bin/bash
 # ============================================================
 # Coreply - App Start/Restart Script
-# Run this ON THE VPS after uploading files
-# Usage: bash /var/www/coreply/deploy/start.sh
+# Run this ON THE VPS after git pull
+# Usage: cd /var/www/coreply && bash "v 11/deploy/start.sh"
 # ============================================================
 
 set -e
 
+# This script lives inside "v 11/" (the git-tracked source dir).
+# We rsync source → app root first, then build from the root
+# (where PM2 and nginx are configured to serve from).
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SRC_DIR="$(dirname "$SCRIPT_DIR")"   # /var/www/coreply/v 11
 APP_DIR="/var/www/coreply"
-cd "$APP_DIR"
 
 echo "========================================"
 echo "  Building & Starting Coreply"
 echo "========================================"
+
+# ----------------------------
+# Sync source files to app root
+# ----------------------------
+echo "[0/4] Syncing source from v 11/ to app root..."
+rsync -a --exclude 'node_modules/' --exclude 'dist/' --exclude '.env' \
+  "${SRC_DIR}/" "${APP_DIR}/"
+echo "  [✓] Source synced"
 
 # ----------------------------
 # Build Backend
