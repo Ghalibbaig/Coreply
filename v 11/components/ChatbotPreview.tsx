@@ -622,29 +622,26 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
 
     const activeConvIdRef = useRef<string | null>(null);
     const guestEmailRef = useRef<string>('');
+    const hasStartedRef = useRef<boolean>(false);
 
     useEffect(() => {
+        // Guard: only auto-start once per component mount
+        if (hasStartedRef.current) return;
         const savedEmail = localStorage.getItem('coreply_last_email');
         const savedName = localStorage.getItem('coreply_last_name');
-        if (savedEmail && savedName) {
+        if (savedEmail && savedName && !savedEmail.includes('@preview.local')) {
+            hasStartedRef.current = true;
             setGuestEmail(savedEmail);
             guestEmailRef.current = savedEmail;
             setGuestName(savedName);
             handleStartConversation(savedEmail, savedName);
         } else if (!config.enablePreChat) {
             // No pre-chat form required — auto-start with a guest identity
+            hasStartedRef.current = true;
             handleStartConversation();
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [agentId]);
-
-    // When the pre-chat toggle is disabled mid-session (e.g. builder change), auto-start
-    useEffect(() => {
-        if (!config.enablePreChat && !isFormSubmitted) {
-            handleStartConversation();
-        }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [config.enablePreChat]);
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
@@ -746,16 +743,20 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                     });
 
                     if (bookRes.ok) {
+                        const successBody = await bookRes.json().catch(() => ({}));
+                        console.log('[BookingTool] SUCCESS:', successBody);
                         responses.push({ id: call.id, name: call.name, response: { result: 'SUCCESS: Appointment booked.' } });
                     } else if (bookRes.status === 409) {
                         const body = await bookRes.json();
+                        console.warn('[BookingTool] CONFLICT:', body);
                         responses.push({ id: call.id, name: call.name, response: { result: `CONFLICT: ${body.error || 'Time slot already booked. Please choose another time.'}` } });
                     } else {
                         const body = await bookRes.json().catch(() => ({}));
+                        console.error('[BookingTool] ERROR:', bookRes.status, body);
                         responses.push({ id: call.id, name: call.name, response: { result: `ERROR: ${body.error || 'Booking failed.'}` } });
                     }
                 } catch (e) { 
-                    console.error("Tool Execution Error:", e);
+                    console.error('[BookingTool] Exception:', e);
                     responses.push({ id: call.id, name: call.name, response: { result: 'ERROR: Could not complete booking.' } }); 
                 }
             }
@@ -779,10 +780,13 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         const email = (emailOverride || guestEmail || `guest_${ts}@preview.local`).toLowerCase().trim();
         const name = (nameOverride || guestName || 'Guest').trim();
         const canPersist = Boolean(workspaceId && agentId);
+        const isRealEmail = email && !email.includes('@preview.local');
         setIsTyping(true);
         try {
-            localStorage.setItem('coreply_last_email', email);
-            localStorage.setItem('coreply_last_name', name);
+            if (isRealEmail) {
+                localStorage.setItem('coreply_last_email', email);
+                localStorage.setItem('coreply_last_name', name);
+            }
             guestEmailRef.current = email;
             setGuestEmail(email);
             setGuestName(name);
@@ -794,10 +798,13 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
             }
             
             const phone = guestPhone.trim() || undefined;
-            await supabase.from('contacts').upsert({
-                workspace_id: workspaceId,
-                name: name, email: email, ...(phone ? { phone } : {}), status: 'New', last_contacted: new Date().toISOString(), tags: ['Web Lead']
-            }, { onConflict: 'workspace_id,email' });
+            // Only save real contacts — skip fake preview emails
+            if (isRealEmail) {
+                await supabase.from('contacts').upsert({
+                    workspace_id: workspaceId,
+                    name: name, email: email, ...(phone ? { phone } : {}), status: 'New', last_contacted: new Date().toISOString(), tags: ['Web Lead']
+                }, { onConflict: 'workspace_id,email' });
+            }
 
             const { data: existingConv } = await supabase.from('inbox_conversations').select('*').eq('agent_id', agentId).eq('email', email).order('updated_at', { ascending: false }).limit(1).maybeSingle();
             
@@ -912,6 +919,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         setMessages([]);
         setActiveConversationId(null);
         activeConvIdRef.current = null;
+        hasStartedRef.current = false;
         setIsFormSubmitted(false);
         setIsHeaderMenuOpen(false);
         setActiveTab('chat');
