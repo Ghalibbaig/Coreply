@@ -175,7 +175,7 @@ router.post(
   async (req: Request, res: Response) => {
     try {
       const supabase = getSupabase();
-      const { message, conversationHistory = [], session_id, sandbox } = req.body;
+      const { message, conversationHistory = [], session_id, sandbox, tools } = req.body;
 
       if (!message || message.trim().length === 0) {
         return res.status(400).json({ error: 'Message cannot be empty' });
@@ -212,8 +212,21 @@ router.post(
           })),
           { role: 'user', content: message }
         ] as ChatMessage[],
-        systemPrompt
+        systemPrompt,
+        tools || []
       );
+
+      // If the LLM returned tool calls, send them back immediately for the frontend to execute
+      if (aiResponse.toolCalls && aiResponse.toolCalls.length > 0) {
+        return res.json({
+          success: true,
+          response: aiResponse.content || '',
+          tool_calls: aiResponse.toolCalls,
+          provider: aiResponse.provider,
+          model: aiResponse.model,
+          tokens_used: aiResponse.usage?.totalTokens,
+        });
+      }
 
       const responseText = aiResponse.content;
 
@@ -258,6 +271,7 @@ router.post(
       res.json({
         success: true,
         response: responseText,
+        tool_calls: [],
         provider: aiResponse.provider,
         model: aiResponse.model,
         tokens_used: aiResponse.usage?.totalTokens,

@@ -862,12 +862,40 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                         role: m.role === 'user' ? 'user' : 'assistant',
                         content: m.text,
                     })),
+                    tools: [bookingTool],
                 }),
             });
 
             const data = await response.json().catch(() => ({}));
-            if (!response.ok || !data.response) {
+            if (!response.ok) {
                 throw new Error(data.error || 'AI response failed');
+            }
+
+            // Handle tool calls returned by the LLM
+            if (data.tool_calls && data.tool_calls.length > 0) {
+                const toolResponses = await handleToolCall(data.tool_calls);
+                // Send tool results back to get the final response
+                const toolResultMsg = toolResponses.map((r: any) => `[Tool: ${r.name}] ${r.response.result}`).join('\n');
+                const finalRes = await fetch('/api/gemini/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${token}`,
+                        'x-workspace-id': workspaceId,
+                    },
+                    body: JSON.stringify({
+                        workspace_id: workspaceId,
+                        agent_id: agentId,
+                        message: `Tool execution results: ${toolResultMsg}. Now give the user a friendly confirmation message.`,
+                        conversationHistory: messages.slice(-10).map((m) => ({
+                            role: m.role === 'user' ? 'user' : 'assistant',
+                            content: m.text,
+                        })),
+                    }),
+                });
+                const finalData = await finalRes.json().catch(() => ({}));
+                await handleSaveMessage('assistant', finalData.response || 'Your appointment has been booked successfully!');
+                return;
             }
 
             await handleSaveMessage('assistant', data.response || "I didn't quite catch that. Can you repeat?");
