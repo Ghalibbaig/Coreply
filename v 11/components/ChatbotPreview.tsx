@@ -48,18 +48,18 @@ const formatDuration = (seconds: number) => {
 
 const bookingTool = {
     name: 'book_appointment',
-    description: 'Call this ONLY after confirm user name, phone, address, date and time.',
+    description: 'Call this to save a booking after you have confirmed: customer name, date, time, and location. Phone is optional.',
     parameters: {
         type: 'OBJECT',
         properties: {
-            title: { type: 'STRING', description: 'Purpose of meeting' },
-            customer_name: { type: 'STRING', description: 'Full name of the user' },
-            phone: { type: 'STRING', description: 'Active phone number of the user' },
-            date: { type: 'STRING', description: 'Format YYYY-MM-DD' },
-            time: { type: 'STRING', description: 'Format HH:MM' },
-            location: { type: 'STRING', description: 'Full physical address or meeting link' }
+            title: { type: 'STRING', description: 'Service or purpose of the appointment' },
+            customer_name: { type: 'STRING', description: 'Full name of the customer' },
+            phone: { type: 'STRING', description: 'Phone number of the customer (optional)' },
+            date: { type: 'STRING', description: 'Date in YYYY-MM-DD format, e.g. 2026-04-14' },
+            time: { type: 'STRING', description: 'Time in HH:MM 24h format, e.g. 17:00' },
+            location: { type: 'STRING', description: 'Full address or meeting location' }
         },
-        required: ['title', 'customer_name', 'phone', 'date', 'time', 'location']
+        required: ['title', 'customer_name', 'date', 'time', 'location']
     }
 };
 
