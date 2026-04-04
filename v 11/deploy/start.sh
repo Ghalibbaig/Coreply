@@ -44,7 +44,7 @@ echo "  [✓] .env copied to dist/"
 # ----------------------------
 echo "[2/4] Building frontend..."
 cd "$APP_DIR"
-npm install --omit=dev
+npm install
 npm run build
 
 # ----------------------------
