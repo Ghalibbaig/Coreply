@@ -722,13 +722,17 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                     const { data: sessionData } = await supabase.auth.getSession();
                     const token = sessionData?.session?.access_token;
 
-                    const bookRes = await fetch('/api/bookings/book', {
+                    // Use authenticated endpoint for logged-in users, public endpoint for visitors
+                    const bookEndpoint = token ? '/api/bookings/book' : '/api/public/book';
+                    const bookHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+                    if (token) {
+                        bookHeaders['Authorization'] = `Bearer ${token}`;
+                        bookHeaders['x-workspace-id'] = workspaceId as string;
+                    }
+
+                    const bookRes = await fetch(bookEndpoint, {
                         method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                            'x-workspace-id': workspaceId as string,
-                        },
+                        headers: bookHeaders,
                         body: JSON.stringify({
                             title,
                             date,
@@ -736,6 +740,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                             location: location || null,
                             phone,
                             customer_name: customer_name || guestName || 'Guest',
+                            workspace_id: workspaceId,
                             agent_id: agentId || null,
                             conversation_id: currentConvId || null,
                             email: currentEmail || null,
@@ -849,18 +854,19 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
 
             const { data: { session } } = await supabase.auth.getSession();
             const token = session?.access_token;
-            if (!token) {
-                await handleSaveMessage('assistant', 'Please sign in again to continue.');
-                return;
+
+            // Use authenticated endpoint for logged-in users (admin/builder),
+            // fall back to the public endpoint for anonymous website visitors.
+            const chatEndpoint = token ? '/api/gemini/chat' : '/api/public/chat';
+            const chatHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+            if (token) {
+                chatHeaders['Authorization'] = `Bearer ${token}`;
+                chatHeaders['x-workspace-id'] = workspaceId as string;
             }
 
-            const response = await fetch('/api/gemini/chat', {
+            const response = await fetch(chatEndpoint, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
-                    'x-workspace-id': workspaceId,
-                },
+                headers: chatHeaders,
                 body: JSON.stringify({
                     workspace_id: workspaceId,
                     agent_id: agentId,
@@ -883,13 +889,9 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                 const toolResponses = await handleToolCall(data.tool_calls);
                 // Send tool results back to get the final response
                 const toolResultMsg = toolResponses.map((r: any) => `[Tool: ${r.name}] ${r.response.result}`).join('\n');
-                const finalRes = await fetch('/api/gemini/chat', {
+                const finalRes = await fetch(chatEndpoint, {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Authorization: `Bearer ${token}`,
-                        'x-workspace-id': workspaceId,
-                    },
+                    headers: chatHeaders,
                     body: JSON.stringify({
                         workspace_id: workspaceId,
                         agent_id: agentId,

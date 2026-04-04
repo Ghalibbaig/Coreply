@@ -24,6 +24,7 @@ import workspacesRouter from './routes/workspaces.js';
 import agentsRouter from './routes/agents.js';
 import bookingsRouter from './routes/bookings.js';
 import formsRouter from './routes/forms.js';
+import publicChatRouter from './routes/publicChat.js';
 import { startScheduler } from './services/scheduledTriggers.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
 import { errorHandler } from './middleware/validation.js';
@@ -129,6 +130,7 @@ app.use('/api/workspaces', apiLimiter, workspacesRouter);
 app.use('/api/agents', apiLimiter, agentsRouter);
 app.use('/api/bookings', apiLimiter, bookingsRouter);
 app.use('/api/forms', apiLimiter, formsRouter);
+app.use('/api/public', apiLimiter, publicChatRouter);
 
 // Webhook routes (no rate limiting for callbacks)
 app.use('/api/webhooks', webhooksRouter);

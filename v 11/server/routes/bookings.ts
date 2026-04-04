@@ -122,7 +122,7 @@ router.post('/book', verifyAuth, async (req: Request, res: Response) => {
         location:        location || null,
         contact_name:    customer_name,
         customer_name,
-        phone,
+        customer_phone:  phone,
         appointment_id:  appointmentId,
         color:           'bg-indigo-100 text-indigo-700',
         created_at:      new Date().toISOString(),

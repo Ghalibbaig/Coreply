@@ -199,7 +199,13 @@ router.post(
       }
 
       const agentConfig = agent.config || {};
-      const systemPrompt = agentConfig.systemPrompt || 'You are a helpful assistant.';
+      const baseSystemPrompt = agentConfig.systemPrompt || 'You are a helpful assistant.';
+      // When tools are provided, instruct the LLM to actually call them instead of
+      // just describing the action in text.
+      const toolInstruction = (tools && tools.length > 0)
+        ? '\n\nTOOL CALLING RULES: You have access to functions. When the customer provides enough details to complete a booking (name, date, time, location), you MUST immediately call the book_appointment function — do NOT write a text confirmation without calling it first. Only confirm the booking AFTER the function returns a SUCCESS result.'
+        : '';
+      const systemPrompt = baseSystemPrompt + toolInstruction;
 
       // Call user's configured LLM via UniversalLLMAdapter
       // This automatically routes to the user's chosen provider (OpenAI/Gemini/Claude/Groq/Mistral/OpenRouter)

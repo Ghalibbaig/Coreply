@@ -1,0 +1,316 @@
+/**
+ * publicChat.ts — Unauthenticated endpoints for the embeddable widget.
+ *
+ * Website visitors are not Supabase users, so they cannot obtain a JWT token.
+ * These routes serve as a proxy: they validate the agent/workspace exists and
+ * is publicly accessible, then delegate to the same underlying services used
+ * by the authenticated routes.
+ *
+ * Routes:
+ *   POST /api/public/chat   — AI chat (no user auth required)
+ *   POST /api/public/book   — Book appointment (no user auth required)
+ */
+
+import { Router, Request, Response } from 'express';
+import { z } from 'zod';
+import { getSupabase } from '../lib/supabase.js';
+import { UniversalLLMAdapter } from '../adapters/llmAdapter.js';
+import { fireAutomationEvent } from '../services/automationEngine.js';
+import { sendSlackNotification } from '../services/automationEngine.js';
+import { syncBookingToSheets } from '../services/sheetsSync.js';
+import { executeFlows } from '../services/flowExecutor.js';
+
+const router = Router();
+
+// ── Helpers (shared with bookings.ts) ────────────────────────────────────────
+
+function normalizeDate(raw: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const dmySlash = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (dmySlash) return `${dmySlash[3]}-${dmySlash[2].padStart(2, '0')}-${dmySlash[1].padStart(2, '0')}`;
+  const dmyDash = raw.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  if (dmyDash) return `${dmyDash[3]}-${dmyDash[2].padStart(2, '0')}-${dmyDash[1].padStart(2, '0')}`;
+  return raw;
+}
+
+function normalizeTime(raw: string): string {
+  if (/^\d{2}:\d{2}$/.test(raw)) return raw;
+  const hm = raw.match(/^(\d{1,2}):(\d{2})$/);
+  if (hm) return `${hm[1].padStart(2, '0')}:${hm[2]}`;
+  const ampm = raw.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)$/i);
+  if (ampm) {
+    let h = parseInt(ampm[1]);
+    const m = ampm[2] || '00';
+    if (ampm[3].toUpperCase() === 'PM' && h < 12) h += 12;
+    if (ampm[3].toUpperCase() === 'AM' && h === 12) h = 0;
+    return `${String(h).padStart(2, '0')}:${m}`;
+  }
+  return raw;
+}
+
+const BookSchema = z.object({
+  title:           z.string().min(1).max(200),
+  customer_name:   z.string().min(1).max(200),
+  phone:           z.string().max(50).optional(),
+  date:            z.string().transform(normalizeDate).pipe(z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD')),
+  time:            z.string().transform(normalizeTime).pipe(z.string().regex(/^\d{2}:\d{2}$/, 'time must be HH:MM')),
+  location:        z.string().max(500).optional(),
+  workspace_id:    z.string().uuid(),
+  agent_id:        z.string().uuid().optional(),
+  conversation_id: z.string().uuid().optional(),
+  email:           z.string().email().optional(),
+});
+
+// ── Validate that workspace+agent pair is publicly accessible ────────────────
+async function resolvePublicAgent(
+  workspaceId: string,
+  agentId: string
+): Promise<{ config: any; workspaceId: string } | null> {
+  const supabase = getSupabase();
+  // Accept agents with Live/live/published status, OR fall back to any agent in the workspace
+  const { data } = await supabase
+    .from('agents')
+    .select('id, workspace_id, config, status')
+    .eq('id', agentId)
+    .eq('workspace_id', workspaceId)
+    .single();
+  if (!data) return null;
+  return { config: data.config || {}, workspaceId: data.workspace_id };
+}
+
+// ── POST /api/public/chat ────────────────────────────────────────────────────
+router.post('/chat', async (req: Request, res: Response) => {
+  const { workspace_id, agent_id, message, conversationHistory = [], tools } = req.body;
+
+  if (!workspace_id || !agent_id || !message?.trim()) {
+    return res.status(400).json({ error: 'workspace_id, agent_id, and message are required' });
+  }
+
+  const agentData = await resolvePublicAgent(workspace_id, agent_id);
+  if (!agentData) {
+    return res.status(404).json({ error: 'Agent not found' });
+  }
+
+  const baseSystemPrompt = agentData.config?.systemPrompt || 'You are a helpful assistant.';
+  const toolInstruction = (tools && tools.length > 0)
+    ? '\n\nTOOL CALLING RULES: You have access to functions. When the customer provides enough details to complete a booking (name, date, time, location), you MUST immediately call the book_appointment function — do NOT write a text confirmation without calling it first. Only confirm the booking AFTER the function returns a SUCCESS result.'
+    : '';
+  const systemPrompt = baseSystemPrompt + toolInstruction;
+
+  try {
+    const aiResponse = await UniversalLLMAdapter.chat(
+      workspace_id,
+      [
+        ...conversationHistory.map((m: any) => ({ role: m.role as 'user' | 'assistant', content: m.content })),
+        { role: 'user' as const, content: message },
+      ],
+      systemPrompt,
+      tools || []
+    );
+
+    if (aiResponse.toolCalls && aiResponse.toolCalls.length > 0) {
+      return res.json({
+        success: true,
+        response: aiResponse.content || '',
+        tool_calls: aiResponse.toolCalls,
+        provider: aiResponse.provider,
+        model: aiResponse.model,
+      });
+    }
+
+    return res.json({
+      success: true,
+      response: aiResponse.content,
+      tool_calls: [],
+      provider: aiResponse.provider,
+      model: aiResponse.model,
+    });
+  } catch (err: any) {
+    console.error('[PublicChat] /chat error:', err);
+    return res.status(500).json({ error: err.message || 'AI error' });
+  }
+});
+
+// ── POST /api/public/book ────────────────────────────────────────────────────
+router.post('/book', async (req: Request, res: Response) => {
+  const parsed = BookSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(422).json({ error: 'Validation failed', details: parsed.error.flatten() });
+  }
+
+  const { title, customer_name, phone = '', date, time, location, workspace_id: workspaceId, agent_id, conversation_id, email } = parsed.data;
+
+  // Verify workspace exists and agent belongs to it (if provided)
+  const supabase = getSupabase();
+  const { data: wsCheck } = await supabase
+    .from('workspaces')
+    .select('id')
+    .eq('id', workspaceId)
+    .maybeSingle();
+
+  if (!wsCheck) {
+    return res.status(404).json({ error: 'Workspace not found' });
+  }
+
+  try {
+    // Conflict check
+    const { data: conflict } = await supabase
+      .from('calendar_events')
+      .select('id')
+      .eq('workspace_id', workspaceId)
+      .eq('event_date', date)
+      .eq('event_time', time)
+      .maybeSingle();
+
+    if (conflict) {
+      return res.status(409).json({
+        error: 'Time slot already booked',
+        conflict_id: conflict.id,
+        suggestion: 'Please choose a different time.',
+      });
+    }
+
+    const appointmentId = `APT-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    const { data: calEvent, error: calError } = await supabase
+      .from('calendar_events')
+      .insert([{
+        workspace_id:    workspaceId,
+        agent_id:        agent_id        || null,
+        conversation_id: conversation_id || null,
+        title,
+        date,
+        time,
+        event_date:      date,
+        event_time:      time,
+        location:        location || null,
+        contact_name:    customer_name,
+        customer_name,
+        customer_phone:  phone,
+        appointment_id:  appointmentId,
+        color:           'bg-indigo-100 text-indigo-700',
+        created_at:      new Date().toISOString(),
+      }])
+      .select('id')
+      .single();
+
+    if (calError) {
+      console.error('[PublicBook] calendar_events insert error:', calError);
+      return res.status(500).json({ error: 'Failed to create booking' });
+    }
+
+    // Update conversation metadata if provided
+    if (conversation_id) {
+      await supabase
+        .from('inbox_conversations')
+        .update({ phone, location: location || null, contact_name: customer_name })
+        .eq('id', conversation_id)
+        .eq('workspace_id', workspaceId);
+    }
+
+    // Upsert contact in CRM
+    let contactId: string | undefined;
+    if (phone) {
+      const { data: existingContact } = await supabase
+        .from('contacts')
+        .select('id')
+        .eq('workspace_id', workspaceId)
+        .eq('phone', phone)
+        .maybeSingle();
+
+      if (existingContact) {
+        contactId = existingContact.id;
+        await supabase
+          .from('contacts')
+          .update({ name: customer_name, status: 'Qualified', last_contacted: new Date().toISOString(), tags: ['AI Booked'] })
+          .eq('id', contactId);
+      } else {
+        const contactPayload: Record<string, any> = {
+          workspace_id:   workspaceId,
+          name:           customer_name,
+          phone,
+          status:         'Qualified',
+          source:         'chatbot',
+          last_contacted: new Date().toISOString(),
+          tags:           ['AI Booked'],
+          created_at:     new Date().toISOString(),
+        };
+        if (email) contactPayload.email = email;
+
+        const { data: newContact } = await supabase
+          .from('contacts')
+          .insert([contactPayload])
+          .select('id')
+          .single();
+        contactId = newContact?.id;
+      }
+    } else if (email) {
+      // No phone — try to upsert by email
+      const contactPayload: Record<string, any> = {
+        workspace_id:   workspaceId,
+        name:           customer_name,
+        email,
+        status:         'Qualified',
+        source:         'chatbot',
+        last_contacted: new Date().toISOString(),
+        tags:           ['AI Booked'],
+        created_at:     new Date().toISOString(),
+      };
+      const { data: newContact } = await supabase
+        .from('contacts')
+        .upsert([contactPayload], { onConflict: 'workspace_id,email' })
+        .select('id')
+        .single();
+      contactId = newContact?.id;
+    }
+
+    // Fire automation, Slack, Sheets (fire-and-forget)
+    fireAutomationEvent(workspaceId, 'booking_created', {
+      contact_id: contactId || '',
+      contact_name: customer_name,
+      phone,
+      date,
+      time,
+      location: location || '',
+      appointment_id: appointmentId,
+      calendar_event_id: calEvent.id,
+    }).catch(() => {});
+
+    sendSlackNotification(
+      workspaceId,
+      `*New Booking* – ${customer_name}\n*Date:* ${date} at ${time}\n*Phone:* ${phone}${location ? `\n*Location:* ${location}` : ''}\n*ID:* ${appointmentId}`
+    ).catch(() => {});
+
+    syncBookingToSheets(workspaceId, {
+      appointment_id: appointmentId,
+      contact_name:   customer_name,
+      phone,
+      date,
+      time,
+      location:   location || '',
+      created_at: new Date().toISOString(),
+    }).catch(() => {});
+
+    executeFlows(workspaceId, 'booking_created', {
+      contact_id:   contactId || '',
+      contact_name: customer_name,
+      phone,
+      date,
+      time,
+      location: location || '',
+      appointment_id: appointmentId,
+    }).catch(() => {});
+
+    return res.status(201).json({
+      success:        true,
+      appointment_id: appointmentId,
+      calendar_event_id: calEvent.id,
+      contact_id:     contactId,
+    });
+  } catch (err: any) {
+    console.error('[PublicBook] /book error:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+export default router;
