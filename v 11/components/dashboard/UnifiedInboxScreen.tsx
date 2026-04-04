@@ -1833,7 +1833,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                                     showCheckbox={isMultiSelectMode}
                                                     contactAvatar={selectedConversation?.contactAvatar}
                                                     contactName={selectedConversation?.contactName}
-                                                    agentName={msg.role === 'agent' ? currentUserName : undefined}
+                                                    agentName={msg.role === 'agent' ? (agents.find(a => a.id === selectedConversation?.agentId)?.config?.assistantName || agents.find(a => a.id === selectedConversation?.agentId)?.name || 'AI Agent') : undefined}
                                                 />
                                             </div>
                                         );
