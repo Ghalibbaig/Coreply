@@ -138,6 +138,7 @@ export class LLMKeyManager {
   
   /**
    * Get active LLM provider for workspace (auto-detect)
+   * Falls back to system-wide GEMINI_API_KEY if no workspace key is configured.
    */
   static async getActiveProvider(workspaceId: string): Promise<LLMConfig | null> {
     // Try providers in order of preference
@@ -148,6 +149,16 @@ export class LLMKeyManager {
       if (config) {
         return config;
       }
+    }
+
+    // Fallback: use system-wide Gemini API key from environment
+    const fallbackKey = process.env.GEMINI_API_KEY;
+    if (fallbackKey) {
+      return {
+        provider: 'google',
+        modelName: 'gemini-2.0-flash',
+        apiKey: fallbackKey,
+      };
     }
     
     return null;
