@@ -19,7 +19,8 @@ echo "========================================"
 # ----------------------------
 echo "[1/4] Building backend..."
 cd "$APP_DIR/server"
-npm install
+# Install ALL deps including devDependencies (needed for @types/* during tsc)
+NODE_ENV=development npm install
 npx tsc
 # CRITICAL: dotenv loads from __dirname = server/dist/ in production
 cp .env dist/.env
