@@ -797,7 +797,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
             await supabase.from('contacts').upsert({
                 workspace_id: workspaceId,
                 name: name, email: email, ...(phone ? { phone } : {}), status: 'New', last_contacted: new Date().toISOString(), tags: ['Web Lead']
-            }, { onConflict: 'email' });
+            }, { onConflict: 'workspace_id,email' });
 
             const { data: existingConv } = await supabase.from('inbox_conversations').select('*').eq('agent_id', agentId).eq('email', email).order('updated_at', { ascending: false }).limit(1).maybeSingle();
             
