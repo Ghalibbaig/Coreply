@@ -36,6 +36,9 @@ const DEFAULT_VOICE = process.env.DEFAULT_VOICE || 'Kore';
 const SYSTEM_INSTRUCTION = process.env.SYSTEM_INSTRUCTION || 'You are a helpful voice assistant. Keep responses concise and conversational.';
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
 const MAX_RETRIES = 3;
+const MAX_SESSIONS = parseInt(process.env.MAX_SESSIONS || '20', 10);
+const SESSION_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes idle timeout
+const MAX_INSTRUCTION_LENGTH = 2000;
 
 if (!GEMINI_API_KEY) {
   console.error('FATAL: GEMINI_API_KEY environment variable is required.');
@@ -52,6 +55,7 @@ interface VoiceSession {
   geminiSession: Session | null;
   isActive: boolean;
   createdAt: number;
+  lastActivityAt: number;
   voiceName: string;
   systemInstruction: string;
 }
@@ -85,6 +89,7 @@ function createSession(ws: WebSocket): VoiceSession {
     geminiSession: null,
     isActive: false,
     createdAt: Date.now(),
+    lastActivityAt: Date.now(),
     voiceName: DEFAULT_VOICE,
     systemInstruction: SYSTEM_INSTRUCTION,
   };
@@ -222,9 +227,13 @@ async function connectToGeminiLive(session: VoiceSession): Promise<void> {
           // ── Close ───────────────────────────────────────────
           onclose: (event: any) => {
             console.log(`[${session.id.slice(0, 8)}] Gemini Live connection closed`, event?.code || '');
+            const wasActive = session.isActive;
             session.isActive = false;
             session.geminiSession = null;
-            sendToClient(session.ws, { type: 'end' });
+            // Only send 'end' if session was still active (avoid duplicate after 'stop')
+            if (wasActive && session.ws.readyState === WebSocket.OPEN) {
+              sendToClient(session.ws, { type: 'end' });
+            }
           },
         },
       });
@@ -268,9 +277,16 @@ async function handleClientMessage(session: VoiceSession, raw: string | Buffer):
         return;
       }
 
-      // Apply optional per-session config
-      if (msg.config?.voiceName) session.voiceName = msg.config.voiceName;
-      if (msg.config?.systemInstruction) session.systemInstruction = msg.config.systemInstruction;
+      // Apply optional per-session config (with sanitization)
+      if (msg.config?.voiceName) {
+        // Only allow known safe voice names (alphanumeric + spaces)
+        const voice = String(msg.config.voiceName).replace(/[^a-zA-Z0-9 ]/g, '').slice(0, 50);
+        if (voice) session.voiceName = voice;
+      }
+      if (msg.config?.systemInstruction) {
+        // Truncate to prevent prompt injection abuse
+        session.systemInstruction = String(msg.config.systemInstruction).slice(0, MAX_INSTRUCTION_LENGTH);
+      }
 
       try {
         await connectToGeminiLive(session);
@@ -292,6 +308,8 @@ async function handleClientMessage(session: VoiceSession, raw: string | Buffer):
 
       if (!msg.data) return;
 
+      session.lastActivityAt = Date.now();
+
       try {
         // Send real-time audio input to Gemini Live
         // PCM 16-bit 16kHz mono from the browser
@@ -303,6 +321,11 @@ async function handleClientMessage(session: VoiceSession, raw: string | Buffer):
         });
       } catch (err: any) {
         console.error(`[${session.id.slice(0, 8)}] Audio send error:`, err.message);
+        // If Gemini session is dead, notify client and clean up
+        if (!session.geminiSession || session.ws.readyState !== WebSocket.OPEN) {
+          sendToClient(session.ws, { type: 'error', message: 'Voice session lost' });
+          destroySession(session.id);
+        }
       }
       break;
     }
@@ -346,6 +369,13 @@ const wss = new WebSocketServer({
 });
 
 wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
+  // Enforce max session limit to prevent resource exhaustion
+  if (sessions.size >= MAX_SESSIONS) {
+    console.warn(`Connection rejected: max sessions (${MAX_SESSIONS}) reached`);
+    ws.close(1013, 'Server at capacity');
+    return;
+  }
+
   const session = createSession(ws);
   const tag = session.id.slice(0, 8);
   console.log(`[${tag}] Client connected from ${req.socket.remoteAddress}. Active: ${sessions.size}`);
@@ -391,6 +421,20 @@ function shutdown(): void {
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
+// ─── Session Cleanup Timer ───────────────────────────────────────────────────
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [id, session] of sessions) {
+    const idle = now - session.lastActivityAt;
+    if (idle > SESSION_TIMEOUT_MS) {
+      console.log(`[${id.slice(0, 8)}] Session timed out (idle ${Math.floor(idle / 1000)}s)`);
+      sendToClient(session.ws, { type: 'error', message: 'Session timed out' });
+      destroySession(id);
+    }
+  }
+}, 60_000);
+
 // ─── Start ───────────────────────────────────────────────────────────────────
 
 httpServer.listen(PORT, () => {
@@ -400,5 +444,7 @@ httpServer.listen(PORT, () => {
   console.log(`  Health:     http://localhost:${PORT}/`);
   console.log(`  Model:      ${GEMINI_LIVE_MODEL}`);
   console.log(`  Voice:      ${DEFAULT_VOICE}`);
+  console.log(`  Max sess:   ${MAX_SESSIONS}`);
+  console.log(`  Idle timeout: ${SESSION_TIMEOUT_MS / 1000}s`);
   console.log('═══════════════════════════════════════════════════════');
 });
