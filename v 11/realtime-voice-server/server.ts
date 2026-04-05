@@ -39,6 +39,7 @@ const MAX_RETRIES = 3;
 const MAX_SESSIONS = parseInt(process.env.MAX_SESSIONS || '20', 10);
 const SESSION_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes idle timeout
 const MAX_INSTRUCTION_LENGTH = 2000;
+const MAX_PENDING_AUDIO_CHUNKS = 100;
 
 if (!GEMINI_API_KEY) {
   console.error('FATAL: GEMINI_API_KEY environment variable is required.');
@@ -60,6 +61,7 @@ interface VoiceSession {
   systemInstruction: string;
   audioChunksReceived: number;
   audioChunksSentToGemini: number;
+  pendingAudioChunks: string[];
 }
 
 interface ClientMessage {
@@ -96,6 +98,7 @@ function createSession(ws: WebSocket): VoiceSession {
     systemInstruction: SYSTEM_INSTRUCTION,
     audioChunksReceived: 0,
     audioChunksSentToGemini: 0,
+    pendingAudioChunks: [],
   };
   sessions.set(session.id, session);
   return session;
@@ -109,6 +112,7 @@ function destroySession(sessionId: string): void {
 
   // Log audio stats before destroying
   console.log(`[${sessionId.slice(0, 8)}] Audio stats: ${session.audioChunksReceived} received, ${session.audioChunksSentToGemini} sent to Gemini`);
+  session.pendingAudioChunks = [];
 
   // Close the Gemini Live session
   if (session.geminiSession) {
@@ -171,6 +175,13 @@ async function connectToGeminiLive(session: VoiceSession): Promise<void> {
           onopen: () => {
             console.log(`[${session.id.slice(0, 8)}] Gemini Live connection opened`);
             session.isActive = true;
+            if (session.pendingAudioChunks.length > 0) {
+              console.log(`[${session.id.slice(0, 8)}] Flushing ${session.pendingAudioChunks.length} buffered audio chunks`);
+              for (const chunk of session.pendingAudioChunks) {
+                sendAudioToGemini(session, chunk);
+              }
+              session.pendingAudioChunks = [];
+            }
             sendToClient(session.ws, { type: 'setup_complete', sessionId: session.id });
           },
 
@@ -263,6 +274,20 @@ async function connectToGeminiLive(session: VoiceSession): Promise<void> {
   throw lastError || new Error('Failed to connect to Gemini Live API');
 }
 
+function sendAudioToGemini(session: VoiceSession, data: string): void {
+  if (!session.geminiSession) {
+    return;
+  }
+
+  session.geminiSession.sendRealtimeInput({
+    media: {
+      data,
+      mimeType: 'audio/pcm;rate=16000',
+    },
+  });
+  session.audioChunksSentToGemini++;
+}
+
 function rawMessageToText(raw: RawData): string {
   if (typeof raw === 'string') {
     return raw;
@@ -329,15 +354,22 @@ async function handleClientMessage(session: VoiceSession, raw: RawData): Promise
 
     // ── AUDIO: Stream audio chunk to Gemini ───────────────────
     case 'audio': {
-      if (!session.geminiSession || !session.isActive) {
-        console.warn(`[${session.id.slice(0, 8)}] Dropping audio chunk before Gemini session is active`);
-        return;
-      }
-
       if (!msg.data) return;
 
       session.lastActivityAt = Date.now();
       session.audioChunksReceived++;
+
+      if (!session.geminiSession || !session.isActive) {
+        if (session.pendingAudioChunks.length < MAX_PENDING_AUDIO_CHUNKS) {
+          session.pendingAudioChunks.push(msg.data);
+          if (session.audioChunksReceived <= 5 || session.audioChunksReceived % 50 === 0) {
+            console.warn(`[${session.id.slice(0, 8)}] Buffering audio chunk before Gemini session is active (#${session.audioChunksReceived})`);
+          }
+        } else if (session.audioChunksReceived <= 5 || session.audioChunksReceived % 50 === 0) {
+          console.warn(`[${session.id.slice(0, 8)}] Pending audio buffer full; dropping chunk #${session.audioChunksReceived}`);
+        }
+        return;
+      }
 
       // Log first 5 chunks and then every 50th for debugging
       if (session.audioChunksReceived <= 5 || session.audioChunksReceived % 50 === 0) {
@@ -345,15 +377,7 @@ async function handleClientMessage(session: VoiceSession, raw: RawData): Promise
       }
 
       try {
-        // Send real-time audio input to Gemini Live
-        // PCM 16-bit 16kHz mono from the browser
-        session.geminiSession.sendRealtimeInput({
-          media: {
-            data: msg.data,
-            mimeType: 'audio/pcm;rate=16000',
-          },
-        });
-        session.audioChunksSentToGemini++;
+        sendAudioToGemini(session, msg.data);
       } catch (err: any) {
         console.error(`[${session.id.slice(0, 8)}] Audio send error:`, err.message);
         // If Gemini session is dead, notify client and clean up

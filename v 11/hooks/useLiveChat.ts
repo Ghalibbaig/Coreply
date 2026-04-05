@@ -54,6 +54,8 @@ export function useLiveChat(
   const outputAudioContextRef = useRef<AudioContext | null>(null);
   const durationTimerRef = useRef<number | null>(null);
   const connectionStateRef = useRef(connectionState);
+  const micCaptureStartedRef = useRef(false);
+  const sessionReadyRef = useRef(false);
 
   // Audio playback queue for streaming chunks
   const audioQueueRef = useRef<AudioBufferSourceNode[]>([]);
@@ -192,6 +194,8 @@ export function useLiveChat(
 
   const stopChat = useCallback(() => {
     clearTimers();
+    micCaptureStartedRef.current = false;
+    sessionReadyRef.current = false;
 
     // Send stop message before closing WebSocket
     const ws = wsRef.current;
@@ -341,6 +345,22 @@ export function useLiveChat(
     worklet.connect(ctx.destination);
   }, [pcmToBase64, isMuted, startScriptProcessorFallback]);
 
+  const ensureMicCaptureStarted = useCallback((ws: WebSocket) => {
+    if (micCaptureStartedRef.current) {
+      return;
+    }
+
+    micCaptureStartedRef.current = true;
+    startMicCapture(ws).then(() => {
+      console.log('[Voice] Mic capture started successfully');
+    }).catch(err => {
+      micCaptureStartedRef.current = false;
+      console.error('[Voice] Mic capture failed:', err);
+      setError(new Error('Microphone access denied or unavailable.'));
+      setConnectionState('error');
+    });
+  }, [startMicCapture]);
+
   const startChat = useCallback(async () => {
     if (connectionState !== 'idle' && connectionState !== 'error' && connectionState !== 'ended') {
       return;
@@ -349,6 +369,8 @@ export function useLiveChat(
     setError(null);
     setConnectionState('connecting');
     setWasInterrupted(false);
+    micCaptureStartedRef.current = false;
+    sessionReadyRef.current = false;
 
     try {
       const wsUrl = getVoiceWsUrl();
@@ -369,6 +391,8 @@ export function useLiveChat(
             systemInstruction,
           },
         }));
+
+        ensureMicCaptureStarted(ws);
       };
 
       ws.onmessage = (event: MessageEvent) => {
@@ -385,7 +409,8 @@ export function useLiveChat(
             break;
 
           case 'setup_complete':
-            console.log('[Voice] Gemini Live session ready — starting mic capture');
+            console.log('[Voice] Gemini Live session ready');
+            sessionReadyRef.current = true;
             // Gemini Live session is ready — start mic capture & timer
             setConnectionState('active');
             setCallDuration(0);
@@ -408,15 +433,6 @@ export function useLiveChat(
               onMessage?.('assistant', greeting);
             }
             setTranscript(transcriptSeed);
-
-            // Start mic capture after Gemini is ready
-            startMicCapture(ws).then(() => {
-              console.log('[Voice] Mic capture started successfully');
-            }).catch(err => {
-              console.error('[Voice] Mic capture failed:', err);
-              setError(new Error('Microphone access denied or unavailable.'));
-              setConnectionState('error');
-            });
             break;
 
           case 'audio':
@@ -489,7 +505,7 @@ export function useLiveChat(
     initialHistory,
     onMessage,
     queueAudioChunk,
-    startMicCapture,
+    ensureMicCaptureStarted,
     stopMicCapture,
   ]);
 
