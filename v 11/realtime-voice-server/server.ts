@@ -23,7 +23,7 @@
 
 import 'dotenv/config';
 import { createServer, IncomingMessage } from 'http';
-import { WebSocketServer, WebSocket } from 'ws';
+import { RawData, WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI, Modality, Session } from '@google/genai';
 import { randomUUID } from 'crypto';
 
@@ -263,15 +263,36 @@ async function connectToGeminiLive(session: VoiceSession): Promise<void> {
   throw lastError || new Error('Failed to connect to Gemini Live API');
 }
 
+function rawMessageToText(raw: RawData): string {
+  if (typeof raw === 'string') {
+    return raw;
+  }
+
+  if (Buffer.isBuffer(raw)) {
+    return raw.toString('utf-8');
+  }
+
+  if (raw instanceof ArrayBuffer) {
+    return Buffer.from(raw).toString('utf-8');
+  }
+
+  if (Array.isArray(raw)) {
+    return Buffer.concat(raw.map((chunk) => Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))).toString('utf-8');
+  }
+
+  return Buffer.from(raw as ArrayBufferLike).toString('utf-8');
+}
+
 // ─── Client Message Handler ──────────────────────────────────────────────────
 
-async function handleClientMessage(session: VoiceSession, raw: string | Buffer): Promise<void> {
+async function handleClientMessage(session: VoiceSession, raw: RawData): Promise<void> {
   let msg: ClientMessage;
 
   try {
-    const text = typeof raw === 'string' ? raw : raw.toString('utf-8');
+    const text = rawMessageToText(raw);
     msg = JSON.parse(text);
-  } catch {
+  } catch (err: any) {
+    console.error(`[${session.id.slice(0, 8)}] Invalid JSON message:`, err?.message || err);
     sendToClient(session.ws, { type: 'error', message: 'Invalid JSON message' });
     return;
   }
@@ -309,7 +330,7 @@ async function handleClientMessage(session: VoiceSession, raw: string | Buffer):
     // ── AUDIO: Stream audio chunk to Gemini ───────────────────
     case 'audio': {
       if (!session.geminiSession || !session.isActive) {
-        // Silently drop audio before session is ready
+        console.warn(`[${session.id.slice(0, 8)}] Dropping audio chunk before Gemini session is active`);
         return;
       }
 
@@ -395,7 +416,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
   console.log(`[${tag}] Client connected from ${req.socket.remoteAddress}. Active: ${sessions.size}`);
 
   // ── Incoming messages from browser ──
-  ws.on('message', async (data: Buffer | string) => {
+  ws.on('message', async (data: RawData) => {
     try {
       await handleClientMessage(session, data);
     } catch (err: any) {
