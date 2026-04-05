@@ -257,6 +257,13 @@ async function connectToGeminiLive(session: VoiceSession): Promise<void> {
       });
 
       session.geminiSession = geminiSession;
+      if (session.isActive && session.pendingAudioChunks.length > 0) {
+        console.log(`[${session.id.slice(0, 8)}] Flushing ${session.pendingAudioChunks.length} buffered audio chunks after session assignment`);
+        for (const chunk of session.pendingAudioChunks) {
+          sendAudioToGemini(session, chunk);
+        }
+        session.pendingAudioChunks = [];
+      }
       console.log(`[${session.id.slice(0, 8)}] Gemini Live connected on attempt ${attempt}`);
       return; // success
 

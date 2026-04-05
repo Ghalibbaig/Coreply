@@ -1,50 +1,141 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
-import dotenv from 'dotenv';
+/**
+ * Gemini Connectivity Diagnostic
+ *
+ * Zero external dependencies — uses native fetch() only.
+ * Run:  npx tsx diagnose_gemini.ts
+ */
+
+import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 
-// Load environment from the specific server directory
-dotenv.config({ path: resolve(process.cwd(), 'server/.env') });
-
-async function diagnoseGemini() {
-  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-  
-  console.log('--- 🛡️ Gemini Connectivity Diagnostic ---');
-  console.log(`📍 Execution CWD: ${process.cwd()}`);
-  console.log(`🔑 API Key Found: ${apiKey ? '✅ Yes (Starts with ' + apiKey.substring(0, 4) + ')' : '❌ No'}`);
-
-  if (!apiKey) {
-    console.error('CRITICAL: No API Key found in environment variables.');
+function loadEnvFile(filePath: string) {
+  if (!existsSync(filePath)) {
     return;
   }
 
-  const genAI = new GoogleGenerativeAI(apiKey);
-  const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash-native-audio-preview-12-2025' });
-
-  console.log('📡 Attempting "Ping" request to Google AI...');
-
-  try {
-    const start = Date.now();
-    const result = await model.generateContent("Respond with only the word 'PONG'");
-    const response = await result.response;
-    const text = response.text();
-    const duration = Date.now() - start;
-
-    if (text.trim().includes('PONG')) {
-      console.log(`✅ Success! Response: ${text.trim()} (${duration}ms)`);
-      console.log('✨ Your API Key and Network connection are healthy.');
-    } else {
-      console.warn(`⚠️ Unexpected response: ${text.trim()}`);
+  const content = readFileSync(filePath, 'utf-8');
+  for (const line of content.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) {
+      continue;
     }
-  } catch (error: any) {
-    console.error('❌ Connectivity Failed!');
-    if (error.status === 403) {
-      console.error('   Error 403: Permission Denied. Check if the API Key is valid and the Gemini API is enabled in Google Cloud Console.');
-    } else if (error.status === 429) {
-      console.error('   Error 429: Quota Exhausted. You are being rate-limited.');
-    } else {
-      console.error(`   Details: ${error.message}`);
+
+    const equalsIndex = trimmed.indexOf('=');
+    if (equalsIndex === -1) {
+      continue;
+    }
+
+    const key = trimmed.slice(0, equalsIndex).trim();
+    const value = trimmed.slice(equalsIndex + 1).trim();
+    if (key && process.env[key] === undefined) {
+      process.env[key] = value;
     }
   }
 }
 
-diagnoseGemini();
+loadEnvFile(resolve(process.cwd(), 'server/.env'));
+loadEnvFile(resolve(process.cwd(), '.env'));
+loadEnvFile(resolve(process.cwd(), 'realtime-voice-server/.env'));
+
+async function diagnoseGemini() {
+  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+
+  console.log('');
+  console.log('═══════════════════════════════════════════════');
+  console.log('  Gemini Connectivity Diagnostic');
+  console.log('═══════════════════════════════════════════════');
+  console.log(`CWD:        ${process.cwd()}`);
+  console.log(`API Key:    ${apiKey ? 'Found (starts with ' + apiKey.substring(0, 8) + '...)' : 'NOT FOUND'}`);
+  console.log('');
+
+  if (!apiKey) {
+    console.error('CRITICAL: No GEMINI_API_KEY or GOOGLE_API_KEY in any .env file.');
+    console.error('Checked: server/.env, .env, realtime-voice-server/.env');
+    process.exit(1);
+  }
+
+  // ── Test 1: REST API (generateContent) ────────────────────
+  console.log('── Test 1: REST API (gemini-2.0-flash) ──');
+  try {
+    const start1 = Date.now();
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: 'Respond with only the word PONG' }] }],
+        }),
+      }
+    );
+    const data = await res.json();
+    const ms1 = Date.now() - start1;
+
+    if (res.ok) {
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      console.log(`   OK (${ms1}ms) -> "${text}"`);
+    } else {
+      console.log(`   FAIL: ${res.status} ${res.statusText}`);
+      console.log(`   Detail: ${JSON.stringify(data.error?.message || data)}`);
+    }
+  } catch (err: any) {
+    console.log(`   Network error: ${err.message}`);
+  }
+
+  // ── Test 2: Live API model availability ───────────────────
+  console.log('');
+  console.log('── Test 2: Live API Model (gemini-2.0-flash-live-001) ──');
+  try {
+    const res2 = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-live-001?key=${apiKey}`
+    );
+    const data2 = await res2.json();
+
+    if (res2.ok) {
+      console.log(`   OK: ${data2.displayName || data2.name}`);
+      console.log(`   Methods: ${data2.supportedGenerationMethods?.join(', ') || 'unknown'}`);
+    } else {
+      console.log(`   FAIL: ${res2.status}`);
+      console.log(`   Detail: ${JSON.stringify(data2.error?.message || data2)}`);
+    }
+  } catch (err: any) {
+    console.log(`   Network error: ${err.message}`);
+  }
+
+  // ── Test 3: Native Audio model ────────────────────────────
+  console.log('');
+  console.log('── Test 3: Native Audio Model (gemini-2.5-flash-native-audio) ──');
+  try {
+    const res3 = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-native-audio-preview-12-2025?key=${apiKey}`
+    );
+    const data3 = await res3.json();
+
+    if (res3.ok) {
+      console.log(`   OK: ${data3.displayName || data3.name}`);
+    } else {
+      console.log(`   FAIL: ${res3.status}`);
+      console.log(`   Detail: ${JSON.stringify(data3.error?.message || data3)}`);
+    }
+  } catch (err: any) {
+    console.log(`   Network error: ${err.message}`);
+  }
+
+  // ── Test 4: Voice server health ───────────────────────────
+  console.log('');
+  console.log('── Test 4: Voice Server Health (localhost:3002) ──');
+  try {
+    const res4 = await fetch('http://localhost:3002/');
+    const data4 = await res4.json();
+    console.log(`   OK — Sessions: ${data4.activeSessions}, Model: ${data4.model}, Uptime: ${Math.floor(data4.uptime)}s`);
+  } catch {
+    console.log(`   Not reachable (expected if running remotely)`);
+  }
+
+  console.log('');
+  console.log('═══════════════════════════════════════════════');
+  console.log('  Done');
+  console.log('═══════════════════════════════════════════════');
+}
+
+diagnoseGemini().catch(console.error);
