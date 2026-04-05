@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Coreply — Complete System Analysis</title>
+<style>
+  @page { margin: 1.5cm; size: A4; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #1a1a2e;
+    line-height: 1.65;
+    padding: 40px 60px;
+    max-width: 900px;
+    margin: 0 auto;
+    font-size: 13px;
+  }
+  h1 {
+    font-size: 28px;
+    font-weight: 800;
+    text-align: center;
+    margin-bottom: 6px;
+    color: #6366f1;
+    letter-spacing: -0.5px;
+  }
+  .subtitle {
+    text-align: center;
+    color: #64748b;
+    font-size: 13px;
+    margin-bottom: 32px;
+    border-bottom: 2px solid #e2e8f0;
+    padding-bottom: 16px;
+  }
+  h2 {
+    font-size: 18px;
+    font-weight: 700;
+    color: #1e1b4b;
+    margin-top: 32px;
+    margin-bottom: 12px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid #6366f1;
+    page-break-after: avoid;
+  }
+  h3 {
+    font-size: 15px;
+    font-weight: 700;
+    color: #312e81;
+    margin-top: 20px;
+    margin-bottom: 8px;
+    page-break-after: avoid;
+  }
+  h4 {
+    font-size: 13px;
+    font-weight: 700;
+    color: #475569;
+    margin-top: 14px;
+    margin-bottom: 6px;
+  }
+  p { margin-bottom: 10px; }
+  ul, ol { margin: 8px 0 12px 24px; }
+  li { margin-bottom: 4px; }
+  code {
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    font-size: 12px;
+    background: #f1f5f9;
+    padding: 1px 5px;
+    border-radius: 3px;
+    color: #7c3aed;
+  }
+  pre {
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 16px;
+    border-radius: 8px;
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    font-size: 11px;
+    line-height: 1.5;
+    overflow-x: auto;
+    margin: 12px 0;
+    white-space: pre;
+    page-break-inside: avoid;
+  }
+  pre code { background: none; color: inherit; padding: 0; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0;
+    font-size: 12px;
+    page-break-inside: avoid;
+  }
+  th {
+    background: #1e1b4b;
+    color: white;
+    padding: 8px 10px;
+    text-align: left;
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  td {
+    padding: 7px 10px;
+    border-bottom: 1px solid #e2e8f0;
+    vertical-align: top;
+  }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .badge-high { background: #fef2f2; color: #dc2626; }
+  .badge-med { background: #fff7ed; color: #ea580c; }
+  .badge-low { background: #f0fdf4; color: #16a34a; }
+  .section-num {
+    color: #6366f1;
+    font-weight: 800;
+  }
+  .page-break { page-break-before: always; }
+  .toc { margin: 20px 0 32px 0; }
+  .toc a { color: #6366f1; text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+  .toc li { margin-bottom: 6px; font-size: 13px; }
+  .flow-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid #6366f1;
+    padding: 14px 18px;
+    border-radius: 6px;
+    margin: 12px 0;
+    page-break-inside: avoid;
+  }
+  .flow-box strong { color: #6366f1; }
+  .highlight { background: #fef3c7; padding: 2px 4px; border-radius: 2px; }
+  .footer {
+    margin-top: 40px;
+    padding-top: 16px;
+    border-top: 2px solid #e2e8f0;
+    text-align: center;
+    color: #94a3b8;
+    font-size: 11px;
+  }
+</style>
+</head>
+<body>
+
+<h1>COREPLY &mdash; Complete System Analysis</h1>
+<p class="subtitle">Confidential Technical Audit &bull; Generated April 5, 2026</p>
+
+<!-- TABLE OF CONTENTS -->
+<h2><span class="section-num">0.</span> Table of Contents</h2>
+<ol class="toc">
+  <li><a href="#s1">System Overview</a></li>
+  <li><a href="#s2">Architecture Breakdown</a></li>
+  <li><a href="#s3">Voice Agent Analysis</a></li>
+  <li><a href="#s4">Full Data Flow (User Speaks &rarr; Audio Playback)</a></li>
+  <li><a href="#s5">Deployment Flow</a></li>
+  <li><a href="#s6">File Structure Explanation</a></li>
+  <li><a href="#s7">Current Issues (Detection Only)</a></li>
+  <li><a href="#s8">Final Output &amp; Recommendations</a></li>
+</ol>
+
+<!-- ======================================================================= -->
+<h2 id="s1"><span class="section-num">1.</span> System Overview</h2>
+
+<h3>What is it?</h3>
+<p>Coreply is a <strong>multi-tenant AI agent SaaS platform</strong>. Businesses create AI-powered chatbots (called "agents") that can handle customer conversations across multiple social/messaging channels (WhatsApp, Facebook Messenger, Instagram, TikTok, Telegram, SMS, Email, Website, Voice).</p>
+
+<h3>What problem does it solve?</h3>
+<p>Small-to-medium businesses need 24/7 customer support, appointment booking, and lead generation without hiring staff. Coreply lets them build an AI agent once, deploy it everywhere, and manage all conversations from a unified inbox.</p>
+
+<h3>Main Features</h3>
+<ul>
+  <li><strong>Agent Builder</strong> &mdash; No-code agent creation with system prompt, knowledge base, FAQs, branding</li>
+  <li><strong>Omnichannel Inbox</strong> &mdash; All conversations from all channels in one screen</li>
+  <li><strong>Voice AI</strong> &mdash; Both inbound (widget) and outbound (campaign) phone calls via Twilio + Gemini</li>
+  <li><strong>Visual Flow Builder</strong> &mdash; Drag-and-drop automation workflows (trigger &rarr; condition &rarr; action)</li>
+  <li><strong>CRM</strong> &mdash; Contact management with auto-stage progression (New Lead &rarr; Contacted &rarr; Qualified &rarr; Booked)</li>
+  <li><strong>Booking System</strong> &mdash; AI-driven appointment scheduling with Google Calendar sync</li>
+  <li><strong>BYOK (Bring Your Own Key)</strong> &mdash; Customers can use their own OpenAI / Gemini / Claude / Groq / Mistral API keys</li>
+  <li><strong>Embeddable Widget</strong> &mdash; A <code>&lt;script&gt;</code> tag drops the agent on any website</li>
+  <li><strong>Outbound Voice Campaigns</strong> &mdash; Auto-dial lead lists, AI handles conversations</li>
+  <li><strong>Billing</strong> &mdash; Stripe-integrated subscription tiers (Free / Starter $29 / Pro $99 / Enterprise)</li>
+</ul>
+
+<!-- ======================================================================= -->
+<div class="page-break"></div>
+<h2 id="s2"><span class="section-num">2.</span> Architecture Breakdown</h2>
+
+<h3>Architecture Diagram</h3>
+<pre><code>
+┌──────────────────────────────────────────────────────────────────────┐
+│                         BROWSER (React SPA)                          │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌───────────────────┐   │
+│  │ Dashboard │  │  Agent   │  │ Unified  │  │  ChatbotPreview   │   │
+│  │  Screen   │  │ Builder  │  │  Inbox   │  │  (useLiveChat)    │   │
+│  └────┬─────┘  └────┬─────┘  └────┬─────┘  └────────┬──────────┘   │
+│       │              │              │          SpeechRecog│API        │
+│       │              │              │          + HTTP voice│turns     │
+│       └──────────────┴──────────────┴──────────────────┬─┘           │
+│                          fetch(/api/*)                  │             │
+└──────────────────────────────────────────────────────────┘
+                               │
+                         ┌─────▼─────┐
+                         │   NGINX   │ :443 (SSL)
+                         │  /        │ → dist/ (SPA)
+                         │  /api/*   │ → :3001 (Express)
+                         │  /ws/*    │ → :3002 (WS Voice)
+                         └─┬────┬────┘
+                           │    │
+              ┌────────────▼┐  ┌▼──────────────────┐
+              │   Express   │  │ Realtime Voice     │
+              │   Backend   │  │ Server (WS)        │
+              │   :3001     │  │ :3002              │
+              │             │  │                    │
+              │ /api/gemini │  │ Browser ⇄ WS ⇄    │
+              │ /api/public │  │ Gemini Live API    │
+              │ /api/voice  │  │ (bidirectional     │
+              │ /api/webhook│  │  audio streaming)  │
+              │ /api/billing│  │                    │
+              └──┬──┬──┬────┘  └────────┬───────────┘
+                 │  │  │               │
+        ┌────────┘  │  └────────┐      │
+        ▼           ▼           ▼      ▼
+┌─────────────┐ ┌────────┐ ┌──────────────────┐
+│  Supabase   │ │  LLM   │ │  Gemini Live API │
+│ (PostgreSQL │ │ APIs   │ │  (streaming      │
+│  + Auth     │ │        │ │   audio)         │
+│  + RLS)     │ │ Gemini │ └──────────────────┘
+│             │ │ OpenAI │
+│ 20+ tables  │ │ Claude │ ┌──────────────────┐
+│ RLS enabled │ │ Groq   │ │  External APIs   │
+│             │ │ Mistral│ │  Stripe, Twilio  │
+└─────────────┘ └────────┘ │  Meta, Telegram  │
+                           │  Google Sheets   │
+                           │  Google Calendar │
+                           │  Slack           │
+                           └──────────────────┘
+</code></pre>
+
+<h3>Frontend</h3>
+<ul>
+  <li><strong>Framework:</strong> React 18 + TypeScript + Vite + Tailwind CSS</li>
+  <li><strong>State:</strong> React Query (TanStack) for server state, React Context for local state</li>
+  <li><strong>Routing:</strong> React Router v7 (BrowserRouter, SPA)</li>
+  <li><strong>Key pages:</strong>
+    <ul>
+      <li><code>LandingPage.tsx</code> &mdash; Marketing page</li>
+      <li><code>AuthScreen.tsx</code> &mdash; Login/signup (Supabase Auth + PKCE)</li>
+      <li><code>Dashboard.tsx</code> &mdash; Main authenticated hub</li>
+      <li><code>AgentBuilderScreen.tsx</code> &mdash; Agent config with live preview</li>
+      <li><code>UnifiedInboxScreen.tsx</code> &mdash; Omnichannel inbox</li>
+      <li><code>ChatbotPreview.tsx</code> &mdash; Live agent preview (text + voice)</li>
+      <li><code>PublicAgentChat.tsx</code> &mdash; Public widget (embeddable iframe)</li>
+      <li><code>VisualFlowBuilder.tsx</code> &mdash; Drag-and-drop automation editor</li>
+      <li><code>AdminDashboard.tsx</code> &mdash; Super-admin panel</li>
+    </ul>
+  </li>
+</ul>
+
+<h3>Backend</h3>
+<ul>
+  <li><strong>Framework:</strong> Express.js + TypeScript, compiled via <code>tsc</code>, run via PM2</li>
+  <li><strong>13 route modules:</strong> gemini, publicChat, voice, outbound, bookings, channels, integrations, webhooks, llm, billing, workspaces, agents, forms</li>
+  <li><strong>7 adapter modules:</strong> llmAdapter (6 LLM providers), messagingAdapters (5 channel adapters), voiceAdapter (Twilio)</li>
+  <li><strong>11 service modules:</strong> AgentService (caching), automationEngine, channelKeyManager, flowExecutor, intentClassifier, llmKeyManager, messageRouting, productContext, scheduledTriggers, sheetsSync, usageTracking</li>
+  <li><strong>3 middleware:</strong> auth (JWT + workspace membership), rateLimiter (plan-based quotas), validation (Zod)</li>
+</ul>
+
+<h3>Database (Supabase PostgreSQL)</h3>
+<ul>
+  <li>20+ tables with RLS enabled on nearly all</li>
+  <li><strong>Key tables:</strong> workspaces, agents, workspace_members, inbox_conversations, inbox_messages, contacts, workspace_channel_configs, workspace_llm_configs, calendar_events, voice_call_logs, outbound_voice_campaigns, outbound_campaign_leads, usage_logs, automations</li>
+  <li><strong>Security:</strong> All credentials encrypted at rest (AES-256-GCM), RLS policies enforce workspace isolation, helper function <code>get_my_workspace_ids()</code> prevents cross-tenant data leaks</li>
+  <li>29 migration files managing incremental schema evolution</li>
+</ul>
+
+<h3>WebSocket System</h3>
+<ul>
+  <li><strong>Realtime Voice Server</strong> &mdash; Isolated Node.js process on port 3002</li>
+  <li><strong>Protocol:</strong> Browser (PCM 16kHz mono) &hArr; WebSocket &hArr; Gemini Live API</li>
+  <li><strong>SDK:</strong> <code>@google/genai</code> (Live API SDK, separate from <code>@google/generative-ai</code> REST SDK)</li>
+  <li><strong>Model:</strong> <code>gemini-2.0-flash-live-001</code></li>
+</ul>
+
+<!-- ======================================================================= -->
+<div class="page-break"></div>
+<h2 id="s3"><span class="section-num">3.</span> Voice Agent Analysis</h2>
+<p>There are <strong>three separate voice systems</strong> in the codebase:</p>
+
+<h3>System A: Half-Duplex Voice Chat (Current, Active)</h3>
+<p><strong>Used by:</strong> <code>useLiveChat.ts</code> in ChatbotPreview and PublicAgentChat</p>
+<div class="flow-box">
+  <ol>
+    <li>User clicks "Start Voice" &rarr; <code>getUserMedia()</code> captures mic</li>
+    <li>Browser <code>SpeechRecognition</code> API (Chrome only) transcribes speech to text</li>
+    <li>Final transcript &rarr; <code>processUserTurn(text)</code></li>
+    <li>HTTP POST to <code>/api/gemini/voice-turn</code> (authenticated) or <code>/api/public/voice-turn</code> (anonymous)</li>
+    <li>Backend calls <code>chatWithRetry()</code> &rarr; LLM generates text response</li>
+    <li>Backend calls <code>generateVoiceAudioBase64()</code> &rarr; Gemini TTS REST API converts text&rarr;audio</li>
+    <li>Returns <code>{ response: text, audioData: base64_pcm }</code></li>
+    <li>Browser decodes base64 &rarr; AudioContext &rarr; plays PCM at 24kHz</li>
+    <li>If no audioData &rarr; falls back to Web Speech Synthesis API</li>
+    <li>Recognition auto-restarts &rarr; next turn</li>
+  </ol>
+</div>
+<p><strong>Limitations:</strong> Half-duplex (can't interrupt AI while speaking), Chrome-only SpeechRecognition, 2&ndash;4s latency per turn.</p>
+
+<h3>System B: Full-Duplex Realtime Voice (New, Deployed but NOT connected to frontend)</h3>
+<p><strong>Lives in:</strong> <code>realtime-voice-server/server.ts</code></p>
+<div class="flow-box">
+  <ol>
+    <li>Browser opens WebSocket to <code>wss://coreply.my/ws/voice</code></li>
+    <li>Sends <code>{ type: "start", config: { voiceName, systemInstruction } }</code></li>
+    <li>Server opens Gemini Live session (bidirectional streaming)</li>
+    <li>Browser captures PCM 16kHz via ScriptProcessorNode &rarr; base64 &rarr; WebSocket</li>
+    <li>Server forwards audio chunks to Gemini Live: <code>session.sendRealtimeInput()</code></li>
+    <li>Gemini streams back audio + transcripts in real time</li>
+    <li>Server forwards to browser: <code>{ type: "audio", data: base64 }</code></li>
+    <li>Browser decodes PCM 24kHz &rarr; AudioContext &rarr; immediate playback</li>
+    <li>Supports interruption: Gemini detects user speaking mid-response</li>
+  </ol>
+</div>
+<p><strong>Status:</strong> Server running on VPS (PM2 id 1), Nginx proxied, but <span class="highlight">no frontend code connects to it yet</span>.</p>
+
+<h3>System C: Twilio Outbound Voice Calls (Active)</h3>
+<p><strong>Used by:</strong> <code>server/routes/voice.ts</code> + <code>server/routes/outbound.ts</code></p>
+<div class="flow-box">
+  <ol>
+    <li>Admin triggers <code>POST /api/outbound/campaigns/:id/call-next</code></li>
+    <li><code>VoiceCallingAdapter.makeCall()</code> &rarr; Twilio REST API initiates PSTN call</li>
+    <li>Twilio fetches TwiML from <code>POST /api/voice/twiml/:workspace_id</code></li>
+    <li>TwiML: <code>&lt;Say greeting&gt;</code>, <code>&lt;Gather input="speech"&gt;</code></li>
+    <li>Customer speaks &rarr; Twilio posts SpeechResult to <code>/api/voice/respond</code></li>
+    <li>Backend processes via LLM &rarr; returns next TwiML (<code>&lt;Say&gt;</code>, <code>&lt;Gather&gt;</code> or <code>&lt;Hangup&gt;</code>)</li>
+    <li>Loop until conversation ends</li>
+  </ol>
+</div>
+
+<!-- ======================================================================= -->
+<div class="page-break"></div>
+<h2 id="s4"><span class="section-num">4.</span> Full Data Flow (User Speaks &rarr; Audio Playback)</h2>
+<p>Tracing <strong>System A</strong> (the active half-duplex flow):</p>
+
+<pre><code>
+┌─────────────────── BROWSER ────────────────────────────────┐
+│                                                             │
+│  1. User speaks into microphone                             │
+│     └→ getUserMedia() → MediaStream                         │
+│                                                             │
+│  2. SpeechRecognition API transcribes                       │
+│     └→ recognition.onresult → finalText = "Book me for 3pm"│
+│                                                             │
+│  3. processUserTurn(finalText)                              │
+│     └→ appendTranscript({ role: "user", text })             │
+│     └→ HTTP POST /api/gemini/voice-turn                     │
+│         Body: { workspace_id, agent_id, message,            │
+│                 conversationHistory[last 10], voiceName }   │
+│         Headers: Authorization: Bearer &lt;jwt&gt;                │
+│                  x-workspace-id: &lt;uuid&gt;                     │
+└────────────────────────┬────────────────────────────────────┘
+                         │
+                         ▼
+┌──────────────── NGINX :443 ────────────────────────────────┐
+│  location /api/ → proxy_pass http://localhost:3001          │
+└────────────────────────┬────────────────────────────────────┘
+                         │
+                         ▼
+┌──────────────── EXPRESS :3001 ──────────────────────────────┐
+│                                                              │
+│  4. Middleware chain:                                         │
+│     geminiLimiter (20 req/hr)                                │
+│     → verifyAuth (decode JWT, resolve workspace)             │
+│     → extractWorkspaceAndAgent                               │
+│     → verifyWorkspaceAccess (membership check)               │
+│     → verifyAgentOwnership (agent belongs to workspace)      │
+│     → checkPlanLimits (resolve plan tier)                    │
+│     → checkUsageQuota (monthly message quota)                │
+│                                                              │
+│  5. Load agent config:                                       │
+│     AgentService.getConfig(agentId)                          │
+│     └→ TTL cache (60s) → or Supabase query                  │
+│     └→ systemPrompt = agent.config.systemPrompt              │
+│                                                              │
+│  6. LLM call:                                                │
+│     chatWithRetry(workspaceId, messages, systemPrompt)       │
+│     └→ LLMKeyManager.getActiveProvider(workspaceId)          │
+│         └→ Check workspace_llm_configs (BYOK)                │
+│         └→ Fallback: env GEMINI_API_KEY                      │
+│     └→ UniversalLLMAdapter.chat()                            │
+│         └→ Gemini: normalize history, generateContent()      │
+│         └→ Returns: { content: "Sure! I'll book...",         │
+│                        usage: { totalTokens: 342 } }         │
+│                                                              │
+│  7. TTS synthesis:                                           │
+│     generateVoiceAudioBase64(workspaceId, "Kore", text)      │
+│     └→ LLMKeyManager.getAPIKey(workspaceId, "google")        │
+│     └→ HTTP POST to Gemini TTS REST endpoint                 │
+│         Model: gemini-2.5-flash-preview-tts                  │
+│         Config: responseModalities: ['AUDIO'],               │
+│                 voiceConfig: { voiceName: "Kore" }           │
+│     └→ Returns base64 PCM audio                              │
+│                                                              │
+│  8. Log usage:                                               │
+│     logUsage({ action: "gemini_chat", tokens: 342,           │
+│                cost_credits: 1, mode: "voice_turn" })        │
+│                                                              │
+│  9. Response: { success: true, response: "Sure!...",         │
+│                 audioData: "UklGRi4A...", provider: "google" }│
+└────────────────────────┬─────────────────────────────────────┘
+                         │
+                         ▼
+┌─────────────────── BROWSER ────────────────────────────────┐
+│                                                             │
+│  10. appendTranscript({ role: "assistant", text })          │
+│                                                             │
+│  11. Audio playback:                                        │
+│      decode(base64) → Uint8Array                            │
+│      decodeAudioData(bytes, ctx, 24000, 1) → AudioBuffer   │
+│      AudioContext.createBufferSource()                      │
+│      source.connect(destination) → speakers                 │
+│                                                             │
+│  12. source.onended → isAssistantSpeaking = false           │
+│      SpeechRecognition continues listening for next turn    │
+└─────────────────────────────────────────────────────────────┘
+</code></pre>
+
+<!-- ======================================================================= -->
+<div class="page-break"></div>
+<h2 id="s5"><span class="section-num">5.</span> Deployment Flow</h2>
+
+<pre><code>
+Developer Machine (Windows)                  VPS (153.92.4.249)
+┌───────────────────────┐                   ┌──────────────────────┐
+│  git push origin main │ ──── GitHub ────→ │  git pull / reset    │
+│                       │                   │                      │
+│  Local dev:           │                   │  /var/www/coreply/   │
+│  npm run dev (:5173)  │                   │   ├── dist/          │
+│  server: npm run dev  │                   │   │   (Vite build)   │
+│           (:3001)     │                   │   ├── v 11/          │
+│                       │                   │   │   ├── server/    │
+└───────────────────────┘                   │   │   │   └── dist/  │
+                                            │   │   └── realtime-  │
+ Build steps on VPS:                        │   │       voice-     │
+ 1. cd "v 11" && npm run build → dist/      │   │       server/    │
+ 2. cd server && npm run build → dist/      │   │                  │
+ 3. pm2 restart 0 (Express :3001)           │   └──────────────────│
+ 4. pm2 restart 1 (WS Voice :3002)          │                      │
+                                            │  PM2 Processes:      │
+ Nginx serves:                              │  ├── 0: coreply-     │
+   / → static SPA from /dist/              │  │     backend :3001  │
+   /api/* → proxy to :3001                  │  └── 1: coreply-     │
+   /ws/voice → proxy to :3002              │        voice :3002    │
+   SSL via Let's Encrypt (coreply.my)       └──────────────────────┘
+</code></pre>
+
+<ul>
+  <li>Frontend connects to backend via <code>/api/*</code> (same domain, Nginx proxied)</li>
+  <li>No CI/CD pipeline &mdash; manual <code>git reset --hard origin/main</code> + <code>npm run build</code> + <code>pm2 restart</code></li>
+</ul>
+
+<!-- ======================================================================= -->
+<h2 id="s6"><span class="section-num">6.</span> File Structure Explanation</h2>
+
+<h3>Critical Files by Category</h3>
+<table>
+  <tr><th>Category</th><th>File</th><th>Purpose</th></tr>
+  <tr><td>Entry</td><td><code>App.tsx</code></td><td>Root router + auth state machine</td></tr>
+  <tr><td>Entry</td><td><code>server/index.ts</code></td><td>Express server bootstrap + all route mounting</td></tr>
+  <tr><td>Voice (Frontend)</td><td><code>hooks/useLiveChat.ts</code></td><td>Browser mic capture &rarr; SpeechRecognition &rarr; HTTP voice turns</td></tr>
+  <tr><td>Voice (Backend)</td><td><code>server/routes/gemini.ts</code></td><td><code>/voice-turn</code> endpoint (LLM + TTS)</td></tr>
+  <tr><td>Voice (Realtime)</td><td><code>realtime-voice-server/server.ts</code></td><td>WebSocket &hArr; Gemini Live API (NEW, isolated)</td></tr>
+  <tr><td>Voice (Twilio)</td><td><code>server/routes/voice.ts</code></td><td>Outbound PSTN calls via Twilio</td></tr>
+  <tr><td>AI Core</td><td><code>server/adapters/llmAdapter.ts</code></td><td>Universal LLM adapter (6 providers), <code>chatWithRetry()</code></td></tr>
+  <tr><td>Message Pipeline</td><td><code>server/services/messageRouting.ts</code></td><td>Incoming msg &rarr; intent &rarr; LLM &rarr; inbox &rarr; channel reply</td></tr>
+  <tr><td>Webhooks</td><td><code>server/routes/webhooks.ts</code></td><td>Unified incoming webhook handler for all channels</td></tr>
+  <tr><td>Channels</td><td><code>server/services/channelKeyManager.ts</code></td><td>AES-256-GCM encrypted credential storage</td></tr>
+  <tr><td>Auth</td><td><code>server/middleware/auth.ts</code></td><td>JWT + workspace membership + role enforcement</td></tr>
+  <tr><td>Config</td><td><code>context/ConfigContext.tsx</code></td><td>Agent builder live config state</td></tr>
+  <tr><td>Data</td><td><code>hooks/useQueries.ts</code></td><td>All React Query hooks (workspace, agents, inbox)</td></tr>
+  <tr><td>Types</td><td><code>types.ts</code></td><td>500+ lines: all TypeScript interfaces</td></tr>
+  <tr><td>Widget</td><td><code>public/widget.js</code></td><td>Embeddable <code>&lt;script&gt;</code> tag for any website</td></tr>
+</table>
+
+<!-- ======================================================================= -->
+<div class="page-break"></div>
+<h2 id="s7"><span class="section-num">7.</span> Current Issues (Detection Only)</h2>
+
+<h3>HIGH Severity</h3>
+<table>
+  <tr><th>#</th><th>Issue</th><th>Location</th><th>Impact</th></tr>
+  <tr>
+    <td>1</td>
+    <td><span class="badge badge-high">HIGH</span> <strong>Realtime voice server not connected to frontend</strong></td>
+    <td><code>useLiveChat.ts</code> still uses HTTP half-duplex; <code>realtime-voice-server/</code> runs but nothing calls it from the UI</td>
+    <td>Users experience 2&ndash;4s latency per voice turn, no interruption support, no true real-time voice</td>
+  </tr>
+  <tr>
+    <td>2</td>
+    <td><span class="badge badge-high">HIGH</span> <strong>SpeechRecognition is Chrome-only</strong></td>
+    <td><code>useLiveChat.ts</code> line ~252 uses <code>webkitSpeechRecognition</code></td>
+    <td>Voice chat completely broken on Firefox, Safari, all mobile browsers except Chrome</td>
+  </tr>
+  <tr>
+    <td>3</td>
+    <td><span class="badge badge-high">HIGH</span> <strong>TTS model may not exist</strong></td>
+    <td><code>gemini.ts</code> line ~36 calls <code>gemini-2.5-flash-preview-tts</code> (preview model)</td>
+    <td>If Google deprecates this endpoint, all voice audio silently fails (<code>.catch(() => null)</code> hides the error)</td>
+  </tr>
+  <tr>
+    <td>4</td>
+    <td><span class="badge badge-high">HIGH</span> <strong>Public voice-turn returns NO audio</strong></td>
+    <td><code>publicChat.ts</code> line ~322 &mdash; public voice endpoint does NOT call <code>generateVoiceAudioBase64()</code></td>
+    <td>Anonymous website visitors only get browser SpeechSynthesis (robotic, inconsistent)</td>
+  </tr>
+  <tr>
+    <td>5</td>
+    <td><span class="badge badge-high">HIGH</span> <strong>No authentication on realtime voice server</strong></td>
+    <td><code>realtime-voice-server/server.ts</code> &mdash; only origin validation, no JWT</td>
+    <td>Anyone who spoofs the Origin header can open sessions and consume Gemini API quota</td>
+  </tr>
+</table>
+
+<h3>MEDIUM Severity</h3>
+<table>
+  <tr><th>#</th><th>Issue</th><th>Location</th><th>Impact</th></tr>
+  <tr>
+    <td>6</td>
+    <td><span class="badge badge-med">MED</span> <code>ScriptProcessorNode</code> is deprecated</td>
+    <td><code>realtime-voice-server/client-example.html</code></td>
+    <td>Chrome will eventually remove it; should use <code>AudioWorkletNode</code></td>
+  </tr>
+  <tr>
+    <td>7</td>
+    <td><span class="badge badge-med">MED</span> No tool calls in voice mode</td>
+    <td><code>useLiveChat.ts</code> &mdash; <code>_tools</code> and <code>_onToolCall</code> params are unused (prefixed with <code>_</code>)</td>
+    <td>Voice mode cannot book appointments &mdash; tool calling silently disabled</td>
+  </tr>
+  <tr>
+    <td>8</td>
+    <td><span class="badge badge-med">MED</span> Rate limiter is per-IP not per-workspace</td>
+    <td><code>rateLimiter.ts</code> &mdash; <code>geminiLimiter: 20 req/hr</code></td>
+    <td>A single IP (e.g., office NAT) could exhaust the limit for all users behind it</td>
+  </tr>
+  <tr>
+    <td>9</td>
+    <td><span class="badge badge-med">MED</span> No reconnection logic for Live API</td>
+    <td><code>realtime-voice-server/server.ts</code> &mdash; <code>onclose</code> sends &ldquo;end&rdquo; but never reconnects</td>
+    <td>If Google disconnects (15-min session limit), the voice call just dies</td>
+  </tr>
+  <tr>
+    <td>10</td>
+    <td><span class="badge badge-med">MED</span> History compression is lossy</td>
+    <td><code>messageRouting.ts</code> &mdash; compresses oldest 14 messages into a summary</td>
+    <td>LLM may hallucinate during summary generation; no quality validation</td>
+  </tr>
+  <tr>
+    <td>11</td>
+    <td><span class="badge badge-med">MED</span> Agent config cache not cross-channel invalidated</td>
+    <td><code>AgentService.ts</code> &mdash; 60s TTL cache</td>
+    <td>Config changes may take up to 60s to propagate to webhook-triggered conversations</td>
+  </tr>
+</table>
+
+<h3>LOW Severity / Design Risks</h3>
+<table>
+  <tr><th>#</th><th>Issue</th><th>Impact</th></tr>
+  <tr>
+    <td>12</td>
+    <td><span class="badge badge-low">LOW</span> No WebSocket for inbox real-time updates</td>
+    <td>Inbox doesn't show new messages in real-time (needs Supabase Realtime or WS)</td>
+  </tr>
+  <tr>
+    <td>13</td>
+    <td><span class="badge badge-low">LOW</span> No retry on Stripe webhook failures</td>
+    <td>If DB write fails during Stripe webhook, subscription state can desync</td>
+  </tr>
+  <tr>
+    <td>14</td>
+    <td><span class="badge badge-low">LOW</span> Outbound campaigns have no concurrency guard</td>
+    <td>Two admins could trigger batch calls simultaneously, exceeding Twilio limits</td>
+  </tr>
+  <tr>
+    <td>15</td>
+    <td><span class="badge badge-low">LOW</span> Intent classifier burns tokens on every message</td>
+    <td>Adds latency + cost to every webhook message; could use local classifier</td>
+  </tr>
+  <tr>
+    <td>16</td>
+    <td><span class="badge badge-low">LOW</span> No graceful degradation if Supabase is down</td>
+    <td>No circuit-breaker; a Supabase outage takes down the entire platform</td>
+  </tr>
+  <tr>
+    <td>17</td>
+    <td><span class="badge badge-low">LOW</span> <code>server/dist/</code> checked into git</td>
+    <td>Build artifacts in version control; should be in <code>.gitignore</code></td>
+  </tr>
+</table>
+
+<!-- ======================================================================= -->
+<div class="page-break"></div>
+<h2 id="s8"><span class="section-num">8.</span> Final Output &amp; Recommendations</h2>
+
+<h3>System Summary (Simple Language)</h3>
+<p>Coreply is an AI chatbot builder. Businesses sign up, create an AI agent, give it a personality and knowledge base, and deploy it on WhatsApp, Instagram, Facebook, their website, or as a phone bot. All customer messages flow into one inbox. The AI can book appointments, qualify leads, and hand off to humans. It charges monthly subscriptions and tracks usage per workspace.</p>
+
+<h3>What Needs to Be Fixed (High-Level Priority Order)</h3>
+<table>
+  <tr><th>Priority</th><th>Action</th><th>Why</th></tr>
+  <tr>
+    <td><span class="badge badge-high">P0</span></td>
+    <td><strong>Connect the realtime voice WebSocket to the frontend</strong></td>
+    <td>Replace the half-duplex HTTP flow in <code>useLiveChat.ts</code> with a WebSocket client to <code>wss://coreply.my/ws/voice</code>. This is the single biggest UX improvement.</td>
+  </tr>
+  <tr>
+    <td><span class="badge badge-high">P0</span></td>
+    <td><strong>Add authentication to the realtime voice server</strong></td>
+    <td>Pass Supabase JWT in the WebSocket handshake and verify it server-side before allowing Gemini Live sessions.</td>
+  </tr>
+  <tr>
+    <td><span class="badge badge-high">P1</span></td>
+    <td><strong>Enable tool calling in voice mode</strong></td>
+    <td>Wire up the <code>_tools</code>/<code>_onToolCall</code> params in <code>useLiveChat.ts</code> so the voice agent can actually book appointments.</td>
+  </tr>
+  <tr>
+    <td><span class="badge badge-high">P1</span></td>
+    <td><strong>Fix public voice endpoint</strong></td>
+    <td>Add <code>generateVoiceAudioBase64()</code> to <code>/api/public/voice-turn</code> so anonymous widget users get real AI voice audio.</td>
+  </tr>
+  <tr>
+    <td><span class="badge badge-med">P2</span></td>
+    <td><strong>Add browser compatibility fallback</strong></td>
+    <td>For browsers without <code>SpeechRecognition</code>, use the realtime voice server (which handles STT natively) as the primary path.</td>
+  </tr>
+  <tr>
+    <td><span class="badge badge-med">P2</span></td>
+    <td><strong>Add Supabase Realtime to inbox</strong></td>
+    <td>Subscribe to <code>inbox_messages</code> changes so the inbox updates live without page refresh.</td>
+  </tr>
+  <tr>
+    <td><span class="badge badge-med">P2</span></td>
+    <td><strong>Add session reconnection to realtime voice server</strong></td>
+    <td>When Gemini Live disconnects (15-min limit), auto-reconnect transparently.</td>
+  </tr>
+  <tr>
+    <td><span class="badge badge-low">P3</span></td>
+    <td><strong>Add .gitignore for build artifacts</strong></td>
+    <td>Remove <code>server/dist/</code> from version control.</td>
+  </tr>
+</table>
+
+<!-- ======================================================================= -->
+<div class="footer">
+  <p>Coreply System Analysis &bull; Generated April 5, 2026 &bull; CONFIDENTIAL</p>
+</div>
+
+</body>
+</html>
