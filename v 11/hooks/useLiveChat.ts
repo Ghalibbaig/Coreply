@@ -216,9 +216,14 @@ export function useLiveChat(
     });
     workletNodeRef.current = worklet;
 
+    let chunkCount = 0;
     worklet.port.onmessage = (e: MessageEvent) => {
       if (ws.readyState !== WebSocket.OPEN) return;
+      chunkCount++;
       const base64 = pcmToBase64(e.data.pcm);
+      if (chunkCount <= 5 || chunkCount % 50 === 0) {
+        console.log(`[Voice] Sending audio chunk #${chunkCount} (${base64.length} base64 chars)`);
+      }
       ws.send(JSON.stringify({ type: 'audio', data: base64 }));
     };
 

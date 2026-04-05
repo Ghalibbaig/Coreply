@@ -58,6 +58,8 @@ interface VoiceSession {
   lastActivityAt: number;
   voiceName: string;
   systemInstruction: string;
+  audioChunksReceived: number;
+  audioChunksSentToGemini: number;
 }
 
 interface ClientMessage {
@@ -92,6 +94,8 @@ function createSession(ws: WebSocket): VoiceSession {
     lastActivityAt: Date.now(),
     voiceName: DEFAULT_VOICE,
     systemInstruction: SYSTEM_INSTRUCTION,
+    audioChunksReceived: 0,
+    audioChunksSentToGemini: 0,
   };
   sessions.set(session.id, session);
   return session;
@@ -102,6 +106,9 @@ function destroySession(sessionId: string): void {
   if (!session) return;
 
   session.isActive = false;
+
+  // Log audio stats before destroying
+  console.log(`[${sessionId.slice(0, 8)}] Audio stats: ${session.audioChunksReceived} received, ${session.audioChunksSentToGemini} sent to Gemini`);
 
   // Close the Gemini Live session
   if (session.geminiSession) {
@@ -309,6 +316,12 @@ async function handleClientMessage(session: VoiceSession, raw: string | Buffer):
       if (!msg.data) return;
 
       session.lastActivityAt = Date.now();
+      session.audioChunksReceived++;
+
+      // Log first 5 chunks and then every 50th for debugging
+      if (session.audioChunksReceived <= 5 || session.audioChunksReceived % 50 === 0) {
+        console.log(`[${session.id.slice(0, 8)}] Audio chunk #${session.audioChunksReceived} received (${msg.data.length} base64 chars)`);
+      }
 
       try {
         // Send real-time audio input to Gemini Live
@@ -319,6 +332,7 @@ async function handleClientMessage(session: VoiceSession, raw: string | Buffer):
             mimeType: 'audio/pcm;rate=16000',
           },
         });
+        session.audioChunksSentToGemini++;
       } catch (err: any) {
         console.error(`[${session.id.slice(0, 8)}] Audio send error:`, err.message);
         // If Gemini session is dead, notify client and clean up
