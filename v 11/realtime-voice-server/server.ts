@@ -24,7 +24,7 @@
 import 'dotenv/config';
 import { createServer, IncomingMessage } from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
-import { GoogleGenAI, Session } from '@google/genai';
+import { GoogleGenAI, Modality, Session } from '@google/genai';
 import { randomUUID } from 'crypto';
 
 // ─── Configuration ───────────────────────────────────────────────────────────
@@ -149,7 +149,7 @@ async function connectToGeminiLive(session: VoiceSession): Promise<void> {
       const geminiSession = await ai.live.connect({
         model: GEMINI_LIVE_MODEL,
         config: {
-          responseModalities: ['AUDIO'],
+          responseModalities: [Modality.AUDIO],
           speechConfig: {
             voiceConfig: {
               prebuiltVoiceConfig: { voiceName: session.voiceName },
