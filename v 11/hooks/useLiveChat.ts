@@ -3,7 +3,6 @@ import { ChatbotConfig, TranscriptEntry } from '../types';
 import { decode, decodeAudioData } from '../utils/audioUtils';
 
 const OUTPUT_SAMPLE_RATE = 24000;
-const INPUT_SAMPLE_RATE = 16000;
 
 /** Derive the WebSocket URL for the realtime voice server */
 function getVoiceWsUrl(): string {
@@ -65,10 +64,9 @@ export function useLiveChat(
     setTranscript((prev) => [...prev, entry]);
   }, []);
 
-  /** Convert Float32 PCM to base64-encoded Int16 PCM */
-  const float32ToBase64Int16 = useCallback((buffer: ArrayBuffer): string => {
-    const int16View = new Int16Array(buffer);
-    const bytes = new Uint8Array(int16View.buffer);
+  /** Base64-encode a raw PCM Int16 ArrayBuffer for WebSocket transport */
+  const pcmToBase64 = useCallback((buffer: ArrayBuffer): string => {
+    const bytes = new Uint8Array(buffer);
     let binary = '';
     for (let i = 0; i < bytes.length; i++) {
       binary += String.fromCharCode(bytes[i]);
@@ -190,11 +188,10 @@ export function useLiveChat(
     });
   }, []);
 
-  /** Set up AudioWorklet for 16kHz PCM capture and start streaming to WebSocket */
+  /** Set up AudioWorklet for PCM capture (downsampled to 16kHz) and stream to WebSocket */
   const startMicCapture = useCallback(async (ws: WebSocket) => {
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
-        sampleRate: INPUT_SAMPLE_RATE,
         channelCount: 1,
         echoCancellation: true,
         noiseSuppression: true,
@@ -206,27 +203,29 @@ export function useLiveChat(
     // Apply current mute state
     stream.getAudioTracks().forEach(t => { t.enabled = !isMuted; });
 
-    const ctx = new (window.AudioContext || (window as any).webkitAudioContext)({
-      sampleRate: INPUT_SAMPLE_RATE,
-    });
+    // Use native sample rate — the AudioWorklet will downsample to 16kHz
+    const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
     inputAudioContextRef.current = ctx;
+    console.log('[Voice] AudioContext created at', ctx.sampleRate, 'Hz — worklet will downsample to 16kHz');
 
     await ctx.audioWorklet.addModule('/audio-worklet-processor.js');
 
     const source = ctx.createMediaStreamSource(stream);
-    const worklet = new AudioWorkletNode(ctx, 'pcm-capture-processor');
+    const worklet = new AudioWorkletNode(ctx, 'pcm-capture-processor', {
+      processorOptions: { sampleRate: ctx.sampleRate },
+    });
     workletNodeRef.current = worklet;
 
     worklet.port.onmessage = (e: MessageEvent) => {
       if (ws.readyState !== WebSocket.OPEN) return;
-      const base64 = float32ToBase64Int16(e.data.pcm);
+      const base64 = pcmToBase64(e.data.pcm);
       ws.send(JSON.stringify({ type: 'audio', data: base64 }));
     };
 
     source.connect(worklet);
-    // AudioWorklet doesn't need to connect to destination for capture-only
-    worklet.connect(ctx.destination); // Required to keep processing alive in some browsers
-  }, [float32ToBase64Int16, isMuted]);
+    // Connect to destination to keep the worklet processing alive in all browsers
+    worklet.connect(ctx.destination);
+  }, [pcmToBase64, isMuted]);
 
   const startChat = useCallback(async () => {
     if (connectionState !== 'idle' && connectionState !== 'error' && connectionState !== 'ended') {
@@ -239,10 +238,12 @@ export function useLiveChat(
 
     try {
       const wsUrl = getVoiceWsUrl();
+      console.log('[Voice] Connecting to', wsUrl);
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
 
       ws.onopen = () => {
+        console.log('[Voice] WebSocket connected, sending start message');
         // Send start message with agent config
         const systemInstruction = config.systemPrompt ||
           `You are ${config.assistantName || 'a helpful assistant'}. ${config.welcomeMessage || ''}`;
@@ -266,10 +267,11 @@ export function useLiveChat(
 
         switch (msg.type) {
           case 'connected':
-            // WebSocket connected, waiting for Gemini setup
+            console.log('[Voice] Server acknowledged, sessionId:', msg.sessionId);
             break;
 
           case 'setup_complete':
+            console.log('[Voice] Gemini Live session ready — starting mic capture');
             // Gemini Live session is ready — start mic capture & timer
             setConnectionState('active');
             setCallDuration(0);
@@ -294,7 +296,10 @@ export function useLiveChat(
             setTranscript(transcriptSeed);
 
             // Start mic capture after Gemini is ready
-            startMicCapture(ws).catch(err => {
+            startMicCapture(ws).then(() => {
+              console.log('[Voice] Mic capture started successfully');
+            }).catch(err => {
+              console.error('[Voice] Mic capture failed:', err);
               setError(new Error('Microphone access denied or unavailable.'));
               setConnectionState('error');
             });
@@ -308,6 +313,7 @@ export function useLiveChat(
             break;
 
           case 'transcript':
+            console.log('[Voice] Transcript:', msg.role, msg.text?.slice(0, 60));
             if (msg.text) {
               const entry: TranscriptEntry = {
                 id: `voice-${msg.role || 'assistant'}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -321,7 +327,7 @@ export function useLiveChat(
             break;
 
           case 'interrupted':
-            // Gemini detected user speech — clear audio queue
+            console.log('[Voice] Interrupted — clearing audio queue');
             clearAudioQueue();
             setWasInterrupted(true);
             break;
@@ -332,12 +338,14 @@ export function useLiveChat(
             break;
 
           case 'error':
+            console.error('[Voice] Server error:', msg.message);
             setError(new Error(msg.message || 'Voice server error'));
             break;
         }
       };
 
-      ws.onerror = () => {
+      ws.onerror = (ev) => {
+        console.error('[Voice] WebSocket error:', ev);
         setError(new Error('Voice connection failed. Please try again.'));
         setConnectionState('error');
       };
