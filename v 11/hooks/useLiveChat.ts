@@ -47,7 +47,10 @@ export function useLiveChat(
   const wsRef = useRef<WebSocket | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const inputAudioContextRef = useRef<AudioContext | null>(null);
+  const inputSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const workletNodeRef = useRef<AudioWorkletNode | null>(null);
+  const scriptProcessorRef = useRef<ScriptProcessorNode | null>(null);
+  const micStartupTimerRef = useRef<number | null>(null);
   const outputAudioContextRef = useRef<AudioContext | null>(null);
   const durationTimerRef = useRef<number | null>(null);
   const connectionStateRef = useRef(connectionState);
@@ -72,6 +75,36 @@ export function useLiveChat(
       binary += String.fromCharCode(bytes[i]);
     }
     return btoa(binary);
+  }, []);
+
+  /** Downsample Float32 PCM to 16kHz Int16 PCM for WebSocket transport */
+  const downsampleToInt16Pcm = useCallback((input: Float32Array, inputRate: number): ArrayBuffer | null => {
+    if (!input.length) return null;
+
+    if (inputRate <= 16000) {
+      const direct = new Int16Array(input.length);
+      for (let i = 0; i < input.length; i++) {
+        const sample = Math.max(-1, Math.min(1, input[i]));
+        direct[i] = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
+      }
+      return direct.buffer;
+    }
+
+    const sampleCount = Math.max(1, Math.floor(input.length * 16000 / inputRate));
+    const output = new Int16Array(sampleCount);
+    const ratio = inputRate / 16000;
+
+    for (let i = 0; i < sampleCount; i++) {
+      const position = i * ratio;
+      const leftIndex = Math.floor(position);
+      const rightIndex = Math.min(leftIndex + 1, input.length - 1);
+      const frac = position - leftIndex;
+      const interpolated = input[leftIndex] + frac * (input[rightIndex] - input[leftIndex]);
+      const clamped = Math.max(-1, Math.min(1, interpolated));
+      output[i] = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
+    }
+
+    return output.buffer;
   }, []);
 
   /** Stop all queued audio playback (for interruption support) */
@@ -130,9 +163,22 @@ export function useLiveChat(
 
   /** Tear down mic capture (AudioWorklet + MediaStream) */
   const stopMicCapture = useCallback(() => {
+    if (micStartupTimerRef.current) {
+      window.clearTimeout(micStartupTimerRef.current);
+      micStartupTimerRef.current = null;
+    }
+    if (scriptProcessorRef.current) {
+      scriptProcessorRef.current.disconnect();
+      scriptProcessorRef.current.onaudioprocess = null;
+      scriptProcessorRef.current = null;
+    }
     if (workletNodeRef.current) {
       workletNodeRef.current.disconnect();
       workletNodeRef.current = null;
+    }
+    if (inputSourceRef.current) {
+      inputSourceRef.current.disconnect();
+      inputSourceRef.current = null;
     }
     if (inputAudioContextRef.current && inputAudioContextRef.current.state !== 'closed') {
       void inputAudioContextRef.current.close();
@@ -188,6 +234,35 @@ export function useLiveChat(
     });
   }, []);
 
+  /** Fallback PCM capture path for browsers where AudioWorklet stays silent */
+  const startScriptProcessorFallback = useCallback((ctx: AudioContext, source: MediaStreamAudioSourceNode, ws: WebSocket) => {
+    if (scriptProcessorRef.current) return;
+
+    console.warn('[Voice] Falling back to ScriptProcessor capture');
+    const processor = ctx.createScriptProcessor(4096, 1, 1);
+    scriptProcessorRef.current = processor;
+
+    let fallbackChunkCount = 0;
+    processor.onaudioprocess = (event: AudioProcessingEvent) => {
+      if (ws.readyState !== WebSocket.OPEN) return;
+
+      const channelData = event.inputBuffer.getChannelData(0);
+      const pcmBuffer = downsampleToInt16Pcm(channelData, ctx.sampleRate);
+      if (!pcmBuffer) return;
+
+      fallbackChunkCount++;
+      const base64 = pcmToBase64(pcmBuffer);
+      if (fallbackChunkCount <= 5 || fallbackChunkCount % 50 === 0) {
+        console.log(`[Voice] Sending fallback audio chunk #${fallbackChunkCount} (${base64.length} base64 chars)`);
+      }
+
+      ws.send(JSON.stringify({ type: 'audio', data: base64 }));
+    };
+
+    source.connect(processor);
+    processor.connect(ctx.destination);
+  }, [downsampleToInt16Pcm, pcmToBase64]);
+
   /** Set up AudioWorklet for PCM capture (downsampled to 16kHz) and stream to WebSocket */
   const startMicCapture = useCallback(async (ws: WebSocket) => {
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -208,18 +283,44 @@ export function useLiveChat(
     inputAudioContextRef.current = ctx;
     console.log('[Voice] AudioContext created at', ctx.sampleRate, 'Hz — worklet will downsample to 16kHz');
 
+    ctx.onstatechange = () => {
+      console.log('[Voice] AudioContext state:', ctx.state);
+    };
+
+    if (ctx.state === 'suspended') {
+      await ctx.resume();
+      console.log('[Voice] AudioContext resumed to state:', ctx.state);
+    }
+
     await ctx.audioWorklet.addModule('/audio-worklet-processor.js');
 
     const source = ctx.createMediaStreamSource(stream);
+    inputSourceRef.current = source;
     const worklet = new AudioWorkletNode(ctx, 'pcm-capture-processor', {
       processorOptions: { sampleRate: ctx.sampleRate },
     });
     workletNodeRef.current = worklet;
 
     let chunkCount = 0;
+    let fallbackActive = false;
+
+    worklet.onprocessorerror = () => {
+      console.error('[Voice] AudioWorklet processor error');
+      if (!fallbackActive) {
+        fallbackActive = true;
+        try { worklet.disconnect(); } catch { /* ignore */ }
+        startScriptProcessorFallback(ctx, source, ws);
+      }
+    };
+
     worklet.port.onmessage = (e: MessageEvent) => {
+      if (fallbackActive) return;
       if (ws.readyState !== WebSocket.OPEN) return;
       chunkCount++;
+      if (micStartupTimerRef.current) {
+        window.clearTimeout(micStartupTimerRef.current);
+        micStartupTimerRef.current = null;
+      }
       const base64 = pcmToBase64(e.data.pcm);
       if (chunkCount <= 5 || chunkCount % 50 === 0) {
         console.log(`[Voice] Sending audio chunk #${chunkCount} (${base64.length} base64 chars)`);
@@ -227,10 +328,18 @@ export function useLiveChat(
       ws.send(JSON.stringify({ type: 'audio', data: base64 }));
     };
 
+    micStartupTimerRef.current = window.setTimeout(() => {
+      if (chunkCount > 0 || fallbackActive || ws.readyState !== WebSocket.OPEN) return;
+      console.warn('[Voice] AudioWorklet produced no chunks after 1500ms');
+      fallbackActive = true;
+      try { worklet.disconnect(); } catch { /* ignore */ }
+      startScriptProcessorFallback(ctx, source, ws);
+    }, 1500);
+
     source.connect(worklet);
     // Connect to destination to keep the worklet processing alive in all browsers
     worklet.connect(ctx.destination);
-  }, [pcmToBase64, isMuted]);
+  }, [pcmToBase64, isMuted, startScriptProcessorFallback]);
 
   const startChat = useCallback(async () => {
     if (connectionState !== 'idle' && connectionState !== 'error' && connectionState !== 'ended') {
