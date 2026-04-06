@@ -439,8 +439,17 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                             </div>
                         </div>
                         
+                        {isSidebarOpen && (
+                            <button
+                                type="button"
+                                aria-label="Close appearance settings"
+                                onClick={() => setIsSidebarOpen(false)}
+                                className="lg:hidden fixed inset-0 z-[140] bg-slate-950/45 backdrop-blur-[2px]"
+                            />
+                        )}
+
                         <aside 
-                            className={`fixed top-14 sm:top-16 bottom-0 right-0 lg:w-[340px] w-full bg-white dark:bg-[#0F1115] border-l border-gray-200 dark:border-white/5 flex flex-col shadow-2xl z-[150] transition-transform duration-500 cubic-bezier(0.34, 1.56, 0.64, 1) ${isSidebarOpen ? 'translate-y-0 lg:translate-y-0 lg:translate-x-0' : 'translate-y-full lg:translate-y-0 lg:translate-x-full'}`}
+                            className={`fixed left-0 right-0 bottom-0 top-auto h-[min(78vh,720px)] rounded-t-[28px] border-t border-gray-200 dark:border-white/10 bg-white dark:bg-[#0F1115] flex flex-col shadow-2xl z-[150] transition-transform duration-500 cubic-bezier(0.34, 1.56, 0.64, 1) ${isSidebarOpen ? 'translate-y-0 lg:translate-y-0 lg:translate-x-0' : 'translate-y-full lg:translate-y-0 lg:translate-x-full'} lg:top-14 lg:bottom-0 lg:left-auto lg:right-0 lg:h-auto lg:w-[340px] lg:rounded-none lg:border-t-0 lg:border-l lg:border-gray-200 lg:dark:border-white/5`}
                         >
                             <MobileDrawerHeader title="Appearance Settings" onClose={() => setIsSidebarOpen(false)} />
                             <button 

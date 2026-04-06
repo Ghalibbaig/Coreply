@@ -39,7 +39,7 @@ const MAX_RETRIES = 3;
 const MAX_SESSIONS = parseInt(process.env.MAX_SESSIONS || '20', 10);
 const SESSION_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes idle timeout
 const MAX_INSTRUCTION_LENGTH = 2000;
-const MAX_PENDING_AUDIO_CHUNKS = 100;
+const MAX_PENDING_AUDIO_CHUNKS = 400;
 
 if (!GEMINI_API_KEY) {
   console.error('FATAL: GEMINI_API_KEY environment variable is required.');
@@ -55,6 +55,7 @@ interface VoiceSession {
   ws: WebSocket;
   geminiSession: Session | null;
   isActive: boolean;
+  isConnecting: boolean;
   createdAt: number;
   lastActivityAt: number;
   voiceName: string;
@@ -92,6 +93,7 @@ function createSession(ws: WebSocket): VoiceSession {
     ws,
     geminiSession: null,
     isActive: false,
+    isConnecting: false,
     createdAt: Date.now(),
     lastActivityAt: Date.now(),
     voiceName: DEFAULT_VOICE,
@@ -109,6 +111,7 @@ function destroySession(sessionId: string): void {
   if (!session) return;
 
   session.isActive = false;
+  session.isConnecting = false;
 
   // Log audio stats before destroying
   console.log(`[${sessionId.slice(0, 8)}] Audio stats: ${session.audioChunksReceived} received, ${session.audioChunksSentToGemini} sent to Gemini`);
@@ -281,6 +284,19 @@ async function connectToGeminiLive(session: VoiceSession): Promise<void> {
   throw lastError || new Error('Failed to connect to Gemini Live API');
 }
 
+async function ensureGeminiLiveSession(session: VoiceSession): Promise<void> {
+  if (session.isActive || session.isConnecting) {
+    return;
+  }
+
+  session.isConnecting = true;
+  try {
+    await connectToGeminiLive(session);
+  } finally {
+    session.isConnecting = false;
+  }
+}
+
 function sendAudioToGemini(session: VoiceSession, data: string): void {
   if (!session.geminiSession) {
     return;
@@ -349,7 +365,7 @@ async function handleClientMessage(session: VoiceSession, raw: RawData): Promise
       }
 
       try {
-        await connectToGeminiLive(session);
+        await ensureGeminiLiveSession(session);
         sendToClient(session.ws, { type: 'connected', sessionId: session.id });
       } catch (err: any) {
         console.error(`[${session.id.slice(0, 8)}] Failed to start:`, err.message);
@@ -374,6 +390,12 @@ async function handleClientMessage(session: VoiceSession, raw: RawData): Promise
           }
         } else if (session.audioChunksReceived <= 5 || session.audioChunksReceived % 50 === 0) {
           console.warn(`[${session.id.slice(0, 8)}] Pending audio buffer full; dropping chunk #${session.audioChunksReceived}`);
+        }
+
+        if (!session.isConnecting && session.ws.readyState === WebSocket.OPEN) {
+          void ensureGeminiLiveSession(session).catch((err) => {
+            console.error(`[${session.id.slice(0, 8)}] Reconnect failed while buffering audio:`, err?.message || err);
+          });
         }
         return;
       }

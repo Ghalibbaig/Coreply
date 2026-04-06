@@ -527,10 +527,10 @@ const LandingPage: React.FC<LandingPageProps> = ({ onNavigateToAuth }) => {
                         <span className="font-semibold text-sm text-gray-400">CoReply AI Studio</span>
                     </div>
                     <div className="flex items-center gap-6 text-sm text-gray-500">
-                        <a href="#" className="hover:text-white transition-colors">Privacy</a>
-                        <a href="#" className="hover:text-white transition-colors">Terms</a>
-                        <a href="#" className="hover:text-white transition-colors">Docs</a>
-                        <a href="#" className="hover:text-white transition-colors">Support</a>
+                        <a href="/privacy.html" className="hover:text-white transition-colors">Privacy</a>
+                        <a href="/terms.html" className="hover:text-white transition-colors">Terms</a>
+                        <a href="https://github.com/Ghalibbaig/Coreply#readme" target="_blank" rel="noreferrer" className="hover:text-white transition-colors">Docs</a>
+                        <a href="https://github.com/Ghalibbaig/Coreply/issues" target="_blank" rel="noreferrer" className="hover:text-white transition-colors">Support</a>
                     </div>
                     <p className="text-xs text-gray-600">&copy; {new Date().getFullYear()} CoReply. All rights reserved.</p>
                 </div>
