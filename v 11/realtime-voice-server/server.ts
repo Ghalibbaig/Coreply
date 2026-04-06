@@ -177,19 +177,26 @@ async function connectToGeminiLive(session: VoiceSession): Promise<void> {
           // ── Setup Complete ──────────────────────────────────
           onopen: () => {
             console.log(`[${session.id.slice(0, 8)}] Gemini Live connection opened`);
-            session.isActive = true;
-            if (session.pendingAudioChunks.length > 0) {
-              console.log(`[${session.id.slice(0, 8)}] Flushing ${session.pendingAudioChunks.length} buffered audio chunks`);
-              for (const chunk of session.pendingAudioChunks) {
-                sendAudioToGemini(session, chunk);
-              }
-              session.pendingAudioChunks = [];
-            }
-            sendToClient(session.ws, { type: 'setup_complete', sessionId: session.id });
           },
 
           // ── Incoming Messages from Gemini ───────────────────
           onmessage: (message: any) => {
+            if (message.setupComplete) {
+              console.log(`[${session.id.slice(0, 8)}] Gemini Live setup complete`, message.setupComplete.sessionId || '');
+              session.isActive = true;
+
+              if (session.pendingAudioChunks.length > 0) {
+                console.log(`[${session.id.slice(0, 8)}] Flushing ${session.pendingAudioChunks.length} buffered audio chunks`);
+                for (const chunk of session.pendingAudioChunks) {
+                  sendAudioToGemini(session, chunk);
+                }
+                session.pendingAudioChunks = [];
+              }
+
+              sendToClient(session.ws, { type: 'setup_complete', sessionId: message.setupComplete.sessionId || session.id });
+              return;
+            }
+
             if (!session.isActive || session.ws.readyState !== WebSocket.OPEN) return;
 
             // Audio output from the model
@@ -260,13 +267,6 @@ async function connectToGeminiLive(session: VoiceSession): Promise<void> {
       });
 
       session.geminiSession = geminiSession;
-      if (session.isActive && session.pendingAudioChunks.length > 0) {
-        console.log(`[${session.id.slice(0, 8)}] Flushing ${session.pendingAudioChunks.length} buffered audio chunks after session assignment`);
-        for (const chunk of session.pendingAudioChunks) {
-          sendAudioToGemini(session, chunk);
-        }
-        session.pendingAudioChunks = [];
-      }
       console.log(`[${session.id.slice(0, 8)}] Gemini Live connected on attempt ${attempt}`);
       return; // success
 
