@@ -48,6 +48,15 @@ function normalizeTime(raw: string): string {
   return raw;
 }
 
+function normalizePhone(raw?: string): string {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const digits = trimmed.replace(/\D/g, '');
+  if (!digits) return '';
+  return trimmed.startsWith('+') ? `+${digits}` : digits;
+}
+
 const BookSchema = z.object({
   title:           z.string().min(1).max(200),
   customer_name:   z.string().min(1).max(200),
@@ -139,6 +148,7 @@ router.post('/book', async (req: Request, res: Response) => {
   }
 
   const { title, customer_name, phone = '', date, time, location, workspace_id: workspaceId, agent_id, conversation_id, email } = parsed.data;
+  const normalizedPhone = normalizePhone(phone);
 
   // Verify workspace exists and agent belongs to it (if provided)
   const supabase = getSupabase();
@@ -186,7 +196,7 @@ router.post('/book', async (req: Request, res: Response) => {
         location:        location || null,
         contact_name:    customer_name,
         customer_name,
-        customer_phone:  phone,
+        customer_phone:  normalizedPhone,
         appointment_id:  appointmentId,
         color:           'bg-indigo-100 text-indigo-700',
         created_at:      new Date().toISOString(),
@@ -203,7 +213,7 @@ router.post('/book', async (req: Request, res: Response) => {
     if (conversation_id) {
       await supabase
         .from('inbox_conversations')
-        .update({ phone, location: location || null, contact_name: customer_name })
+        .update({ phone: normalizedPhone || null, location: location || null, contact_name: customer_name })
         .eq('id', conversation_id)
         .eq('workspace_id', workspaceId);
     }
@@ -215,7 +225,7 @@ router.post('/book', async (req: Request, res: Response) => {
         .from('contacts')
         .select('id')
         .eq('workspace_id', workspaceId)
-        .eq('phone', phone)
+        .eq('phone', normalizedPhone)
         .maybeSingle();
 
       if (existingContact) {
@@ -228,7 +238,7 @@ router.post('/book', async (req: Request, res: Response) => {
         const contactPayload: Record<string, any> = {
           workspace_id:   workspaceId,
           name:           customer_name,
-          phone,
+          phone:          normalizedPhone,
           status:         'Qualified',
           source:         'chatbot',
           last_contacted: new Date().toISOString(),
@@ -269,6 +279,7 @@ router.post('/book', async (req: Request, res: Response) => {
       contact_id: contactId || '',
       contact_name: customer_name,
       phone,
+      normalized_phone: normalizedPhone,
       date,
       time,
       location: location || '',
@@ -278,7 +289,7 @@ router.post('/book', async (req: Request, res: Response) => {
 
     sendSlackNotification(
       workspaceId,
-      `*New Booking* – ${customer_name}\n*Date:* ${date} at ${time}\n*Phone:* ${phone}${location ? `\n*Location:* ${location}` : ''}\n*ID:* ${appointmentId}`
+      `*New Booking* – ${customer_name}\n*Date:* ${date} at ${time}\n*Phone:* ${normalizedPhone}${location ? `\n*Location:* ${location}` : ''}\n*ID:* ${appointmentId}`
     ).catch(() => {});
 
     syncBookingToSheets(workspaceId, {

@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { TranscriptEntry } from '../types';
+import { PreviewTheme, TranscriptEntry } from '../types';
 import { useLiveChat } from '../hooks/useLiveChat';
 import { MessageSquareIcon } from './icons/MessageSquareIcon.tsx';
 import { useConfig } from '../context/ConfigContext';
@@ -45,6 +45,38 @@ const formatDuration = (seconds: number) => {
     const secs = seconds % 60;
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
 };
+
+const formatRelativeDate = (value: string) => {
+    const target = new Date(value).getTime();
+    const diffMs = target - Date.now();
+    const diffMinutes = Math.round(diffMs / 60000);
+    const absMinutes = Math.abs(diffMinutes);
+
+    if (absMinutes < 1) return 'just now';
+    if (absMinutes < 60) return `${Math.abs(diffMinutes)}m ago`;
+
+    const diffHours = Math.round(diffMinutes / 60);
+    if (Math.abs(diffHours) < 24) return `${Math.abs(diffHours)}h ago`;
+
+    const diffDays = Math.round(diffHours / 24);
+    if (Math.abs(diffDays) < 7) return `${Math.abs(diffDays)}d ago`;
+
+    return new Date(value).toLocaleDateString();
+};
+
+const normalizePhone = (value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed) return '';
+    const digits = trimmed.replace(/\D/g, '');
+    if (!digits) return '';
+    return trimmed.startsWith('+') ? `+${digits}` : digits;
+};
+
+const getConversationPreviewIdentity = (email: string, phone: string, name: string) => ({
+    email: email && !email.includes('@preview.local') ? email : undefined,
+    phone: normalizePhone(phone) || undefined,
+    name: name.trim() || 'Guest',
+});
 
 const bookingTool = {
     name: 'book_appointment',
@@ -571,6 +603,9 @@ const SocialChannelPreview: React.FC<{ channel: string; viewMode: string; mode: 
 
 const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', agentId, workspaceId, onMinimize, isMinimized, mode = 'builder', onBookingClick, onGreetingVisibilityChange }) => {
     const { config } = useConfig();
+    const previewTheme = (config.previewTheme || 'coreply') as PreviewTheme;
+    const isJotformTheme = previewTheme === 'style2' || previewTheme === 'jotform';
+    const accentColor = config.headerColor || '#6366f1';
 
     // Debug logging for launcher position
     useEffect(() => {
@@ -618,6 +653,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     const [historyList, setHistoryList] = useState<any[]>([]);
     const [isLoadingHistory, setIsLoadingHistory] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
+    const voiceTranscriptEndRef = useRef<HTMLDivElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
 
     const activeConvIdRef = useRef<string | null>(null);
@@ -656,22 +692,31 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     }, []);
 
     const fetchHistory = async () => {
-        if (!guestEmail) return;
+        const normalizedPhone = normalizePhone(guestPhone);
+        const normalizedEmail = guestEmail.toLowerCase().trim();
+        if (!workspaceId || (!normalizedPhone && !normalizedEmail)) return;
         setIsLoadingHistory(true);
         try {
-            const { data } = await supabase
+            let query = supabase
                 .from('inbox_conversations')
                 .select('*, calendar_events(*)')
-                .eq('email', guestEmail.toLowerCase())
-                .eq('agent_id', agentId)
+                .eq('workspace_id', workspaceId)
                 .order('updated_at', { ascending: false });
+
+            if (normalizedPhone) {
+                query = query.eq('phone', normalizedPhone);
+            } else {
+                query = query.eq('email', normalizedEmail);
+            }
+
+            const { data } = await query;
             if (data) setHistoryList(data);
         } catch (e) {} finally { setIsLoadingHistory(false); }
     };
 
     useEffect(() => {
-        if (activeTab === 'history' && guestEmail) fetchHistory();
-    }, [activeTab, guestEmail]);
+        if (activeTab === 'history' && (guestEmail || guestPhone)) fetchHistory();
+    }, [activeTab, guestEmail, guestPhone]);
 
     const systemPromptWithName = useMemo(() => {
         if (!guestName) return config.systemPrompt;
@@ -685,7 +730,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         // Optimistic UI
         setMessages(prev => [...prev, newMessage]);
         
-        const currentConvId = activeConvIdRef.current;
+        let currentConvId = activeConvIdRef.current;
         if (currentConvId) {
             try {
                 await supabase.from('inbox_messages').insert({ 
@@ -701,6 +746,24 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
             } catch (e) {
                 console.error("Persist Error:", e);
             }
+        } else if (workspaceId && agentId) {
+            try {
+                currentConvId = await ensureConversationExists();
+                if (currentConvId) {
+                    await supabase.from('inbox_messages').insert({ 
+                        conversation_id: currentConvId, 
+                        role: role === 'user' ? 'user' : 'agent', 
+                        content: text 
+                    });
+                    await supabase.from('inbox_conversations').update({ 
+                        last_message_preview: text, 
+                        updated_at: new Date().toISOString(),
+                        unread: role === 'user'
+                    }).eq('id', currentConvId);
+                }
+            } catch (e) {
+                console.error("Persist Error:", e);
+            }
         }
         return newMessage;
     };
@@ -713,6 +776,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                 const { title, date, time, location, phone, customer_name } = call.args;
                 const currentConvId = activeConvIdRef.current;
                 const currentEmail = guestEmailRef.current;
+                const normalizedPhone = normalizePhone(String(phone || ''));
 
                 try {
                     if (!canPersist) {
@@ -740,7 +804,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                             date,
                             time,
                             location: location || null,
-                            phone,
+                            phone: normalizedPhone,
                             customer_name: customer_name || guestName || 'Guest',
                             workspace_id: workspaceId,
                             agent_id: agentId || null,
@@ -766,12 +830,19 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                     console.error('[BookingTool] Exception:', e);
                     responses.push({ id: call.id, name: call.name, response: { result: 'ERROR: Could not complete booking.' } }); 
                 }
+                continue;
             }
+
+            responses.push({
+                id: call.id,
+                name: call.name,
+                response: { result: `ERROR: Unsupported tool \"${call.name}\".` },
+            });
         }
         return responses;
     };
 
-    const { connectionState, startChat, stopChat, isAssistantSpeaking, isMuted, toggleMute, callDuration, transcript } = useLiveChat(
+    const { connectionState, startChat, stopChat, resetConnection, isAssistantSpeaking, isMuted, toggleMute, callDuration, transcript, captions } = useLiveChat(
         { ...config, systemPrompt: systemPromptWithName },
         handleSaveMessage,
         messages,
@@ -782,6 +853,120 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
 
     useEffect(() => { if (messagesEndRef.current) messagesEndRef.current.scrollIntoView({ behavior: 'smooth' }); }, [messages, transcript, isTyping]);
 
+    const liveVoiceTranscript = useMemo(() => {
+        const entries = [...transcript];
+        const latestCaption = [...captions].reverse().find((entry) => entry.text.trim());
+
+        if (!latestCaption) {
+            return entries;
+        }
+
+        const lastTranscript = entries[entries.length - 1];
+        const isDuplicateFinal = lastTranscript
+            && lastTranscript.role === latestCaption.role
+            && lastTranscript.text.trim() === latestCaption.text.trim();
+
+        if (!isDuplicateFinal) {
+            entries.push({
+                ...latestCaption,
+                id: `${latestCaption.id}-live`,
+            });
+        }
+
+        return entries;
+    }, [captions, transcript]);
+
+    useEffect(() => {
+        if (isCCEnabled && connectionState === 'active' && voiceTranscriptEndRef.current) {
+            voiceTranscriptEndRef.current.scrollIntoView({ behavior: 'smooth' });
+        }
+    }, [connectionState, isCCEnabled, liveVoiceTranscript]);
+
+    const isVoiceTab = activeTab === 'voice';
+    const showHeaderPortrait = !isVoiceTab;
+    const headerStyle = isJotformTheme
+        ? { background: `linear-gradient(135deg, ${accentColor} 0%, #1e2b61 100%)` }
+        : { backgroundColor: accentColor };
+    const outerShellClass = isJotformTheme
+        ? 'relative flex flex-col bg-[#fffdf9] shadow-2xl overflow-hidden border border-[#e8d8cf] transition-all'
+        : 'relative flex flex-col bg-white dark:bg-[#0B0C10] shadow-2xl overflow-hidden border border-gray-200 dark:border-white/10 transition-all';
+    const mainSurfaceClass = isJotformTheme
+        ? 'flex-1 overflow-hidden relative flex flex-col bg-[#fffaf6]'
+        : 'flex-1 overflow-hidden relative flex flex-col bg-gray-50 dark:bg-[#0B0C10]';
+    const footerShellClass = isJotformTheme
+        ? 'bg-[#fffdf9] border-t border-[#ead9cf] shrink-0'
+        : 'bg-white dark:bg-[#0B0C10] border-t border-gray-50 dark:border-white/5 shrink-0';
+    const historyCardClass = isJotformTheme
+        ? 'bg-white p-4 rounded-[24px] border border-[#ecd8cd] hover:border-[#d6b6a5] transition-all shadow-sm cursor-pointer group'
+        : 'bg-white dark:bg-[#1A1D23] p-4 rounded-xl border border-gray-100 dark:border-white/5 hover:border-indigo-500/30 transition-all shadow-sm cursor-pointer group';
+    const assistantBubbleClass = isJotformTheme
+        ? 'bg-white text-[#5f2c12] border border-[#ecd8cd] rounded-[22px] rounded-bl-md shadow-sm'
+        : 'bg-white dark:bg-[#1A1D23] dark:text-white border border-gray-100 dark:border-white/5 rounded-bl-none';
+    const inputSurfaceClass = isJotformTheme
+        ? 'p-4 bg-[#fffdf9] border-t border-[#ead9cf] flex items-center gap-2'
+        : 'p-4 bg-white dark:bg-[#0B0C10] border-t border-gray-100 dark:border-white/5 flex items-center gap-2';
+    const textInputClass = isJotformTheme
+        ? 'flex-1 bg-[#f6ece5] rounded-2xl px-4 py-3 text-sm outline-none text-[#6a3112] placeholder:text-[#bf9f8f]'
+        : 'flex-1 bg-gray-100 dark:bg-white/5 rounded-xl px-4 py-2.5 text-sm outline-none dark:text-white';
+    const navInactiveClass = isJotformTheme ? 'text-[#c19d8f]' : 'text-gray-400';
+    const navActiveClass = isJotformTheme ? 'text-[#7b3416]' : 'text-indigo-600';
+    const voicePanelClass = isJotformTheme
+        ? 'flex-1 flex flex-col relative overflow-hidden bg-[#fffaf6]'
+        : 'flex-1 flex flex-col relative bg-white dark:bg-[#0B0C10] overflow-hidden';
+    const voiceCardClass = isJotformTheme
+        ? 'w-full max-w-[290px] rounded-[28px] border border-[#ecd8cd] bg-white/90 shadow-[0_24px_60px_rgba(123,52,22,0.08)] px-6 py-7 backdrop-blur-sm'
+        : 'w-full max-w-[290px] rounded-[30px] border border-gray-100 bg-white/90 shadow-[0_24px_60px_rgba(15,23,42,0.08)] px-6 py-7 backdrop-blur-sm dark:border-white/10 dark:bg-[#131720]/90';
+    const voiceTranscriptPanelClass = isJotformTheme
+        ? 'mx-4 mb-4 flex-1 overflow-y-auto rounded-[28px] border border-[#ead9cf] bg-white px-4 py-5 shadow-sm'
+        : 'mx-4 mb-4 flex-1 overflow-y-auto rounded-[28px] border border-gray-100 bg-gray-50 px-4 py-5 shadow-sm dark:border-white/10 dark:bg-[#0f131b]';
+    const isMinimalLayout = config.layout === 'Minimal';
+    const activeVoiceHeaderClass = isMinimalLayout ? 'px-4 pt-4 pb-3 flex items-center justify-center gap-2 text-center shrink-0' : 'px-6 pt-6 pb-4 flex items-center justify-center gap-3 text-center shrink-0';
+    const activeVoiceBodyClass = isMinimalLayout ? 'flex-1 min-h-0 px-4 pb-3 flex flex-col justify-center' : 'flex-1 min-h-0 px-6 pb-4 flex flex-col justify-center';
+    const activeVoiceControlsClass = isMinimalLayout
+        ? `shrink-0 px-4 pb-4 pt-3 flex items-center justify-center gap-3 z-30 ${isJotformTheme ? 'border-t border-[#ead9cf] bg-[#fffdf9]' : 'border-t border-gray-100 dark:border-white/5 bg-gray-50/50 dark:bg-white/[0.02]'}`
+        : `shrink-0 px-6 pb-8 pt-4 flex items-center justify-center gap-4 z-30 ${isJotformTheme ? 'border-t border-[#ead9cf] bg-[#fffdf9]' : 'border-t border-gray-100 dark:border-white/5 bg-gray-50/50 dark:bg-white/[0.02]'}`;
+    const activeVoiceCardClass = `${voiceCardClass} ${isMinimalLayout ? 'max-w-[250px] px-4 py-5' : ''}`;
+
+    const restartVoiceChat = () => {
+        resetConnection();
+        void startChat();
+    };
+
+    const ensureConversationExists = async (nameOverride?: string, emailOverride?: string, phoneOverride?: string) => {
+        if (!workspaceId || !agentId) {
+            return null;
+        }
+
+        if (activeConvIdRef.current) {
+            return activeConvIdRef.current;
+        }
+
+        const identity = getConversationPreviewIdentity(
+            emailOverride ?? guestEmailRef.current,
+            phoneOverride ?? guestPhone,
+            nameOverride ?? guestName,
+        );
+
+        const convInsert: any = {
+            workspace_id: workspaceId,
+            agent_id: agentId,
+            contact_name: identity.name,
+            channel: 'web',
+            status: 'New',
+            unread: true,
+        };
+
+        if (identity.email) convInsert.email = identity.email;
+        if (identity.phone) convInsert.phone = identity.phone;
+
+        const { data, error } = await supabase.from('inbox_conversations').insert(convInsert).select().single();
+        if (error) throw error;
+
+        setActiveConversationId(data.id);
+        activeConvIdRef.current = data.id;
+        return data.id;
+    };
+
     const handleStartConversation = async (emailOverride?: string, nameOverride?: string) => {
         const ts = Date.now();
         const email = (emailOverride || guestEmail || `guest_${ts}@preview.local`).toLowerCase().trim();
@@ -790,7 +975,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         const { data: { session } } = await supabase.auth.getSession();
         const canManageContacts = Boolean(session?.user);
         const isRealEmail = email && !email.includes('@preview.local');
-        const phone = guestPhone.trim() || undefined;
+        const phone = normalizePhone(guestPhone) || undefined;
         setIsTyping(true);
         try {
             if (isRealEmail) {
@@ -853,13 +1038,13 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
             let existingConv: any = null;
             if (phone) {
                 const { data } = await supabase.from('inbox_conversations').select('*')
-                    .eq('agent_id', agentId).eq('phone', phone)
+                    .eq('workspace_id', workspaceId).eq('phone', phone)
                     .order('updated_at', { ascending: false }).limit(1).maybeSingle();
                 existingConv = data;
             }
             if (!existingConv && isRealEmail) {
                 const { data } = await supabase.from('inbox_conversations').select('*')
-                    .eq('agent_id', agentId).eq('email', email)
+                    .eq('workspace_id', workspaceId).eq('email', email)
                     .order('updated_at', { ascending: false }).limit(1).maybeSingle();
                 existingConv = data;
             }
@@ -870,17 +1055,9 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                 const { data: oldMsgs } = await supabase.from('inbox_messages').select('*').eq('conversation_id', existingConv.id).order('created_at', { ascending: true }).limit(20);
                 if (oldMsgs) setMessages(oldMsgs.map(m => ({ id: m.id, role: m.role === 'user' ? 'user' : 'assistant', text: m.content, timestamp: new Date(m.created_at).getTime() })));
             } else {
-                // Insert new conversation — never set fake @preview.local email in DB
-                const convInsert: any = {
-                    workspace_id: workspaceId, agent_id: agentId, contact_name: name, channel: 'web', status: 'New', unread: true
-                };
-                if (isRealEmail) convInsert.email = email;
-                if (phone) convInsert.phone = phone;
-                const { data } = await supabase.from('inbox_conversations').insert(convInsert).select().single();
-                if (data) {
-                    setActiveConversationId(data.id);
-                    activeConvIdRef.current = data.id;
-                }
+                setActiveConversationId(null);
+                activeConvIdRef.current = null;
+                setMessages([]);
             }
         } catch (e) {
             console.error('[ChatbotPreview] handleStartConversation error:', e);
@@ -939,10 +1116,8 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                 throw new Error(data.error || 'AI response failed');
             }
 
-            // Handle tool calls returned by the LLM
             if (data.tool_calls && data.tool_calls.length > 0) {
                 const toolResponses = await handleToolCall(data.tool_calls);
-                // Send tool results back to get the final response
                 const toolResultMsg = toolResponses.map((r: any) => `[Tool: ${r.name}] ${r.response.result}`).join('\n');
                 const finalRes = await fetch(chatEndpoint, {
                     method: 'POST',
@@ -965,26 +1140,34 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
             await handleSaveMessage('assistant', data.response || "I didn't quite catch that. Can you repeat?");
         } catch (e) {
             console.error("AI Workflow Error:", e);
-            await handleSaveMessage('assistant', "System Error: Failed to reach AI. Please retry.");
+            await handleSaveMessage('assistant', 'System Error: Failed to reach AI. Please retry.');
         } finally {
             setIsTyping(false);
         }
     };
 
     const handleNewChat = () => {
-        stopChat();
+        if (connectionState === 'active' || connectionState === 'connecting') {
+            stopChat();
+        }
+        resetConnection();
         setMessages([]);
+        setInputValue('');
+        setHistoryList([]);
         setActiveConversationId(null);
         activeConvIdRef.current = null;
         hasStartedRef.current = false;
         setIsFormSubmitted(false);
         setIsHeaderMenuOpen(false);
+        setIsCCEnabled(false);
         setActiveTab('chat');
         setAttachedFile(null);
         localStorage.removeItem('coreply_last_email');
         localStorage.removeItem('coreply_last_name');
+        localStorage.removeItem('coreply_last_phone');
         setGuestEmail('');
         setGuestName('');
+        setGuestPhone('');
         guestEmailRef.current = '';
     };
 
@@ -1079,17 +1262,28 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     }
 
     return (
-        <div style={getContainerStyles()} className="relative flex flex-col bg-white dark:bg-[#0B0C10] shadow-2xl overflow-hidden border border-gray-200 dark:border-white/10 transition-all">
-            <div className="pt-3 pb-2 px-4 flex items-end gap-3 shrink-0 z-20 relative transition-all duration-300" style={{ backgroundColor: config.headerColor }}>
-                <div className={`relative z-10 transition-all duration-500 ${isCCEnabled && connectionState === 'active' ? 'scale-75 origin-top-left -mb-4' : '-mb-2.5 -ml-1'}`}>
-                    <img src={config.avatarUrl} className="h-20 w-auto max-w-[100px] object-contain object-bottom drop-shadow-md" alt="Avatar" />
-                </div>
-                <div className="relative z-10 flex-1 min-w-0 pb-1.5 text-left">
-                    <div className="flex items-center gap-2 mb-0.5">
-                        <h3 className="text-base font-black text-white uppercase tracking-tight leading-none">{config.assistantName}</h3>
-                        <span className="bg-white/20 px-1.5 py-0.5 rounded-[4px] text-[7px] font-bold text-white uppercase">AI</span>
+        <div style={getContainerStyles()} className={outerShellClass}>
+            <div className="pt-3 pb-2 px-4 flex items-end gap-3 shrink-0 z-20 relative transition-all duration-300" style={headerStyle}>
+                {showHeaderPortrait ? (
+                    <div className="relative z-10 -mb-2.5 -ml-1 transition-all duration-500">
+                        <img src={config.avatarUrl} className="h-20 w-auto max-w-[100px] object-contain object-bottom drop-shadow-md" alt="Avatar" />
                     </div>
-                    <p className="text-[10px] text-white/90 font-medium tracking-wide truncate">{config.role || 'Support Agent'}</p>
+                ) : (
+                    <div className={`relative z-10 mb-1 flex h-12 w-12 items-center justify-center rounded-2xl border ${isJotformTheme ? 'border-white/20 bg-white/10 text-white' : 'border-white/15 bg-white/10 text-white'}`}>
+                        <VoiceBarIcon className="w-5 h-5" />
+                    </div>
+                )}
+                <div className={`relative z-10 flex-1 min-w-0 text-left ${showHeaderPortrait ? 'pb-1.5' : 'pb-1'}`}>
+                    <div className="flex items-center gap-2 mb-0.5">
+                        <h3 className={`font-black text-white leading-none ${isJotformTheme ? 'text-lg tracking-tight' : 'text-base uppercase tracking-tight'}`}>{config.assistantName}</h3>
+                        <span className={`px-1.5 py-0.5 rounded-[4px] text-[7px] font-bold text-white uppercase ${isJotformTheme ? 'bg-white/15' : 'bg-white/20'}`}>AI</span>
+                    </div>
+                    <p className={`font-medium tracking-wide truncate ${isJotformTheme ? 'text-[11px] text-white/85' : 'text-[10px] text-white/90'}`}>{config.role || 'Support Agent'}</p>
+                    {isVoiceTab && (
+                        <p className={`mt-1 font-semibold tracking-wide ${isJotformTheme ? 'text-[10px] text-white/70' : 'text-[9px] text-white/70 uppercase'}`}>
+                            {connectionState === 'active' ? (isAssistantSpeaking ? 'Talking now' : 'Listening now') : connectionState === 'connecting' ? 'Connecting voice session' : connectionState === 'ended' ? 'Call ended' : 'Voice assistant ready'}
+                        </p>
+                    )}
                 </div>
                 <div className="absolute top-3 right-3 flex items-center gap-1.5">
                     <div className="relative" ref={menuRef}>
@@ -1104,7 +1298,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                 </div>
             </div>
 
-            <div className="flex-1 overflow-hidden relative flex flex-col bg-gray-50 dark:bg-[#0B0C10]">
+            <div className={mainSurfaceClass}>
                 {config.enablePreChat && !isFormSubmitted ? (
                     <div className="flex-1 p-8 flex flex-col animate-in fade-in duration-500 text-left">
                         <h2 className="text-xl font-black text-gray-900 dark:text-white uppercase mb-2 tracking-tight">{config.preChatTitle || 'Welcome'}</h2>
@@ -1154,7 +1348,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                     <div key={m.id} className={`flex items-end gap-2 mb-3 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                                         {m.role === 'assistant' && <div className="w-6 h-6 rounded-full overflow-hidden shrink-0"><img src={config.avatarUrl} className="w-full h-full object-cover" alt="avatar" /></div>}
                                         <div
-                                            className={`px-4 py-2 text-sm rounded-2xl ${m.role === 'user' ? 'text-white rounded-br-none' : 'bg-white dark:bg-[#1A1D23] dark:text-white border border-gray-100 dark:border-white/5 rounded-bl-none'}`}
+                                            className={`px-4 py-2 text-sm rounded-2xl ${m.role === 'user' ? 'text-white rounded-br-none' : assistantBubbleClass}`}
                                             style={m.role === 'user' ? { backgroundColor: config.headerColor } : {}}
                                         >{m.text}</div>
                                     </div>
@@ -1169,78 +1363,144 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                     <button onClick={() => setAttachedFile(null)} className="text-[9px] font-black text-red-500 hover:text-red-700 uppercase tracking-wider">✕</button>
                                 </div>
                             )}
-                            <div className="p-4 bg-white dark:bg-[#0B0C10] border-t border-gray-100 dark:border-white/5 flex items-center gap-2">
+                            <div className={inputSurfaceClass}>
                                 <input ref={fileInputRef} type="file" hidden accept="image/*,application/pdf,.doc,.docx,.txt" onChange={handleFileAttach} />
                                 <button
                                     onClick={() => fileInputRef.current?.click()}
-                                    className="min-w-[40px] min-h-[40px] w-10 h-10 rounded-xl bg-gray-100 dark:bg-white/5 text-gray-500 dark:text-gray-400 flex items-center justify-center hover:text-indigo-600 hover:bg-indigo-50 dark:hover:text-indigo-400 dark:hover:bg-indigo-900/20 transition-all"
+                                    className={`min-w-[40px] min-h-[40px] w-10 h-10 rounded-xl flex items-center justify-center transition-all ${isJotformTheme ? 'bg-[#f6ece5] text-[#8d4c26] hover:bg-[#ecd9cc]' : 'bg-gray-100 dark:bg-white/5 text-gray-500 dark:text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:text-indigo-400 dark:hover:bg-indigo-900/20'}`}
                                     title="Attach file"
                                 >
                                     <PaperclipIcon className="w-4 h-4" />
                                 </button>
-                                <input value={inputValue} onChange={e => setInputValue(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSendText()} placeholder="Type here..." className="flex-1 bg-gray-100 dark:bg-white/5 rounded-xl px-4 py-2.5 text-sm outline-none dark:text-white" />
-                                <button onClick={() => handleSendText()} disabled={!inputValue.trim() || isTyping} className="min-w-[44px] min-h-[44px] w-12 h-12 sm:w-10 sm:h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center disabled:opacity-50" style={{ backgroundColor: config.headerColor }}><SendIcon className="w-4 h-4" /></button>
+                                <input value={inputValue} onChange={e => setInputValue(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSendText()} placeholder="Type here..." className={textInputClass} />
+                                <button onClick={() => handleSendText()} disabled={!inputValue.trim() || isTyping} className={`min-w-[44px] min-h-[44px] w-12 h-12 sm:w-10 sm:h-10 text-white flex items-center justify-center disabled:opacity-50 ${isJotformTheme ? 'rounded-2xl shadow-lg' : 'rounded-xl bg-indigo-600'}`} style={{ backgroundColor: config.headerColor }}><SendIcon className="w-4 h-4" /></button>
                             </div>
                         </>
                     ) : activeTab === 'voice' ? (
-                        <div className="flex-1 flex flex-col relative bg-white dark:bg-[#0B0C10] overflow-hidden">
-                            {isCCEnabled && connectionState === 'active' && (
-                                <div className="absolute inset-x-0 bottom-32 px-6 z-20 pointer-events-none flex flex-col items-center justify-end gap-2">
-                                    {transcript.slice(-2).map((t, i) => (
-                                        <div key={t.id} className={`p-4 rounded-[20px] text-xs font-bold shadow-2xl backdrop-blur-md border animate-in slide-in-from-bottom-2 duration-300 max-w-[90%] ${t.role === 'assistant' ? 'bg-black/60 text-white border-white/10 self-start' : 'bg-indigo-600/80 text-white border-indigo-400/20 self-end'}`}>{t.text}</div>
-                                    ))}
-                                </div>
-                            )}
+                        <div className={voicePanelClass}>
                             {connectionState === 'active' ? (
                                 <div className="flex-1 flex flex-col h-full overflow-hidden">
-                                    <div className="flex-1 overflow-y-auto p-6 space-y-4 custom-scrollbar">
-                                        <div className="h-full flex flex-col items-center justify-center">
-                                            <div className="mb-6"><span className="text-2xl font-mono font-black text-indigo-600 tracking-widest">{formatDuration(callDuration)}</span></div>
-                                            <div className="w-40 h-40 rounded-full overflow-hidden border-4 border-white shadow-2xl relative bg-gray-100 mb-8">
-                                                <img src={config.avatarUrl} className="w-full h-full object-cover" alt="avatar" />
-                                                {isAssistantSpeaking && <div className="absolute inset-0 bg-indigo-600/10 flex items-center justify-center gap-1"><div className="w-1.5 h-12 bg-white rounded-full animate-bounce"></div><div className="w-1.5 h-16 bg-white rounded-full animate-bounce delay-100"></div><div className="w-1.5 h-12 bg-white rounded-full animate-bounce delay-200"></div></div>}
+                                    <div className={activeVoiceHeaderClass}>
+                                            <span className={`text-sm font-semibold ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-300'}`}>{isAssistantSpeaking ? 'Talking' : 'Listening'}</span>
+                                            <div className="flex items-center gap-1.5">
+                                                <div className={`w-2 h-2 rounded-full ${isJotformTheme ? 'bg-[#d9c8ff]' : 'bg-indigo-300'} animate-bounce`}></div>
+                                                <div className={`w-2 h-2 rounded-full ${isJotformTheme ? 'bg-[#c9b8ff]' : 'bg-indigo-400'} animate-bounce`} style={{ animationDelay: '120ms' }}></div>
+                                                <div className={`w-2 h-2 rounded-full ${isJotformTheme ? 'bg-[#b29aff]' : 'bg-indigo-500'} animate-bounce`} style={{ animationDelay: '240ms' }}></div>
                                             </div>
-                                            <h3 className="text-3xl font-black text-gray-900 dark:text-white uppercase tracking-tighter">{config.assistantName}</h3>
-                                        </div>
+                                            <span className={`text-xl font-mono font-black tracking-widest ${isJotformTheme ? 'text-[#7b3416]' : 'text-indigo-600'}`}>{formatDuration(callDuration)}</span>
                                     </div>
-                                    <div className="shrink-0 p-4 sm:p-6 flex items-center justify-center gap-3 sm:gap-4 bg-gray-50/50 dark:bg-white/[0.02] border-t border-gray-100 dark:border-white/5 z-30">
-                                        <button onClick={toggleMute} className={`min-w-[48px] min-h-[48px] p-3 rounded-full border shadow-lg ${isMuted ? 'bg-red-500 text-white' : 'bg-white text-indigo-600'}`}>{isMuted ? <MicOffIcon className="w-5 h-5" /> : <MicIcon className="w-5 h-5" />}</button>
-                                        <button onClick={() => setIsCCEnabled(!isCCEnabled)} className={`min-w-[48px] min-h-[48px] w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-colors ${isCCEnabled ? 'bg-indigo-600 text-white' : 'bg-white text-gray-400'}`}><CCIcon className="w-5 h-5" /></button>
-                                        <button onClick={stopChat} className="min-w-[52px] min-h-[52px] w-14 h-14 bg-red-500 text-white rounded-full flex items-center justify-center shadow-2xl border-4 border-white/20 active:scale-95"><PhoneOffIcon className="w-6 h-6" /></button>
+                                    <div className={activeVoiceBodyClass}>
+                                        {isCCEnabled ? (
+                                            <div className={`${voiceTranscriptPanelClass} ${isMinimalLayout ? 'mx-0 mb-0 rounded-[22px] px-3 py-4' : ''}`}>
+                                                <div className={`mb-4 text-[10px] font-black uppercase tracking-[0.22em] ${isJotformTheme ? 'text-[#b08f80]' : 'text-gray-400'}`}>Live Transcript</div>
+                                                <div className="space-y-3">
+                                                    {liveVoiceTranscript.length === 0 ? (
+                                                        <div className={`text-sm font-medium ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-400'}`}>Closed captions will appear here as the conversation happens.</div>
+                                                    ) : liveVoiceTranscript.map((entry) => (
+                                                        <div key={entry.id} className={`flex items-end gap-2 ${entry.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                                                            {entry.role === 'assistant' && <div className="w-6 h-6 rounded-full overflow-hidden shrink-0"><img src={config.avatarUrl} className="w-full h-full object-cover" alt="avatar" /></div>}
+                                                            <div
+                                                                className={`max-w-[82%] px-4 py-2 text-sm rounded-2xl ${entry.role === 'user' ? 'text-white rounded-br-none' : assistantBubbleClass}`}
+                                                                style={entry.role === 'user' ? { backgroundColor: config.headerColor } : {}}
+                                                            >
+                                                                {entry.text}
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                    <div ref={voiceTranscriptEndRef} />
+                                                </div>
+                                            </div>
+                                        ) : (
+                                            <div className="flex-1 flex items-center justify-center">
+                                                <div className={`${activeVoiceCardClass} text-center`}>
+                                                    <div className={`relative mx-auto mb-6 flex items-center justify-center ${isMinimalLayout ? 'h-28 w-28' : 'h-40 w-40'}`}>
+                                                        {isJotformTheme ? (
+                                                            <div className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(217,178,155,0.26)_0%,rgba(255,255,255,0)_68%)]"></div>
+                                                        ) : (
+                                                            <>
+                                                                <div className="absolute inset-2 rounded-full bg-indigo-500/10 animate-ping" style={{ animationDuration: '2.2s' }}></div>
+                                                                <div className="absolute inset-5 rounded-full bg-indigo-400/10 animate-ping" style={{ animationDuration: '2.2s', animationDelay: '0.4s' }}></div>
+                                                            </>
+                                                        )}
+                                                        <div className={`relative overflow-hidden rounded-full border-4 ${isMinimalLayout ? 'h-24 w-24' : 'h-32 w-32'} ${isJotformTheme ? 'border-[#f2e2d8] bg-[#f8ebe3]' : 'border-white bg-gray-100 dark:border-white/10'}`}>
+                                                            <img src={config.avatarUrl} className="h-full w-full object-cover" alt="avatar" />
+                                                            {isAssistantSpeaking && <div className={`absolute inset-0 flex items-center justify-center gap-1 ${isJotformTheme ? 'bg-[#7b3416]/10' : 'bg-indigo-600/10'}`}><div className="w-1.5 h-10 bg-white rounded-full animate-bounce"></div><div className="w-1.5 h-14 bg-white rounded-full animate-bounce delay-100"></div><div className="w-1.5 h-10 bg-white rounded-full animate-bounce delay-200"></div></div>}
+                                                        </div>
+                                                    </div>
+                                                    <h3 className={`${isMinimalLayout ? 'text-2xl' : 'text-4xl'} font-black tracking-tight ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-900 dark:text-white uppercase'}`}>{config.assistantName}</h3>
+                                                    <p className={`mt-2 ${isMinimalLayout ? 'text-xs' : 'text-sm'} font-medium ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-400 uppercase tracking-wide'}`}>{config.role || 'Support Agent'}</p>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                    <div className={activeVoiceControlsClass}>
+                                        <button onClick={toggleMute} className={`${isMinimalLayout ? 'min-w-[46px] min-h-[46px] w-12 h-12' : 'min-w-[56px] min-h-[56px] w-14 h-14'} rounded-full border shadow-lg transition-all ${isMuted ? 'bg-red-500 text-white border-red-500' : isJotformTheme ? 'bg-[#eef0ff] text-[#4c5188] border-[#e0e4fb]' : 'bg-white text-indigo-600 border-white dark:bg-[#151924] dark:border-white/10'}`}>{isMuted ? <MicOffIcon className={`${isMinimalLayout ? 'w-5 h-5' : 'w-6 h-6'}`} /> : <MicIcon className={`${isMinimalLayout ? 'w-5 h-5' : 'w-6 h-6'}`} />}</button>
+                                        <button onClick={() => setIsCCEnabled(!isCCEnabled)} className={`${isMinimalLayout ? 'min-w-[46px] min-h-[46px] w-12 h-12' : 'min-w-[56px] min-h-[56px] w-14 h-14'} rounded-full flex items-center justify-center shadow-lg transition-colors ${isCCEnabled ? 'text-white' : isJotformTheme ? 'bg-white text-[#7b3416] border border-[#ead9cf]' : 'bg-white text-gray-400 border border-gray-100 dark:bg-[#151924] dark:border-white/10'}`} style={isCCEnabled ? { backgroundColor: accentColor } : {}}><CCIcon className={`${isMinimalLayout ? 'w-4 h-4' : 'w-5 h-5'}`} /></button>
+                                        <button onClick={stopChat} className={`${isMinimalLayout ? 'min-w-[54px] min-h-[54px] w-14 h-14' : 'min-w-[64px] min-h-[64px] w-16 h-16'} bg-red-500 text-white rounded-full flex items-center justify-center shadow-2xl border-4 border-white/20 active:scale-95`}><PhoneOffIcon className={`${isMinimalLayout ? 'w-5 h-5' : 'w-6 h-6'}`} /></button>
                                     </div>
                                 </div>
                             ) : connectionState === 'connecting' ? (
                                 <div className="flex-1 flex flex-col items-center justify-center px-6 text-center">
-                                    <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-white shadow-2xl mb-8 relative">
-                                        <img src={config.avatarUrl} className="w-full h-full object-cover" alt="avatar" />
-                                        <div className="absolute inset-0 bg-indigo-600/10 flex items-center justify-center">
-                                            <div className="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
+                                    <div className={`${voiceCardClass} text-center`}>
+                                        <div className="relative mx-auto mb-6 h-36 w-36 rounded-full overflow-hidden border-4 border-white shadow-2xl">
+                                            <img src={config.avatarUrl} className="w-full h-full object-cover" alt="avatar" />
+                                            <div className={`absolute inset-0 flex items-center justify-center ${isJotformTheme ? 'bg-[#7b3416]/10' : 'bg-indigo-600/10'}`}>
+                                                <div className={`w-10 h-10 border-4 border-t-transparent rounded-full animate-spin ${isJotformTheme ? 'border-[#7b3416]' : 'border-indigo-600'}`}></div>
+                                            </div>
+                                        </div>
+                                        <div className="mb-3"><span className={`text-2xl font-mono font-black tracking-widest ${isJotformTheme ? 'text-[#7b3416]' : 'text-indigo-600'}`}>{formatDuration(callDuration)}</span></div>
+                                        <h3 className={`text-3xl font-black mb-2 ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-900 dark:text-white uppercase'}`}>Starting call</h3>
+                                        <p className={`mx-auto max-w-xs text-xs font-bold leading-relaxed ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-400 uppercase tracking-wide'}`}>
+                                        Preparing your voice session. The microphone will start streaming as soon as the AI is ready.
+                                        </p>
+                                        <button onClick={stopChat} className="mt-8 min-w-[64px] min-h-[64px] w-16 h-16 bg-red-500 text-white rounded-full flex items-center justify-center shadow-2xl border-4 border-white/20 active:scale-95"><PhoneOffIcon className="w-6 h-6" /></button>
+                                    </div>
+                                </div>
+                            ) : connectionState === 'ended' ? (
+                                <div className="flex-1 flex flex-col items-center justify-center px-6 text-center">
+                                    <div className={`${voiceCardClass} text-center`}>
+                                        <div className="mx-auto mb-6 h-32 w-32 overflow-hidden rounded-full border-4 border-white shadow-2xl">
+                                            <img src={config.avatarUrl} className="h-full w-full object-cover" alt="avatar" />
+                                        </div>
+                                        <h3 className={`text-3xl font-black ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-900 dark:text-white uppercase'}`}>{config.assistantName}</h3>
+                                        <p className={`mt-2 text-sm font-medium ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-400 uppercase tracking-wide'}`}>{config.role || 'Support Agent'}</p>
+                                        <div className={`mt-8 flex items-center justify-center gap-3 text-lg font-semibold ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-700 dark:text-gray-100'}`}><PhoneOffIcon className="w-5 h-5" /> Call ended <span className={`font-mono text-xl font-black ${isJotformTheme ? 'text-[#7b3416]' : 'text-indigo-600'}`}>{formatDuration(callDuration)}</span></div>
+                                        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
+                                            <button onClick={restartVoiceChat} className={`rounded-full border px-6 py-3 text-sm font-black shadow-sm transition-all ${isJotformTheme ? 'border-[#dfc6b8] text-[#7b3416] hover:bg-[#f6ece5]' : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5'}`}>Call Again</button>
+                                            <button onClick={() => { resetConnection(); setActiveTab('chat'); }} className={`rounded-full border px-6 py-3 text-sm font-black shadow-sm transition-all ${isJotformTheme ? 'border-[#dfc6b8] text-[#7b3416] hover:bg-[#f6ece5]' : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5'}`}>Back to Chat</button>
                                         </div>
                                     </div>
-                                    <div className="mb-3"><span className="text-2xl font-mono font-black text-indigo-600 tracking-widest">{formatDuration(callDuration)}</span></div>
-                                    <h3 className="text-2xl font-black text-gray-900 dark:text-white uppercase mb-2">Starting call</h3>
-                                    <p className="max-w-xs text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide leading-relaxed">
-                                        Preparing your voice session. The microphone will start streaming as soon as the AI is ready.
-                                    </p>
-                                    <button onClick={stopChat} className="mt-8 min-w-[52px] min-h-[52px] w-14 h-14 bg-red-500 text-white rounded-full flex items-center justify-center shadow-2xl border-4 border-white/20 active:scale-95"><PhoneOffIcon className="w-6 h-6" /></button>
                                 </div>
                             ) : (
                                 <div className="flex-1 flex flex-col items-center justify-center">
-                                    <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-white shadow-2xl mb-8"><img src={config.avatarUrl} className="w-full h-full object-cover" alt="avatar" /></div>
-                                    <h3 className="text-2xl font-black text-gray-900 dark:text-white uppercase mb-8">{config.assistantName}</h3>
-                                    <button onClick={startChat} className="w-24 h-24 bg-indigo-600 text-white rounded-full flex items-center justify-center shadow-2xl relative active:scale-95"><span className="absolute inset-0 rounded-full bg-indigo-600 animate-ping opacity-20"></span><MicIcon className="w-10 h-10 z-10" /></button>
+                                    <div className={`${voiceCardClass} text-center`}>
+                                        <div className="mx-auto mb-6 h-36 w-36 overflow-hidden rounded-full border-4 border-white shadow-2xl"><img src={config.avatarUrl} className="h-full w-full object-cover" alt="avatar" /></div>
+                                        <h3 className={`text-4xl font-black tracking-tight ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-900 dark:text-white uppercase'}`}>{config.assistantName}</h3>
+                                        <p className={`mt-2 text-sm font-medium ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-400 uppercase tracking-wide'}`}>{config.role || 'Support Agent'}</p>
+                                        <button onClick={startChat} className={`mt-8 inline-flex items-center justify-center gap-3 rounded-full px-10 py-4 text-lg font-black text-white shadow-2xl active:scale-95 ${isJotformTheme ? 'shadow-[0_20px_45px_rgba(123,52,22,0.22)]' : ''}`} style={{ backgroundColor: config.headerColor }}><MicIcon className="w-6 h-6" /> Talk to {config.assistantName}</button>
+                                    </div>
                                 </div>
                             )}
                         </div>
                     ) : activeTab === 'history' ? (
-                         <div className="flex-1 overflow-y-auto p-6 bg-gray-50 dark:bg-[#0B0C10] space-y-4 custom-scrollbar text-left">
-                            <h3 className="text-[11px] font-black text-gray-400 uppercase tracking-widest px-1">Session History</h3>
+                         <div className={`flex-1 overflow-y-auto p-6 space-y-4 custom-scrollbar text-left ${isJotformTheme ? 'bg-[#fffaf6]' : 'bg-gray-50 dark:bg-[#0B0C10]'}`}>
+                            <h3 className={`px-1 ${isJotformTheme ? 'text-[11px] font-bold uppercase tracking-[0.22em] text-[#b08f80]' : 'text-[11px] font-black text-gray-400 uppercase tracking-widest'}`}>Session History</h3>
                             {isLoadingHistory ? (<div className="text-center py-10"><div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto"></div></div>) : (
                                 <div className="space-y-3">
                                     {historyList.map((item, idx) => (
-                                        <div key={idx} className="bg-white dark:bg-[#1A1D23] p-4 rounded-xl border border-gray-100 dark:border-white/5 hover:border-indigo-500/30 transition-all shadow-sm cursor-pointer group">
-                                            <div className="flex justify-between items-start mb-2"><div className="flex items-center gap-2"><div className="w-6 h-6 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600"><MessageSquareIcon className="w-3 h-3" /></div><h4 className="text-xs font-bold text-gray-900 dark:text-white truncate uppercase tracking-tight group-hover:text-indigo-600 transition-colors">Session #{idx+1}</h4></div><span className="text-[9px] text-gray-400 font-medium whitespace-nowrap ml-2">{new Date(item.updated_at).toLocaleDateString()}</span></div>
-                                            <p className="text-[10px] text-gray-500 truncate leading-relaxed mb-3">{item.last_message_preview}</p>
+                                        <div key={idx} className={historyCardClass}>
+                                            <div className="flex justify-between items-start gap-3 mb-2">
+                                                <div className="flex items-center gap-3 min-w-0">
+                                                    <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${isJotformTheme ? 'bg-[#f3e4db] text-[#7b3416]' : 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600'}`}>
+                                                        <MessageSquareIcon className="w-4 h-4" />
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <h4 className={`truncate transition-colors ${isJotformTheme ? 'text-sm font-black text-[#7b3416]' : 'text-xs font-bold text-gray-900 dark:text-white uppercase tracking-tight group-hover:text-indigo-600'}`}>Session #{idx+1}</h4>
+                                                        <p className={`mt-1 truncate ${isJotformTheme ? 'text-[11px] text-[#8b5938]' : 'text-[10px] text-gray-500'}`}>{item.last_message_preview || 'No preview available yet.'}</p>
+                                                    </div>
+                                                </div>
+                                                <span className={`whitespace-nowrap text-[10px] font-medium ${isJotformTheme ? 'text-[#b08f80]' : 'text-gray-400'}`}>{formatRelativeDate(item.updated_at)}</span>
+                                            </div>
                                         </div>
                                     ))}
                                 </div>
@@ -1287,14 +1547,14 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                 )}
             </div>
 
-            <div className="bg-white dark:bg-[#0B0C10] border-t border-gray-50 dark:border-white/5 shrink-0">
-                <div className="h-16 flex items-center justify-around relative">
-                    {config.enableChat !== false && <button onClick={() => setActiveTab('chat')} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'chat' ? 'text-indigo-600' : 'text-gray-400'}`}><MessageSquareIcon className="w-5 h-5" /><span className="text-[9px] font-black uppercase">Chat</span></button>}
-                    {config.enableVoice !== false && <button onClick={() => setActiveTab('voice')} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'voice' ? 'text-indigo-600' : 'text-gray-400'}`}><VoiceBarIcon className="w-5 h-5" /><span className="text-[9px] font-black uppercase">Voice</span></button>}
-                    <button onClick={() => { setActiveTab('bookings'); if (guestEmail) fetchHistory(); }} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'bookings' ? 'text-indigo-600' : 'text-gray-400'}`}><CalendarIcon className="w-5 h-5" /><span className="text-[9px] font-black uppercase">Bookings</span></button>
-                    {config.enableHistory !== false && <button onClick={() => { setActiveTab('history'); if (guestEmail) fetchHistory(); }} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'history' ? 'text-indigo-600' : 'text-gray-400'}`}><ClockIcon className="w-5 h-5" /><span className="text-[9px] font-black uppercase">History</span></button>}
+            <div className={footerShellClass}>
+                <div className={`h-16 flex items-center justify-around relative ${isJotformTheme ? 'after:absolute after:left-8 after:right-8 after:top-0 after:h-px after:bg-[#e5d4ca]' : ''}`}>
+                    {config.enableChat !== false && <button onClick={() => setActiveTab('chat')} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'chat' ? navActiveClass : navInactiveClass}`}><MessageSquareIcon className="w-5 h-5" /><span className={`text-[9px] font-black ${isJotformTheme ? '' : 'uppercase'}`}>Chat</span></button>}
+                    {config.enableVoice !== false && <button onClick={() => setActiveTab('voice')} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'voice' ? navActiveClass : navInactiveClass}`}><VoiceBarIcon className="w-5 h-5" /><span className={`text-[9px] font-black ${isJotformTheme ? '' : 'uppercase'}`}>Voice</span></button>}
+                    <button onClick={() => { setActiveTab('bookings'); if (guestEmail || guestPhone) fetchHistory(); }} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'bookings' ? navActiveClass : navInactiveClass}`}><CalendarIcon className="w-5 h-5" /><span className={`text-[9px] font-black ${isJotformTheme ? '' : 'uppercase'}`}>Bookings</span></button>
+                    {config.enableHistory !== false && <button onClick={() => { setActiveTab('history'); if (guestEmail || guestPhone) fetchHistory(); }} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'history' ? navActiveClass : navInactiveClass}`}><ClockIcon className="w-5 h-5" /><span className={`text-[9px] font-black ${isJotformTheme ? '' : 'uppercase'}`}>History</span></button>}
                 </div>
-                <p className="text-[8px] font-black text-gray-400 uppercase tracking-widest text-center pb-2 opacity-50">Powered by coreply.my</p>
+                <p className={`text-center pb-2 opacity-70 ${isJotformTheme ? 'text-[10px] font-medium text-[#b08f80]' : 'text-[8px] font-black text-gray-400 uppercase tracking-widest opacity-50'}`}>Powered by coreply.my</p>
             </div>
         </div>
     );

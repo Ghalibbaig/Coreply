@@ -16,6 +16,7 @@ export const DEFAULT_CONFIG: ChatbotConfig = {
   showPlayAudioButton: true,
   llmModel: 'gemini-3-flash-preview',
   websiteUrl: '',
+    previewTheme: 'coreply',
   layout: 'Compact',
   mobileSize: 'Small',
   /* Add missing required launcherSize property */

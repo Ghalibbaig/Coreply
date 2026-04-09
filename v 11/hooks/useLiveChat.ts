@@ -22,6 +22,58 @@ interface LiveChatOptions {
   agentId?: string;
 }
 
+interface VoiceTool {
+  name: string;
+  description?: string;
+  parameters?: Record<string, unknown>;
+}
+
+interface VoiceToolResponse {
+  id?: string;
+  name?: string;
+  response?: Record<string, unknown>;
+}
+
+interface PendingTranscriptTurn {
+  role: 'user' | 'assistant';
+  text: string;
+  timestamp: number;
+}
+
+function buildVoiceConversationContext(history: TranscriptEntry[]): string {
+  const recentTurns = history
+    .filter((entry) => entry.text.trim())
+    .slice(-8)
+    .map((entry) => `${entry.role === 'user' ? 'User' : 'Assistant'}: ${entry.text.trim()}`);
+
+  if (recentTurns.length === 0) {
+    return '';
+  }
+
+  const context = `Recent conversation context:\n${recentTurns.join('\n')}`;
+  return context.slice(0, 1200);
+}
+
+function mergeTranscriptText(existingText: string, incomingText: string): string {
+  const current = existingText.trim();
+  const next = incomingText.trim();
+
+  if (!current) return next;
+  if (!next) return current;
+  if (current === next) return current;
+  if (next.startsWith(current)) return next;
+  if (current.startsWith(next)) return current;
+
+  const maxOverlap = Math.min(current.length, next.length);
+  for (let length = maxOverlap; length > 0; length--) {
+    if (current.slice(-length) === next.slice(0, length)) {
+      return `${current}${next.slice(length)}`.trim();
+    }
+  }
+
+  return `${current} ${next}`.replace(/\s+/g, ' ').trim();
+}
+
 /**
  * Realtime voice chat hook using WebSocket connection to the Coreply voice server.
  * Streams PCM 16kHz audio from mic → WebSocket → Gemini Live API → WebSocket → speaker.
@@ -31,11 +83,12 @@ export function useLiveChat(
   config: ChatbotConfig,
   onMessage?: (role: 'user' | 'assistant', text: string) => void,
   initialHistory: TranscriptEntry[] = [],
-  _tools: any[] = [],
-  _onToolCall?: (toolCalls: any[]) => Promise<any[]>,
+  tools: VoiceTool[] = [],
+  onToolCall?: (toolCalls: any[]) => Promise<VoiceToolResponse[]>,
   options: LiveChatOptions = {}
 ) {
   const [connectionState, setConnectionState] = useState<'idle' | 'connecting' | 'active' | 'error' | 'ended'>('idle');
+  const [captions, setCaptions] = useState<TranscriptEntry[]>([]);
   const [transcript, setTranscript] = useState<TranscriptEntry[]>([]);
   const [isAssistantSpeaking, setIsAssistantSpeaking] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -58,6 +111,8 @@ export function useLiveChat(
   const micCaptureStartedRef = useRef(false);
   const sessionReadyRef = useRef(false);
   const transcriptRef = useRef<TranscriptEntry[]>([]);
+  const lastPersistedTranscriptRef = useRef<{ role: 'user' | 'assistant'; text: string; timestamp: number } | null>(null);
+  const pendingTranscriptTurnRef = useRef<PendingTranscriptTurn | null>(null);
 
   // Audio playback queue for streaming chunks
   const audioQueueRef = useRef<AudioBufferSourceNode[]>([]);
@@ -76,6 +131,67 @@ export function useLiveChat(
       const next = [...prev, entry];
       transcriptRef.current = next;
       return next;
+    });
+  }, []);
+
+  const flushPendingTranscriptTurn = useCallback(() => {
+    const pending = pendingTranscriptTurnRef.current;
+    if (!pending || !pending.text.trim()) {
+      pendingTranscriptTurnRef.current = null;
+      return;
+    }
+
+    const entry: TranscriptEntry = {
+      id: `voice-${pending.role}-${pending.timestamp}-${Math.random().toString(36).slice(2, 6)}`,
+      role: pending.role,
+      text: pending.text.trim(),
+      timestamp: pending.timestamp,
+    };
+    const entryTimestamp = entry.timestamp ?? Date.now();
+
+    const lastPersisted = lastPersistedTranscriptRef.current;
+    const isDuplicate = lastPersisted
+      && lastPersisted.role === entry.role
+      && lastPersisted.text === entry.text
+      && entryTimestamp - lastPersisted.timestamp < 2000;
+
+    if (!isDuplicate) {
+      appendTranscript(entry);
+      lastPersistedTranscriptRef.current = {
+        role: entry.role,
+        text: entry.text,
+        timestamp: entryTimestamp,
+      };
+      onMessage?.(entry.role, entry.text);
+    }
+
+    pendingTranscriptTurnRef.current = null;
+  }, [appendTranscript, onMessage]);
+
+  const resetCaptions = useCallback(() => {
+    setCaptions([]);
+  }, []);
+
+  const upsertCaption = useCallback((entry: TranscriptEntry, isFinal: boolean) => {
+    setCaptions((prev) => {
+      const next = [...prev];
+      const lastEntry = next[next.length - 1];
+
+      if (lastEntry && lastEntry.role === entry.role) {
+        next[next.length - 1] = {
+          ...lastEntry,
+          text: entry.text,
+          timestamp: entry.timestamp,
+        };
+      } else {
+        next.push(entry);
+      }
+
+      if (isFinal && next.length > 6) {
+        return next.slice(-6);
+      }
+
+      return next.slice(-6);
     });
   }, []);
 
@@ -206,6 +322,7 @@ export function useLiveChat(
     clearTimers();
     micCaptureStartedRef.current = false;
     sessionReadyRef.current = false;
+    resetCaptions();
 
     // Send stop message before closing WebSocket
     const ws = wsRef.current;
@@ -225,17 +342,20 @@ export function useLiveChat(
 
     setIsAssistantSpeaking(false);
     setConnectionState('ended');
-  }, [clearTimers, stopMicCapture, clearAudioQueue]);
+  }, [clearTimers, stopMicCapture, clearAudioQueue, resetCaptions]);
 
   const resetConnection = useCallback(() => {
     setError(null);
+    resetCaptions();
     setTranscript([]);
     transcriptRef.current = [];
+    lastPersistedTranscriptRef.current = null;
+    pendingTranscriptTurnRef.current = null;
     setCallDuration(0);
     setConnectionState('idle');
     setIsAssistantSpeaking(false);
     setWasInterrupted(false);
-  }, []);
+  }, [resetCaptions]);
 
   const toggleMute = useCallback(() => {
     setIsMuted((prev) => {
@@ -382,8 +502,11 @@ export function useLiveChat(
     setError(null);
     setConnectionState('connecting');
     setWasInterrupted(false);
+    resetCaptions();
     micCaptureStartedRef.current = false;
     sessionReadyRef.current = false;
+    lastPersistedTranscriptRef.current = null;
+    pendingTranscriptTurnRef.current = null;
 
     try {
       const wsUrl = getVoiceWsUrl();
@@ -395,8 +518,13 @@ export function useLiveChat(
         void (async () => {
           try {
             console.log('[Voice] WebSocket connected, sending start message');
-            const systemInstruction = config.systemPrompt ||
+            const transcriptBase = transcriptRef.current.length > 0 ? transcriptRef.current : initialHistory;
+            const baseInstruction = config.systemPrompt ||
               `You are ${config.assistantName || 'a helpful assistant'}. ${config.welcomeMessage || ''}`;
+            const conversationContext = buildVoiceConversationContext(transcriptBase);
+            const systemInstruction = conversationContext
+              ? `${baseInstruction}\n\n${conversationContext}`
+              : baseInstruction;
             const { data: { session } } = await supabase.auth.getSession();
             const auth = session?.access_token && options.workspaceId && options.agentId
               ? {
@@ -422,6 +550,7 @@ export function useLiveChat(
               config: {
                 voiceName: config.voice || 'Kore',
                 systemInstruction,
+                tools,
               },
               auth,
             }));
@@ -482,6 +611,9 @@ export function useLiveChat(
             break;
 
           case 'audio':
+            if (pendingTranscriptTurnRef.current?.role === 'user') {
+              flushPendingTranscriptTurn();
+            }
             // Stream audio chunk to speaker
             if (msg.data) {
               void queueAudioChunk(msg.data);
@@ -490,25 +622,86 @@ export function useLiveChat(
 
           case 'transcript':
             console.log('[Voice] Transcript:', msg.role, msg.text?.slice(0, 60));
-            if (msg.text) {
+            if (typeof msg.text === 'string' && msg.text.trim()) {
+              const text = msg.text.trim();
+              const role = msg.role === 'user' ? 'user' : 'assistant';
+              const isFinal = Boolean(msg.final);
               const entry: TranscriptEntry = {
-                id: `voice-${msg.role || 'assistant'}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                role: msg.role === 'user' ? 'user' : 'assistant',
-                text: msg.text,
+                id: `voice-${role}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                role,
+                text,
                 timestamp: Date.now(),
               };
-              appendTranscript(entry);
-              onMessage?.(entry.role as 'user' | 'assistant', msg.text);
+              upsertCaption(entry, isFinal);
+
+              if (!isFinal) {
+                break;
+              }
+
+              const pending = pendingTranscriptTurnRef.current;
+              if (!pending || pending.role !== role) {
+                if (pending) {
+                  flushPendingTranscriptTurn();
+                }
+                pendingTranscriptTurnRef.current = {
+                  role,
+                  text,
+                  timestamp: entry.timestamp ?? Date.now(),
+                };
+                break;
+              }
+
+              pendingTranscriptTurnRef.current = {
+                ...pending,
+                text: mergeTranscriptText(pending.text, text),
+                timestamp: entry.timestamp ?? pending.timestamp,
+              };
             }
+            break;
+
+          case 'tool_call':
+            if (!Array.isArray(msg.toolCalls) || !onToolCall) {
+              break;
+            }
+
+            void (async () => {
+              try {
+                const toolResponses = await onToolCall(msg.toolCalls);
+                if (ws.readyState !== WebSocket.OPEN) {
+                  return;
+                }
+
+                ws.send(JSON.stringify({
+                  type: 'tool_response',
+                  functionResponses: toolResponses,
+                }));
+              } catch (toolErr: any) {
+                console.error('[Voice] Tool execution failed:', toolErr);
+                if (ws.readyState === WebSocket.OPEN) {
+                  ws.send(JSON.stringify({
+                    type: 'tool_response',
+                    functionResponses: (msg.toolCalls || []).map((call: any) => ({
+                      id: call.id,
+                      name: call.name,
+                      response: {
+                        error: toolErr?.message || 'Tool execution failed.',
+                      },
+                    })),
+                  }));
+                }
+              }
+            })();
             break;
 
           case 'interrupted':
             console.log('[Voice] Interrupted — clearing audio queue');
+            flushPendingTranscriptTurn();
             clearAudioQueue();
             setWasInterrupted(true);
             break;
 
           case 'end':
+            flushPendingTranscriptTurn();
             // Model finished speaking turn
             // Keep connection open for next turn
             break;
@@ -532,6 +725,8 @@ export function useLiveChat(
         if (connectionStateRef.current === 'active' || connectionStateRef.current === 'connecting') {
           setConnectionState('ended');
         }
+        flushPendingTranscriptTurn();
+        resetCaptions();
         stopMicCapture();
         clearTimers();
       };
@@ -551,11 +746,15 @@ export function useLiveChat(
     connectionState,
     initialHistory,
     onMessage,
+    onToolCall,
+    flushPendingTranscriptTurn,
     queueAudioChunk,
+    resetCaptions,
     ensureMicCaptureStarted,
     options.agentId,
     options.workspaceId,
     stopMicCapture,
+    tools,
   ]);
 
   // Cleanup on unmount
@@ -575,10 +774,11 @@ export function useLiveChat(
         void outputAudioContextRef.current.close();
       }
     };
-  }, [clearTimers, stopMicCapture]);
+  }, [clearTimers, resetCaptions, stopMicCapture]);
 
   return {
     connectionState,
+    captions,
     transcript,
     isAssistantSpeaking,
     error,

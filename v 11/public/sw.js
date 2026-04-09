@@ -1,11 +1,11 @@
 /**
  * CoReply Service Worker — Cache-First App Shell + Network-First API
- * v1.1.0
+ * v1.1.1
  */
 
-const CACHE_NAME = 'coreply-v2';
-const STATIC_CACHE = 'coreply-static-v2';
-const API_CACHE = 'coreply-api-v2';
+const CACHE_NAME = 'coreply-v3';
+const STATIC_CACHE = 'coreply-static-v3';
+const API_CACHE = 'coreply-api-v3';
 
 // App shell files to cache on install
 const APP_SHELL = [

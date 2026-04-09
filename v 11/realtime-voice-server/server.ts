@@ -110,6 +110,7 @@ interface VoiceSession {
   userId: string | null;
   voiceName: string;
   systemInstruction: string;
+  tools: Array<{ name: string; description?: string; parameters?: Record<string, unknown> }>;
   audioChunksReceived: number;
   audioChunksSentToGemini: number;
   pendingAudioChunks: string[];
@@ -129,22 +130,26 @@ type ClientAuth =
     };
 
 interface ClientMessage {
-  type: 'start' | 'audio' | 'stop';
+  type: 'start' | 'audio' | 'stop' | 'tool_response';
   data?: string;           // base64 audio for "audio" type
+  functionResponses?: Array<{ id?: string; name?: string; response?: Record<string, unknown> }>;
   auth?: ClientAuth;
   config?: {
     voiceName?: string;
     systemInstruction?: string;
+    tools?: Array<{ name: string; description?: string; parameters?: Record<string, unknown> }>;
   };
 }
 
 interface ServerMessage {
-  type: 'connected' | 'audio' | 'transcript' | 'interrupted' | 'error' | 'end' | 'setup_complete';
+  type: 'connected' | 'audio' | 'transcript' | 'interrupted' | 'error' | 'end' | 'setup_complete' | 'tool_call';
   sessionId?: string;
   data?: string;
   role?: 'user' | 'assistant';
   text?: string;
+  final?: boolean;
   message?: string;
+  toolCalls?: Array<{ id?: string; name?: string; args?: Record<string, unknown> }>;
 }
 
 // ─── Session Manager ─────────────────────────────────────────────────────────
@@ -168,6 +173,7 @@ function createSession(ws: WebSocket): VoiceSession {
     userId: null,
     voiceName: DEFAULT_VOICE,
     systemInstruction: SYSTEM_INSTRUCTION,
+    tools: [],
     audioChunksReceived: 0,
     audioChunksSentToGemini: 0,
     pendingAudioChunks: [],
@@ -220,6 +226,17 @@ function isOriginAllowed(origin: string | undefined): boolean {
 
 function isUuid(value: string | undefined): value is string {
   return Boolean(value && UUID_PATTERN.test(value));
+}
+
+function normalizeToolDeclarations(tools: Array<{ name: string; description?: string; parameters?: Record<string, unknown> }>) {
+  return tools
+    .filter((tool) => typeof tool?.name === 'string' && tool.name.trim())
+    .slice(0, 32)
+    .map((tool) => ({
+      name: tool.name.trim(),
+      description: tool.description?.slice(0, 500),
+      parameters: tool.parameters,
+    }));
 }
 
 async function authorizeVoiceSession(auth: ClientAuth | undefined) {
@@ -310,6 +327,11 @@ async function connectToGeminiLive(session: VoiceSession): Promise<void> {
             },
           },
           systemInstruction: session.systemInstruction,
+          ...(session.tools.length > 0 ? {
+            tools: [{
+              functionDeclarations: normalizeToolDeclarations(session.tools),
+            }],
+          } : {}),
         },
         callbacks: {
           // ── Setup Complete ──────────────────────────────────
@@ -351,8 +373,27 @@ async function connectToGeminiLive(session: VoiceSession): Promise<void> {
                 return;
               }
 
+              if (serverContent.inputTranscription?.text) {
+                sendToClient(session.ws, {
+                  type: 'transcript',
+                  role: 'user',
+                  text: serverContent.inputTranscription.text,
+                  final: Boolean(serverContent.inputTranscription.finished),
+                });
+              }
+
+              if (serverContent.outputTranscription?.text) {
+                sendToClient(session.ws, {
+                  type: 'transcript',
+                  role: 'assistant',
+                  text: serverContent.outputTranscription.text,
+                  final: Boolean(serverContent.outputTranscription.finished),
+                });
+              }
+
               const parts = serverContent.modelTurn?.parts;
               if (parts) {
+                const hasOutputTranscription = Boolean(serverContent.outputTranscription?.text);
                 for (const part of parts) {
                   // Audio chunk — forward to browser immediately
                   if (part.inlineData?.data) {
@@ -363,11 +404,12 @@ async function connectToGeminiLive(session: VoiceSession): Promise<void> {
                   }
 
                   // Text transcript from model
-                  if (part.text) {
+                  if (part.text && !hasOutputTranscription) {
                     sendToClient(session.ws, {
                       type: 'transcript',
                       role: 'assistant',
                       text: part.text,
+                      final: true,
                     });
                   }
                 }
@@ -382,7 +424,20 @@ async function connectToGeminiLive(session: VoiceSession): Promise<void> {
             // Tool calls (future extensibility)
             if (message.toolCall) {
               console.log(`[${session.id.slice(0, 8)}] Tool call received:`, message.toolCall);
-              // TODO: Handle tool calls and send toolResponse back
+              const toolCalls = Array.isArray(message.toolCall.functionCalls)
+                ? message.toolCall.functionCalls.map((call: any) => ({
+                    id: call.id,
+                    name: call.name,
+                    args: call.args || {},
+                  }))
+                : [];
+
+              if (toolCalls.length > 0) {
+                sendToClient(session.ws, {
+                  type: 'tool_call',
+                  toolCalls,
+                });
+              }
             }
           },
 
@@ -549,6 +604,9 @@ async function handleClientMessage(session: VoiceSession, raw: RawData): Promise
         // Truncate to prevent prompt injection abuse
         session.systemInstruction = String(msg.config.systemInstruction).slice(0, MAX_INSTRUCTION_LENGTH);
       }
+      if (Array.isArray(msg.config?.tools)) {
+        session.tools = normalizeToolDeclarations(msg.config.tools);
+      }
 
       try {
         await ensureGeminiLiveSession(session);
@@ -617,6 +675,28 @@ async function handleClientMessage(session: VoiceSession, raw: RawData): Promise
       endAudioStream(session);
       sendToClient(session.ws, { type: 'end' });
       destroySession(session.id);
+      break;
+    }
+
+    case 'tool_response': {
+      if (!session.geminiSession) {
+        sendToClient(session.ws, { type: 'error', message: 'Voice session is not ready for tool responses' });
+        return;
+      }
+
+      if (!Array.isArray(msg.functionResponses) || msg.functionResponses.length === 0) {
+        sendToClient(session.ws, { type: 'error', message: 'Missing tool response payload' });
+        return;
+      }
+
+      try {
+        session.geminiSession.sendToolResponse({
+          functionResponses: msg.functionResponses,
+        });
+      } catch (err: any) {
+        console.error(`[${session.id.slice(0, 8)}] Tool response send error:`, err?.message || err);
+        sendToClient(session.ws, { type: 'error', message: 'Failed to send tool response to Gemini Live' });
+      }
       break;
     }
 

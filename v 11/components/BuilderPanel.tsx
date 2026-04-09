@@ -402,6 +402,35 @@ const WebDesigner: React.FC = () => {
                         </div>
                     </div>
 
+                    <div>
+                        <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block px-1">Preview Theme</label>
+                        <div className="grid grid-cols-2 gap-2">
+                            {[
+                                { value: 'coreply', label: 'Coreply', hint: 'Current design' },
+                                { value: 'style2', label: 'Style 2', hint: 'Alternate style' },
+                            ].map((theme) => {
+                                const currentTheme = config.previewTheme || 'coreply';
+                                const isActive = theme.value === 'style2'
+                                    ? currentTheme === 'style2' || currentTheme === 'jotform'
+                                    : currentTheme === theme.value;
+                                return (
+                                    <button
+                                        key={theme.value}
+                                        onClick={() => setConfig((p) => ({ ...p, previewTheme: theme.value as any }))}
+                                        className={`rounded-2xl border px-4 py-3 text-left transition-all ${
+                                            isActive
+                                                ? 'border-transparent bg-indigo-600 text-white shadow-lg shadow-indigo-500/30'
+                                                : 'border-gray-200 bg-gray-50 text-gray-600 hover:border-indigo-300 dark:border-white/10 dark:bg-white/[0.02] dark:text-gray-300'
+                                        }`}
+                                    >
+                                        <div className="text-[10px] font-black uppercase tracking-widest">{theme.label}</div>
+                                        <div className={`mt-1 text-[9px] font-medium ${isActive ? 'text-white/80' : 'text-gray-400'}`}>{theme.hint}</div>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+
                     {/* ── Launcher Size ───────────────────────────────── */}
                     <div>
                         <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block px-1">Launcher Size</label>

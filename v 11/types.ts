@@ -47,6 +47,8 @@ export interface FAQItem {
     answer: string;
 }
 
+export type PreviewTheme = 'coreply' | 'style2' | 'jotform';
+
 export interface ChatbotConfig {
   assistantName: string;
   role?: string; // Agent Role/Subtitle
@@ -67,6 +69,7 @@ export interface ChatbotConfig {
 
   // Visual Builder Settings
   websiteUrl?: string;
+  previewTheme: PreviewTheme;
   layout: 'Minimal' | 'Compact' | 'Full';
   mobileSize: 'Small' | 'Standard' | 'Large';
   launcherSize: 'Small' | 'Medium' | 'Large'; // New: Control over the launcher bubble size
