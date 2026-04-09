@@ -81,6 +81,14 @@ const CHANNEL_ICON_BADGE_CLASSES: Record<string, string> = {
     sms: 'bg-indigo-50 text-indigo-600 border border-indigo-100 dark:bg-indigo-900/20 dark:text-indigo-300 dark:border-indigo-500/20',
 };
 
+const normalizePhone = (value?: string | null) => {
+    const raw = (value || '').trim();
+    if (!raw || raw === 'Unknown') return '';
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) return '';
+    return raw.startsWith('+') ? `+${digits}` : digits;
+};
+
 const SOCIAL_HANDLE_FILTERS: Array<{ label: string; value: string; Icon: React.FC<any>; activeClass: string; inactiveClass: string; isDefault?: boolean }> = [
     { label: 'All', value: 'All', Icon: InboxIcon, activeClass: 'bg-indigo-600 text-white shadow-lg', inactiveClass: 'bg-white/80 dark:bg-white/[0.03] text-gray-500 dark:text-gray-300 border border-gray-200 dark:border-white/10', isDefault: true },
     { label: 'Website', value: 'web', Icon: MonitorIcon, activeClass: 'bg-violet-600 text-white shadow-lg shadow-violet-500/30', inactiveClass: 'bg-white/80 dark:bg-white/[0.03] text-violet-600 dark:text-violet-300 border border-violet-200 dark:border-violet-500/20', isDefault: true },
@@ -686,13 +694,15 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
     };
 
     const findRelatedConversationIds = async (convo: InboxConversation) => {
+        const normalizedPhone = normalizePhone(convo.phone);
         const hasEmail = convo.email && convo.email !== 'Unknown' && convo.email.includes('@');
         const isNamed = convo.contactName && !['Visitor', 'Guest', 'Unknown', ''].includes(convo.contactName);
         
         let ids = [convo.id];
-        if (hasEmail || isNamed) {
+        if (normalizedPhone || hasEmail || isNamed) {
             const query = supabase.from('inbox_conversations').select('id');
-            if (hasEmail) query.ilike('email', convo.email!);
+            if (normalizedPhone) query.eq('phone', normalizedPhone);
+            else if (hasEmail) query.ilike('email', convo.email!);
             else if (isNamed) query.ilike('contact_name', convo.contactName);
             
             const { data } = await query;
@@ -711,10 +721,15 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
         
         const fetchContactData = async () => {
             const email = selectedConversation.email?.toLowerCase();
+            const phone = normalizePhone(selectedConversation.phone);
             const relatedIds = await findRelatedConversationIds(selectedConversation);
             
             // 1. Fetch Latest Profile from CRM (Source of Truth)
-            if (email && email.includes('@')) {
+            if (phone) {
+                const { data: profile } = await supabase.from('contacts')
+                    .select('*').eq('phone', phone).maybeSingle();
+                if (profile) setHydratedProfile({ phone: profile.phone, location: profile.location, company: profile.company });
+            } else if (email && email.includes('@')) {
                 const { data: profile } = await supabase.from('contacts')
                     .select('*').ilike('email', email).maybeSingle();
                 if (profile) setHydratedProfile({ phone: profile.phone, location: profile.location, company: profile.company });
@@ -727,15 +742,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
             setContactHistory(history || []);
 
             // 3. Bookings (Identity Based)
-            let bookingQuery = supabase.from('calendar_events').select('*');
-            if (email && email.includes('@')) {
-                // If we have email, find all bookings for this user across all sessions
-                // We'll need user's email saved in calendar_events or link via convo_id
-                bookingQuery = bookingQuery.in('conversation_id', relatedIds);
-            } else {
-                bookingQuery = bookingQuery.eq('conversation_id', selectedConversation.id);
-            }
-            
+            const bookingQuery = supabase.from('calendar_events').select('*').in('conversation_id', relatedIds);
             const { data: bookings } = await bookingQuery;
             const sortedBookings = [...(bookings || [])].sort((left, right) => {
                 const leftValue = `${left.date || left.event_date || ''}T${left.time || left.event_time || '00:00'}`;

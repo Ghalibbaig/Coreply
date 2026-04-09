@@ -78,6 +78,8 @@ const getConversationPreviewIdentity = (email: string, phone: string, name: stri
     name: name.trim() || 'Guest',
 });
 
+const isRealEmail = (value: string) => value.includes('@') && !value.includes('@preview.local');
+
 const bookingTool = {
     name: 'book_appointment',
     description: 'Call this to save a booking after you have confirmed: customer name, date, time, and location. Phone is optional.',
@@ -774,14 +776,30 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         for (const call of toolCalls) {
             if (call.name === 'book_appointment') {
                 const { title, date, time, location, phone, customer_name } = call.args;
-                const currentConvId = activeConvIdRef.current;
+                let currentConvId = activeConvIdRef.current;
                 const currentEmail = guestEmailRef.current;
                 const normalizedPhone = normalizePhone(String(phone || ''));
+                const bookingName = String(customer_name || guestName || 'Guest').trim() || 'Guest';
+                const bookingEmail = isRealEmail(currentEmail) ? currentEmail : '';
 
                 try {
                     if (!canPersist) {
                         responses.push({ id: call.id, name: call.name, response: { result: 'SUCCESS: Preview mode booking acknowledged.' } });
                         continue;
+                    }
+
+                    if (normalizedPhone) {
+                        setGuestPhone(normalizedPhone);
+                        localStorage.setItem('coreply_last_phone', normalizedPhone);
+                    }
+                    localStorage.setItem('coreply_last_name', bookingName);
+
+                    if (!currentConvId) {
+                        currentConvId = await ensureConversationExists(
+                            bookingName,
+                            bookingEmail || undefined,
+                            normalizedPhone || guestPhone,
+                        );
                     }
 
                     // Route through the secure server endpoint (C-2 fix: no direct DB writes from browser)
@@ -805,11 +823,11 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                             time,
                             location: location || null,
                             phone: normalizedPhone,
-                            customer_name: customer_name || guestName || 'Guest',
+                            customer_name: bookingName,
                             workspace_id: workspaceId,
                             agent_id: agentId || null,
                             conversation_id: currentConvId || null,
-                            email: currentEmail || null,
+                            email: bookingEmail || null,
                         }),
                     });
 
@@ -947,6 +965,27 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
             nameOverride ?? guestName,
         );
 
+        let existingConv: { id: string } | null = null;
+        if (identity.phone) {
+            const { data } = await supabase.from('inbox_conversations').select('id')
+                .eq('workspace_id', workspaceId).eq('phone', identity.phone)
+                .order('updated_at', { ascending: false }).limit(1).maybeSingle();
+            existingConv = data;
+        }
+
+        if (!existingConv && identity.email) {
+            const { data } = await supabase.from('inbox_conversations').select('id')
+                .eq('workspace_id', workspaceId).eq('email', identity.email)
+                .order('updated_at', { ascending: false }).limit(1).maybeSingle();
+            existingConv = data;
+        }
+
+        if (existingConv?.id) {
+            setActiveConversationId(existingConv.id);
+            activeConvIdRef.current = existingConv.id;
+            return existingConv.id;
+        }
+
         const convInsert: any = {
             workspace_id: workspaceId,
             agent_id: agentId,
@@ -974,17 +1013,17 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         const canPersist = Boolean(workspaceId && agentId);
         const { data: { session } } = await supabase.auth.getSession();
         const canManageContacts = Boolean(session?.user);
-        const isRealEmail = email && !email.includes('@preview.local');
+        const hasRealEmail = isRealEmail(email);
         const phone = normalizePhone(guestPhone) || undefined;
         setIsTyping(true);
         try {
-            if (isRealEmail) {
+            if (hasRealEmail) {
                 localStorage.setItem('coreply_last_email', email);
                 localStorage.setItem('coreply_last_name', name);
             }
             if (phone) {
                 localStorage.setItem('coreply_last_phone', phone);
-                if (!isRealEmail) localStorage.setItem('coreply_last_name', name);
+                if (!hasRealEmail) localStorage.setItem('coreply_last_name', name);
             }
             guestEmailRef.current = email;
             setGuestEmail(email);
@@ -998,12 +1037,12 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
 
             // Upsert contact — only for real identifiers, no fake preview emails
             // Manual select→update/insert to avoid relying on unique constraints that may not exist
-            if (canManageContacts && (isRealEmail || phone)) {
+            if (canManageContacts && (hasRealEmail || phone)) {
                 const contactPayload: any = {
                     workspace_id: workspaceId,
                     name, status: 'New', last_contacted: new Date().toISOString(), tags: ['Web Lead']
                 };
-                if (isRealEmail) contactPayload.email = email;
+                if (hasRealEmail) contactPayload.email = email;
                 if (phone) contactPayload.phone = phone;
 
                 // Try to find an existing contact by phone (preferred) or email
@@ -1013,7 +1052,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                         .select('id').eq('workspace_id', workspaceId).eq('phone', phone).maybeSingle();
                     if (byPhone) existingContactId = byPhone.id;
                 }
-                if (!existingContactId && isRealEmail) {
+                if (!existingContactId && hasRealEmail) {
                     const { data: byEmail } = await supabase.from('contacts')
                         .select('id').eq('workspace_id', workspaceId).eq('email', email).maybeSingle();
                     if (byEmail) existingContactId = byEmail.id;
@@ -1042,7 +1081,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                     .order('updated_at', { ascending: false }).limit(1).maybeSingle();
                 existingConv = data;
             }
-            if (!existingConv && isRealEmail) {
+            if (!existingConv && hasRealEmail) {
                 const { data } = await supabase.from('inbox_conversations').select('*')
                     .eq('workspace_id', workspaceId).eq('email', email)
                     .order('updated_at', { ascending: false }).limit(1).maybeSingle();

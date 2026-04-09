@@ -604,7 +604,6 @@ export function useLiveChat(
                 timestamp: Date.now(),
               };
               transcriptSeed.push(assistantGreeting);
-              onMessage?.('assistant', greeting);
             }
             setTranscript(transcriptSeed);
             transcriptRef.current = transcriptSeed;
