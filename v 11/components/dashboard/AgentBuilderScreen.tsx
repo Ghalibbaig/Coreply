@@ -49,7 +49,10 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
     });
     const [showChannelPicker, setShowChannelPicker] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+    const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
+        if (typeof window === 'undefined') return true;
+        return window.innerWidth >= 1024;
+    });
     const [isChannelSidebarCollapsed, setIsChannelSidebarCollapsed] = useState(() => {
         const saved = localStorage.getItem('channelSidebarCollapsed');
         return saved === 'true';
@@ -410,7 +413,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
 
                         <div className={`flex-1 h-full relative z-10 flex flex-col transition-all duration-700 ease-in-out overflow-hidden ${isChannelSidebarCollapsed ? 'lg:pl-16' : 'lg:pl-36'} ${isSidebarOpen ? 'lg:pr-[340px]' : 'pr-0'}`}>
                             <div 
-                                className={`pointer-events-auto transition-all duration-500 ease-in-out fixed z-20 ${shouldBottomAnchorPreview ? 'bottom-10 top-auto translate-y-0' : 'top-1/2 -translate-y-1/2'}`}
+                                className={`pointer-events-auto transition-all duration-500 ease-in-out fixed z-20 hidden lg:block ${shouldBottomAnchorPreview ? 'bottom-10 top-auto translate-y-0' : 'top-1/2 -translate-y-1/2'}`}
                                 style={(() => {
                                     const position = config.launcherPosition || 'Right';
                                     console.log('[AgentBuilder] Launcher Position:', position, 'Agent:', agent.name, 'Sidebar:', isSidebarOpen, 'ChannelCollapsed:', isChannelSidebarCollapsed);
@@ -437,6 +440,21 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                                     isParentSidebarOpen={isSidebarOpen}
                                 />
                             </div>
+
+                            <div className="lg:hidden flex-1 overflow-y-auto px-3 py-3 pb-28">
+                                <div className="mx-auto w-full max-w-[430px] overflow-hidden rounded-[28px] border border-gray-200 bg-white shadow-[0_18px_60px_rgba(15,23,42,0.18)] dark:border-white/10 dark:bg-[#0B0C10]">
+                                    <ChatbotPreview
+                                        key={`mobile-${selectedChannel}-${agent.id}`}
+                                        isMinimized={false}
+                                        onMinimize={() => undefined}
+                                        channel={selectedChannel}
+                                        viewMode="mobile"
+                                        agentId={agent.id}
+                                        workspaceId={agent.workspaceId || agent.workspace_id}
+                                        isParentSidebarOpen={false}
+                                    />
+                                </div>
+                            </div>
                         </div>
                         
                         {isSidebarOpen && (
@@ -449,7 +467,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                         )}
 
                         <aside 
-                            className={`fixed left-0 right-0 bottom-0 top-auto h-[min(78vh,720px)] rounded-t-[28px] border-t border-gray-200 dark:border-white/10 bg-white dark:bg-[#0F1115] flex flex-col shadow-2xl z-[150] transition-transform duration-500 cubic-bezier(0.34, 1.56, 0.64, 1) ${isSidebarOpen ? 'translate-y-0 lg:translate-y-0 lg:translate-x-0' : 'translate-y-full lg:translate-y-0 lg:translate-x-full'} lg:top-14 lg:bottom-0 lg:left-auto lg:right-0 lg:h-auto lg:w-[340px] lg:rounded-none lg:border-t-0 lg:border-l lg:border-gray-200 lg:dark:border-white/5`}
+                            className={`fixed left-0 right-0 bottom-0 top-auto h-[min(72vh,720px)] rounded-t-[28px] border-t border-gray-200 dark:border-white/10 bg-white dark:bg-[#0F1115] flex flex-col shadow-2xl z-[150] transition-transform duration-500 cubic-bezier(0.34, 1.56, 0.64, 1) ${isSidebarOpen ? 'translate-y-0 lg:translate-y-0 lg:translate-x-0' : 'translate-y-full lg:translate-y-0 lg:translate-x-full'} lg:top-14 lg:bottom-0 lg:left-auto lg:right-0 lg:h-auto lg:w-[340px] lg:rounded-none lg:border-t-0 lg:border-l lg:border-gray-200 lg:dark:border-white/5`}
                         >
                             <MobileDrawerHeader title="Appearance Settings" onClose={() => setIsSidebarOpen(false)} />
                             <button 

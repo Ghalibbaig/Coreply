@@ -29,7 +29,7 @@ Core outcomes:
 
 ### Realtime Voice Server
 - Standalone WebSocket server (`realtime-voice-server/`) on port 3002
-- Bridges browser audio to Google Gemini Live API (`gemini-2.0-flash-live-001`)
+- Bridges browser audio to Google Gemini Live API (`gemini-3.1-flash-live-preview`)
 - Architecture: Browser Mic (PCM 16kHz) ⇄ WebSocket ⇄ Voice Server ⇄ Gemini Live API
 - Protocol:
   - Client → Server: `start` (config), `audio` (base64 PCM), `stop`
@@ -210,7 +210,7 @@ Consolidated status snapshot (2026-04-05):
 - **Audio playback**: Gapless queued playback of PCM 24kHz chunks with instant interruption on user speech
 - **Cross-browser**: No Chrome-only SpeechRecognition dependency; works in Chrome, Firefox, Safari, Edge
 - **Deployment**: Nginx dist sync fix (`v 11/dist/` → `/var/www/coreply/dist/`)
-- **Gemini model**: `gemini-2.0-flash-live-001` for realtime voice, `gemini-2.5-flash-native-audio-preview-12-2025` for text chat
+- **Gemini model**: `gemini-3.1-flash-live-preview` for realtime voice, `gemini-2.5-flash-native-audio-preview-12-2025` for text chat
 
 ### Key hardening changes applied (2026-03-14 / 2026-03-15)
 - Billing: endpoint, payload, and workspace header contract aligned to backend

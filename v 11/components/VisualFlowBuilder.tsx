@@ -116,6 +116,7 @@ const VisualFlowBuilder: React.FC<VisualFlowBuilderProps> = ({
   const [showMinimap, setShowMinimap] = useState(true);
   const [showTracePanel, setShowTracePanel] = useState(false);
   const [lightTheme, setLightTheme] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(() => typeof window !== 'undefined' && window.innerWidth < 640);
 
   // ── Theme helper ──────────────────────────────────────────────────────
   const t = {
@@ -165,6 +166,18 @@ const VisualFlowBuilder: React.FC<VisualFlowBuilderProps> = ({
   const canvasRef = useRef<HTMLDivElement>(null);
   const isPanning = useRef(false);
   const panStart = useRef({ x: 0, y: 0 });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const handleResize = () => {
+      setIsMobileViewport(window.innerWidth < 640);
+    };
+
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   // ── Sync state upward ─────────────────────────────────────────────────
   useEffect(() => { onNodesChange(nodes); }, [nodes]);
@@ -462,8 +475,8 @@ const VisualFlowBuilder: React.FC<VisualFlowBuilderProps> = ({
       <div className={`flex-1 flex flex-col ${t.base} overflow-hidden`}>
 
         {/* ═══ HEADER ════════════════════════════════════════════════════════ */}
-        <div className={`flex items-center justify-between px-5 py-3 border-b ${t.panelBdr} ${t.panel} shrink-0`}>
-          <div className="flex items-center gap-4">
+        <div className={`flex flex-wrap items-center justify-between gap-3 px-3 sm:px-5 py-3 border-b ${t.panelBdr} ${t.panel} shrink-0`}>
+          <div className="flex items-center gap-4 min-w-0">
             <button onClick={onClose} className={`p-2 rounded-xl text-gray-400 transition-colors ${lightTheme ? 'hover:bg-gray-100 hover:text-gray-900' : 'hover:bg-white/5 hover:text-white'}`}>
               <CloseIcon className="w-5 h-5" />
             </button>
@@ -473,7 +486,7 @@ const VisualFlowBuilder: React.FC<VisualFlowBuilderProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
             {/* Zoom controls */}
             <div className={`flex items-center gap-1 ${t.btnNeutral} rounded-lg px-2 py-1 mr-2`}>
               <button onClick={() => setZoom(z => Math.max(0.25, z - 0.1))} className={`${t.textMuted} ${lightTheme ? 'hover:text-gray-900' : 'hover:text-white'} text-xs font-bold px-1`}>−</button>
@@ -721,7 +734,7 @@ const VisualFlowBuilder: React.FC<VisualFlowBuilderProps> = ({
 
           {/* ═══ MINIMAP ═════════════════════════════════════════════════ */}
           {showMinimap && nodes.length > 0 && (
-            <div className={`absolute bottom-4 right-4 w-48 h-32 ${t.minimapBg} backdrop-blur-sm rounded-xl border overflow-hidden z-30 p-2`}>
+            <div className={`absolute bottom-4 right-4 w-40 h-28 sm:w-48 sm:h-32 ${isMobileViewport ? 'hidden' : 'block'} ${t.minimapBg} backdrop-blur-sm rounded-xl border overflow-hidden z-30 p-2`}>
               <svg viewBox={`${bounds.minX} ${bounds.minY} ${bounds.maxX - bounds.minX} ${bounds.maxY - bounds.minY}`} className="w-full h-full">
                 {edges.map(edge => {
                   const src = nodes.find(n => n.id === edge.sourceNodeId);
@@ -749,7 +762,7 @@ const VisualFlowBuilder: React.FC<VisualFlowBuilderProps> = ({
 
           {/* ═══ NODE CATALOG PANEL ══════════════════════════════════════ */}
           {showCatalog && (
-            <div className={`w-80 ${t.panel} border-l ${t.panelBdr} flex flex-col shrink-0 animate-in slide-in-from-right duration-200`}>
+            <div className={`absolute inset-y-0 right-0 z-40 w-[min(20rem,85vw)] sm:relative sm:z-auto sm:w-80 ${t.panel} border-l ${t.panelBdr} flex flex-col shrink-0 animate-in slide-in-from-right duration-200 shadow-2xl sm:shadow-none`}>
               <div className={`px-4 py-3 border-b ${t.panelBdr} flex items-center justify-between`}>
                 <h3 className={`text-xs font-black ${t.text} uppercase tracking-wider`}>Node Catalog</h3>
                 <button onClick={() => setShowCatalog(false)} className={`p-1 rounded-lg text-gray-500 ${lightTheme ? 'hover:bg-gray-100 hover:text-gray-900' : 'hover:bg-white/5 hover:text-white'}`}>
@@ -805,7 +818,7 @@ const VisualFlowBuilder: React.FC<VisualFlowBuilderProps> = ({
 
           {/* ═══ TRACE PANEL ═════════════════════════════════════════════ */}
           {showTracePanel && (
-            <div className={`w-80 ${t.panel} border-l ${t.panelBdr} flex flex-col shrink-0 animate-in slide-in-from-right duration-200`}>
+            <div className={`absolute inset-y-0 right-0 z-40 w-[min(20rem,85vw)] sm:relative sm:z-auto sm:w-80 ${t.panel} border-l ${t.panelBdr} flex flex-col shrink-0 animate-in slide-in-from-right duration-200 shadow-2xl sm:shadow-none`}>
               <div className={`px-4 py-3 border-b ${t.panelBdr} flex items-center justify-between`}>
                 <div className="flex items-center gap-2">
                   <div className={`w-2 h-2 rounded-full ${tracing.isTracing ? 'bg-emerald-400 animate-pulse' : 'bg-gray-500'}`} />
@@ -855,7 +868,7 @@ const VisualFlowBuilder: React.FC<VisualFlowBuilderProps> = ({
 
           {/* ═══ NODE INSPECTOR PANEL ════════════════════════════════════ */}
           {selectedNode && !showCatalog && !showTracePanel && (
-            <div className={`w-80 ${t.panel} border-l ${t.panelBdr} flex flex-col shrink-0 animate-in slide-in-from-right duration-200`}>
+            <div className={`absolute inset-y-0 right-0 z-40 w-[min(20rem,85vw)] sm:relative sm:z-auto sm:w-80 ${t.panel} border-l ${t.panelBdr} flex flex-col shrink-0 animate-in slide-in-from-right duration-200 shadow-2xl sm:shadow-none`}>
               <div className={`px-4 py-3 border-b ${t.panelBdr} flex items-center justify-between`}>
                 <div className="flex items-center gap-2">
                   <span className="text-lg">{selectedNode.icon}</span>
@@ -940,7 +953,7 @@ const VisualFlowBuilder: React.FC<VisualFlowBuilderProps> = ({
         </div>
 
         {/* ═══ DATA TYPE LEGEND ═══════════════════════════════════════════ */}
-        <div className={`px-4 py-2 border-t ${t.panelBdr} flex items-center gap-4 ${t.panel} shrink-0`}>
+        <div className={`px-3 sm:px-4 py-2 border-t ${t.panelBdr} flex items-center gap-3 overflow-x-auto ${t.panel} shrink-0`}>
           <span className="text-[9px] font-bold text-gray-600 uppercase tracking-widest">Types:</span>
           {(Object.entries(DATA_TYPE_COLORS) as [DataType, typeof DATA_TYPE_COLORS['string']][]).map(([dt, c]) => (
             <div key={dt} className="flex items-center gap-1">

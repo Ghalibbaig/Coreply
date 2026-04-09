@@ -10,6 +10,7 @@
  *     trigger_event: 'specific_time',
  *     conditions: [],
  *     actions: [...],
+ *     // Legacy shape:
  *     config: {
  *       schedule: {
  *         type: 'once' | 'daily' | 'weekly',
@@ -18,6 +19,9 @@
  *         date?: 'YYYY-MM-DD',     // for once: specific date
  *       }
  *     }
+ *     // Current builder-compatible fallbacks:
+ *     // - action.config.schedule
+ *     // - flow_node.data.schedule
  *   }
  *
  * The scheduler is started once from server/index.ts via startScheduler().
@@ -36,6 +40,72 @@ interface ScheduleConfig {
   time: string;   // HH:MM UTC
   days?: number[]; // 0-6 for weekly
   date?: string;   // YYYY-MM-DD for once
+}
+
+function asRecord(value: unknown): Record<string, any> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return null;
+  }
+
+  return value as Record<string, any>;
+}
+
+function toScheduleConfig(candidate: unknown): ScheduleConfig | null {
+  const root = asRecord(candidate);
+  if (!root) return null;
+
+  const source = asRecord(root.schedule) || root;
+  const type = source.type;
+  const time = source.time;
+
+  if ((type !== 'once' && type !== 'daily' && type !== 'weekly') || typeof time !== 'string' || !time.trim()) {
+    return null;
+  }
+
+  const schedule: ScheduleConfig = {
+    type,
+    time: time.trim(),
+  };
+
+  if (Array.isArray(source.days)) {
+    const days = source.days
+      .map((day: unknown) => Number(day))
+      .filter((day: number) => Number.isInteger(day) && day >= 0 && day <= 6);
+    if (days.length > 0) {
+      schedule.days = days;
+    }
+  }
+
+  if (typeof source.date === 'string' && source.date.trim()) {
+    schedule.date = source.date.trim();
+  }
+
+  return schedule;
+}
+
+function extractSchedule(rule: Record<string, any>): ScheduleConfig | null {
+  const direct = toScheduleConfig(rule.config);
+  if (direct) return direct;
+
+  const conditions = Array.isArray(rule.conditions) ? rule.conditions : [];
+  for (const condition of conditions) {
+    const schedule = toScheduleConfig(condition);
+    if (schedule) return schedule;
+  }
+
+  const actions = Array.isArray(rule.actions) ? rule.actions : [];
+  for (const action of actions) {
+    const schedule = toScheduleConfig(asRecord(action)?.config);
+    if (schedule) return schedule;
+  }
+
+  const flowNodes = Array.isArray(rule.flow_nodes) ? rule.flow_nodes : [];
+  for (const node of flowNodes) {
+    const schedule = toScheduleConfig(asRecord(node)?.data);
+    if (schedule) return schedule;
+  }
+
+  return null;
 }
 
 /** Return true when "now" is within MATCH_WINDOW_MS of the target time today. */
@@ -78,7 +148,7 @@ async function runScheduledCheck(): Promise<void> {
     // Fetch all active automations with scheduled trigger type
     const { data: rules } = await supabase
       .from('automations')
-      .select('id, workspace_id, trigger_event, trigger, config, actions, conditions')
+      .select('id, workspace_id, trigger_event, trigger, actions, conditions, flow_nodes')
       .eq('active', true)
       .or('trigger_event.eq.specific_time,trigger.ilike.%scheduled%,trigger.ilike.%specific_time%');
 
@@ -86,8 +156,7 @@ async function runScheduledCheck(): Promise<void> {
 
     for (const rule of rules) {
       try {
-        const cfg = (rule.config || {}) as Record<string, any>;
-        const schedule = (cfg.schedule || cfg) as ScheduleConfig;
+        const schedule = extractSchedule(rule as Record<string, any>);
 
         if (!schedule?.time) continue;
         if (!timeMatchesNow(schedule, now)) continue;

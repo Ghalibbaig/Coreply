@@ -24,29 +24,73 @@
 import 'dotenv/config';
 import { createServer, IncomingMessage } from 'http';
 import { RawData, WebSocketServer, WebSocket } from 'ws';
-import { GoogleGenAI, Modality, Session } from '@google/genai';
+import { Blob, GoogleGenAI, Modality, Session } from '@google/genai';
 import { randomUUID } from 'crypto';
+import { createClient } from '@supabase/supabase-js';
 
 // ─── Configuration ───────────────────────────────────────────────────────────
 
+const DEFAULT_GEMINI_LIVE_MODEL = 'gemini-3.1-flash-live-preview';
+const GEMINI_LIVE_API_VERSION = 'v1alpha';
+const LEGACY_GEMINI_LIVE_MODEL_ALIASES: Record<string, string> = {
+  'gemini-2.0-flash-live-001': DEFAULT_GEMINI_LIVE_MODEL,
+  'gemini-live-2.5-flash-preview': DEFAULT_GEMINI_LIVE_MODEL,
+};
+const SUPPORTED_GEMINI_LIVE_VOICES = new Set(['Kore', 'Puck', 'Charon', 'Fenrir', 'Aoede']);
+
+function resolveGeminiLiveModel(configuredModel?: string) {
+  const candidate = configuredModel?.trim() || DEFAULT_GEMINI_LIVE_MODEL;
+  const normalized = LEGACY_GEMINI_LIVE_MODEL_ALIASES[candidate] || candidate;
+
+  if (normalized !== candidate) {
+    console.warn(`[Voice] Replacing legacy Gemini Live model "${candidate}" with "${normalized}".`);
+  }
+
+  return normalized;
+}
+
+function resolveGeminiLiveVoice(configuredVoice?: string) {
+  const candidate = configuredVoice?.trim() || DEFAULT_VOICE;
+
+  if (!SUPPORTED_GEMINI_LIVE_VOICES.has(candidate)) {
+    console.warn(`[Voice] Unsupported Gemini Live voice "${candidate}" requested. Falling back to "${DEFAULT_VOICE}".`);
+    return DEFAULT_VOICE;
+  }
+
+  return candidate;
+}
+
 const PORT = parseInt(process.env.PORT || '3002', 10);
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-const GEMINI_LIVE_MODEL = process.env.GEMINI_LIVE_MODEL || 'gemini-2.0-flash-live-001';
+const GEMINI_LIVE_MODEL = resolveGeminiLiveModel(process.env.GEMINI_LIVE_MODEL);
 const DEFAULT_VOICE = process.env.DEFAULT_VOICE || 'Kore';
 const SYSTEM_INSTRUCTION = process.env.SYSTEM_INSTRUCTION || 'You are a helpful voice assistant. Keep responses concise and conversational.';
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
 const MAX_RETRIES = 3;
 const MAX_SESSIONS = parseInt(process.env.MAX_SESSIONS || '20', 10);
 const SESSION_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes idle timeout
 const MAX_INSTRUCTION_LENGTH = 2000;
 const MAX_PENDING_AUDIO_CHUNKS = 400;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 if (!GEMINI_API_KEY) {
   console.error('FATAL: GEMINI_API_KEY environment variable is required.');
   process.exit(1);
 }
 
-const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
+if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
+  console.error('FATAL: SUPABASE_URL and SUPABASE_SERVICE_KEY environment variables are required.');
+  process.exit(1);
+}
+
+const ai = new GoogleGenAI({
+  apiKey: GEMINI_API_KEY,
+  apiVersion: GEMINI_LIVE_API_VERSION,
+});
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -54,10 +98,16 @@ interface VoiceSession {
   id: string;
   ws: WebSocket;
   geminiSession: Session | null;
+  isAuthorized: boolean;
   isActive: boolean;
   isConnecting: boolean;
+  isStopping: boolean;
   createdAt: number;
   lastActivityAt: number;
+  accessMode: 'authenticated' | 'public' | null;
+  workspaceId: string | null;
+  agentId: string | null;
+  userId: string | null;
   voiceName: string;
   systemInstruction: string;
   audioChunksReceived: number;
@@ -65,9 +115,23 @@ interface VoiceSession {
   pendingAudioChunks: string[];
 }
 
+type ClientAuth =
+  | {
+      mode: 'authenticated';
+      accessToken: string;
+      workspaceId: string;
+      agentId: string;
+    }
+  | {
+      mode: 'public';
+      workspaceId: string;
+      agentId: string;
+    };
+
 interface ClientMessage {
   type: 'start' | 'audio' | 'stop';
   data?: string;           // base64 audio for "audio" type
+  auth?: ClientAuth;
   config?: {
     voiceName?: string;
     systemInstruction?: string;
@@ -92,10 +156,16 @@ function createSession(ws: WebSocket): VoiceSession {
     id: randomUUID(),
     ws,
     geminiSession: null,
+    isAuthorized: false,
     isActive: false,
     isConnecting: false,
+    isStopping: false,
     createdAt: Date.now(),
     lastActivityAt: Date.now(),
+    accessMode: null,
+    workspaceId: null,
+    agentId: null,
+    userId: null,
     voiceName: DEFAULT_VOICE,
     systemInstruction: SYSTEM_INSTRUCTION,
     audioChunksReceived: 0,
@@ -110,6 +180,7 @@ function destroySession(sessionId: string): void {
   const session = sessions.get(sessionId);
   if (!session) return;
 
+  session.isStopping = true;
   session.isActive = false;
   session.isConnecting = false;
 
@@ -147,6 +218,75 @@ function isOriginAllowed(origin: string | undefined): boolean {
   return ALLOWED_ORIGINS.some(allowed => origin.startsWith(allowed));
 }
 
+function isUuid(value: string | undefined): value is string {
+  return Boolean(value && UUID_PATTERN.test(value));
+}
+
+async function authorizeVoiceSession(auth: ClientAuth | undefined) {
+  if (!auth) {
+    throw new Error('Missing voice session authorization');
+  }
+
+  if (!isUuid(auth.workspaceId) || !isUuid(auth.agentId)) {
+    throw new Error('Invalid workspace or agent id');
+  }
+
+  if (auth.mode === 'authenticated') {
+    const { data, error } = await supabase.auth.getUser(auth.accessToken);
+    if (error || !data.user) {
+      throw new Error('Invalid or expired token');
+    }
+
+    const { data: membership, error: membershipError } = await supabase
+      .from('workspace_members')
+      .select('workspace_id')
+      .eq('user_id', data.user.id)
+      .eq('workspace_id', auth.workspaceId)
+      .maybeSingle();
+
+    if (membershipError || !membership) {
+      throw new Error('No access to requested workspace');
+    }
+
+    const { data: agent, error: agentError } = await supabase
+      .from('agents')
+      .select('id')
+      .eq('id', auth.agentId)
+      .eq('workspace_id', auth.workspaceId)
+      .maybeSingle();
+
+    if (agentError || !agent) {
+      throw new Error('Agent not found in workspace');
+    }
+
+    return {
+      accessMode: 'authenticated' as const,
+      workspaceId: auth.workspaceId,
+      agentId: auth.agentId,
+      userId: data.user.id,
+    };
+  }
+
+  const { data: publicAgent, error: publicAgentError } = await supabase
+    .from('agents')
+    .select('id, workspace_id')
+    .eq('id', auth.agentId)
+    .eq('workspace_id', auth.workspaceId)
+    .in('status', ['Live', 'live'])
+    .maybeSingle();
+
+  if (publicAgentError || !publicAgent) {
+    throw new Error('Agent is not publicly accessible');
+  }
+
+  return {
+    accessMode: 'public' as const,
+    workspaceId: auth.workspaceId,
+    agentId: auth.agentId,
+    userId: null,
+  };
+}
+
 // ─── Gemini Live Connection ──────────────────────────────────────────────────
 
 /**
@@ -169,9 +309,7 @@ async function connectToGeminiLive(session: VoiceSession): Promise<void> {
               prebuiltVoiceConfig: { voiceName: session.voiceName },
             },
           },
-          systemInstruction: {
-            parts: [{ text: session.systemInstruction }],
-          },
+          systemInstruction: session.systemInstruction,
         },
         callbacks: {
           // ── Setup Complete ──────────────────────────────────
@@ -182,6 +320,11 @@ async function connectToGeminiLive(session: VoiceSession): Promise<void> {
           // ── Incoming Messages from Gemini ───────────────────
           onmessage: (message: any) => {
             if (message.setupComplete) {
+              if (session.isActive) {
+                console.warn(`[${session.id.slice(0, 8)}] Ignoring duplicate Gemini Live setup complete event`);
+                return;
+              }
+
               console.log(`[${session.id.slice(0, 8)}] Gemini Live setup complete`, message.setupComplete.sessionId || '');
               session.isActive = true;
 
@@ -254,10 +397,21 @@ async function connectToGeminiLive(session: VoiceSession): Promise<void> {
 
           // ── Close ───────────────────────────────────────────
           onclose: (event: any) => {
-            console.log(`[${session.id.slice(0, 8)}] Gemini Live connection closed`, event?.code || '');
+            const closeCode = event?.code || '';
+            const closeReason = event?.reason || 'no reason provided';
+            console.log(`[${session.id.slice(0, 8)}] Gemini Live connection closed`, closeCode, closeReason);
             const wasActive = session.isActive;
+            const wasStopping = session.isStopping;
             session.isActive = false;
             session.geminiSession = null;
+
+            if (!wasActive && !wasStopping && session.ws.readyState === WebSocket.OPEN) {
+              sendToClient(session.ws, {
+                type: 'error',
+                message: `Voice session closed before setup completed (${closeCode}: ${closeReason})`,
+              });
+            }
+
             // Only send 'end' if session was still active (avoid duplicate after 'stop')
             if (wasActive && session.ws.readyState === WebSocket.OPEN) {
               sendToClient(session.ws, { type: 'end' });
@@ -303,12 +457,26 @@ function sendAudioToGemini(session: VoiceSession, data: string): void {
   }
 
   session.geminiSession.sendRealtimeInput({
-    media: {
+    audio: {
       data,
       mimeType: 'audio/pcm;rate=16000',
-    },
+    } as Blob,
   });
   session.audioChunksSentToGemini++;
+}
+
+function endAudioStream(session: VoiceSession): void {
+  if (!session.geminiSession) {
+    return;
+  }
+
+  try {
+    session.geminiSession.sendRealtimeInput({
+      audioStreamEnd: true,
+    });
+  } catch (err: any) {
+    console.warn(`[${session.id.slice(0, 8)}] Failed to mark audio stream end:`, err?.message || err);
+  }
 }
 
 function rawMessageToText(raw: RawData): string {
@@ -348,8 +516,26 @@ async function handleClientMessage(session: VoiceSession, raw: RawData): Promise
   switch (msg.type) {
     // ── START: Initialize Gemini Live session ─────────────────
     case 'start': {
-      if (session.geminiSession) {
+      if (session.geminiSession || session.isAuthorized) {
         sendToClient(session.ws, { type: 'error', message: 'Session already started' });
+        return;
+      }
+
+      try {
+        const access = await authorizeVoiceSession(msg.auth);
+        session.isAuthorized = true;
+        session.accessMode = access.accessMode;
+        session.workspaceId = access.workspaceId;
+        session.agentId = access.agentId;
+        session.userId = access.userId;
+        console.log(
+          `[${session.id.slice(0, 8)}] Authorized ${access.accessMode} voice session for workspace ${access.workspaceId}, agent ${access.agentId}${access.userId ? `, user ${access.userId}` : ''}`
+        );
+      } catch (err: any) {
+        console.warn(`[${session.id.slice(0, 8)}] Authorization failed:`, err?.message || err);
+        sendToClient(session.ws, { type: 'error', message: err?.message || 'Voice session authorization failed' });
+        session.ws.close(1008, 'Unauthorized voice session');
+        destroySession(session.id);
         return;
       }
 
@@ -357,7 +543,7 @@ async function handleClientMessage(session: VoiceSession, raw: RawData): Promise
       if (msg.config?.voiceName) {
         // Only allow known safe voice names (alphanumeric + spaces)
         const voice = String(msg.config.voiceName).replace(/[^a-zA-Z0-9 ]/g, '').slice(0, 50);
-        if (voice) session.voiceName = voice;
+        if (voice) session.voiceName = resolveGeminiLiveVoice(voice);
       }
       if (msg.config?.systemInstruction) {
         // Truncate to prevent prompt injection abuse
@@ -370,6 +556,7 @@ async function handleClientMessage(session: VoiceSession, raw: RawData): Promise
       } catch (err: any) {
         console.error(`[${session.id.slice(0, 8)}] Failed to start:`, err.message);
         sendToClient(session.ws, { type: 'error', message: `Connection failed: ${err.message}` });
+        session.ws.close(1011, 'Voice session startup failed');
         destroySession(session.id);
       }
       break;
@@ -378,6 +565,13 @@ async function handleClientMessage(session: VoiceSession, raw: RawData): Promise
     // ── AUDIO: Stream audio chunk to Gemini ───────────────────
     case 'audio': {
       if (!msg.data) return;
+
+      if (!session.isAuthorized) {
+        sendToClient(session.ws, { type: 'error', message: 'Voice session has not been authorized' });
+        session.ws.close(1008, 'Voice session not started');
+        destroySession(session.id);
+        return;
+      }
 
       session.lastActivityAt = Date.now();
       session.audioChunksReceived++;
@@ -420,6 +614,7 @@ async function handleClientMessage(session: VoiceSession, raw: RawData): Promise
 
     // ── STOP: End the session ─────────────────────────────────
     case 'stop': {
+      endAudioStream(session);
       sendToClient(session.ws, { type: 'end' });
       destroySession(session.id);
       break;

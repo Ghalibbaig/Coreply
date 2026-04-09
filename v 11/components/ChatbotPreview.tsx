@@ -787,6 +787,8 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         const email = (emailOverride || guestEmail || `guest_${ts}@preview.local`).toLowerCase().trim();
         const name = (nameOverride || guestName || 'Guest').trim();
         const canPersist = Boolean(workspaceId && agentId);
+        const { data: { session } } = await supabase.auth.getSession();
+        const canManageContacts = Boolean(session?.user);
         const isRealEmail = email && !email.includes('@preview.local');
         const phone = guestPhone.trim() || undefined;
         setIsTyping(true);
@@ -811,7 +813,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
 
             // Upsert contact — only for real identifiers, no fake preview emails
             // Manual select→update/insert to avoid relying on unique constraints that may not exist
-            if (isRealEmail || phone) {
+            if (canManageContacts && (isRealEmail || phone)) {
                 const contactPayload: any = {
                     workspace_id: workspaceId,
                     name, status: 'New', last_contacted: new Date().toISOString(), tags: ['Web Lead']
@@ -1206,6 +1208,21 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                         <button onClick={() => setIsCCEnabled(!isCCEnabled)} className={`min-w-[48px] min-h-[48px] w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-colors ${isCCEnabled ? 'bg-indigo-600 text-white' : 'bg-white text-gray-400'}`}><CCIcon className="w-5 h-5" /></button>
                                         <button onClick={stopChat} className="min-w-[52px] min-h-[52px] w-14 h-14 bg-red-500 text-white rounded-full flex items-center justify-center shadow-2xl border-4 border-white/20 active:scale-95"><PhoneOffIcon className="w-6 h-6" /></button>
                                     </div>
+                                </div>
+                            ) : connectionState === 'connecting' ? (
+                                <div className="flex-1 flex flex-col items-center justify-center px-6 text-center">
+                                    <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-white shadow-2xl mb-8 relative">
+                                        <img src={config.avatarUrl} className="w-full h-full object-cover" alt="avatar" />
+                                        <div className="absolute inset-0 bg-indigo-600/10 flex items-center justify-center">
+                                            <div className="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
+                                        </div>
+                                    </div>
+                                    <div className="mb-3"><span className="text-2xl font-mono font-black text-indigo-600 tracking-widest">{formatDuration(callDuration)}</span></div>
+                                    <h3 className="text-2xl font-black text-gray-900 dark:text-white uppercase mb-2">Starting call</h3>
+                                    <p className="max-w-xs text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide leading-relaxed">
+                                        Preparing your voice session. The microphone will start streaming as soon as the AI is ready.
+                                    </p>
+                                    <button onClick={stopChat} className="mt-8 min-w-[52px] min-h-[52px] w-14 h-14 bg-red-500 text-white rounded-full flex items-center justify-center shadow-2xl border-4 border-white/20 active:scale-95"><PhoneOffIcon className="w-6 h-6" /></button>
                                 </div>
                             ) : (
                                 <div className="flex-1 flex flex-col items-center justify-center">

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChatbotConfig, TranscriptEntry } from '../types';
+import { supabase } from '../lib/supabase';
 import { decode, decodeAudioData } from '../utils/audioUtils';
 
 const OUTPUT_SAMPLE_RATE = 24000;
@@ -56,6 +57,7 @@ export function useLiveChat(
   const connectionStateRef = useRef(connectionState);
   const micCaptureStartedRef = useRef(false);
   const sessionReadyRef = useRef(false);
+  const transcriptRef = useRef<TranscriptEntry[]>([]);
 
   // Audio playback queue for streaming chunks
   const audioQueueRef = useRef<AudioBufferSourceNode[]>([]);
@@ -65,8 +67,16 @@ export function useLiveChat(
     connectionStateRef.current = connectionState;
   }, [connectionState]);
 
+  useEffect(() => {
+    transcriptRef.current = transcript;
+  }, [transcript]);
+
   const appendTranscript = useCallback((entry: TranscriptEntry) => {
-    setTranscript((prev) => [...prev, entry]);
+    setTranscript((prev) => {
+      const next = [...prev, entry];
+      transcriptRef.current = next;
+      return next;
+    });
   }, []);
 
   /** Base64-encode a raw PCM Int16 ArrayBuffer for WebSocket transport */
@@ -220,6 +230,7 @@ export function useLiveChat(
   const resetConnection = useCallback(() => {
     setError(null);
     setTranscript([]);
+    transcriptRef.current = [];
     setCallDuration(0);
     setConnectionState('idle');
     setIsAssistantSpeaking(false);
@@ -249,6 +260,7 @@ export function useLiveChat(
     let fallbackChunkCount = 0;
     processor.onaudioprocess = (event: AudioProcessingEvent) => {
       if (ws.readyState !== WebSocket.OPEN) return;
+      if (!sessionReadyRef.current) return;
 
       const channelData = event.inputBuffer.getChannelData(0);
       const pcmBuffer = downsampleToInt16Pcm(channelData, ctx.sampleRate);
@@ -320,6 +332,7 @@ export function useLiveChat(
     worklet.port.onmessage = (e: MessageEvent) => {
       if (fallbackActive) return;
       if (ws.readyState !== WebSocket.OPEN) return;
+      if (!sessionReadyRef.current) return;
       chunkCount++;
       if (micStartupTimerRef.current) {
         window.clearTimeout(micStartupTimerRef.current);
@@ -379,20 +392,46 @@ export function useLiveChat(
       wsRef.current = ws;
 
       ws.onopen = () => {
-        console.log('[Voice] WebSocket connected, sending start message');
-        // Send start message with agent config
-        const systemInstruction = config.systemPrompt ||
-          `You are ${config.assistantName || 'a helpful assistant'}. ${config.welcomeMessage || ''}`;
+        void (async () => {
+          try {
+            console.log('[Voice] WebSocket connected, sending start message');
+            const systemInstruction = config.systemPrompt ||
+              `You are ${config.assistantName || 'a helpful assistant'}. ${config.welcomeMessage || ''}`;
+            const { data: { session } } = await supabase.auth.getSession();
+            const auth = session?.access_token && options.workspaceId && options.agentId
+              ? {
+                  mode: 'authenticated' as const,
+                  accessToken: session.access_token,
+                  workspaceId: options.workspaceId,
+                  agentId: options.agentId,
+                }
+              : options.workspaceId && options.agentId
+                ? {
+                    mode: 'public' as const,
+                    workspaceId: options.workspaceId,
+                    agentId: options.agentId,
+                  }
+                : null;
 
-        ws.send(JSON.stringify({
-          type: 'start',
-          config: {
-            voiceName: config.voice || 'Kore',
-            systemInstruction,
-          },
-        }));
+            if (!auth) {
+              throw new Error('Voice chat requires workspace and agent context.');
+            }
 
-        ensureMicCaptureStarted(ws);
+            ws.send(JSON.stringify({
+              type: 'start',
+              config: {
+                voiceName: config.voice || 'Kore',
+                systemInstruction,
+              },
+              auth,
+            }));
+          } catch (err: any) {
+            console.error('[Voice] Failed to prepare voice session:', err);
+            setError(new Error(err?.message || 'Voice session could not be initialized.'));
+            setConnectionState('error');
+            ws.close();
+          }
+        })();
       };
 
       ws.onmessage = (event: MessageEvent) => {
@@ -406,6 +445,7 @@ export function useLiveChat(
         switch (msg.type) {
           case 'connected':
             console.log('[Voice] Server acknowledged, sessionId:', msg.sessionId);
+            ensureMicCaptureStarted(ws);
             break;
 
           case 'setup_complete':
@@ -421,8 +461,13 @@ export function useLiveChat(
 
             // Seed transcript with greeting + history
             const greeting = (config.welcomeMessage || `Hello, this is ${config.assistantName || 'your assistant'}.`).trim();
-            const transcriptSeed: TranscriptEntry[] = [...initialHistory];
-            if (greeting) {
+            const transcriptBase = transcriptRef.current.length > 0 ? transcriptRef.current : initialHistory;
+            const transcriptSeed: TranscriptEntry[] = [...transcriptBase];
+            const hasGreeting = greeting
+              ? transcriptSeed.some((entry) => entry.role === 'assistant' && entry.text.trim() === greeting)
+              : false;
+
+            if (greeting && !hasGreeting) {
               const assistantGreeting: TranscriptEntry = {
                 id: `live-greeting-${Date.now()}`,
                 role: 'assistant',
@@ -433,6 +478,7 @@ export function useLiveChat(
               onMessage?.('assistant', greeting);
             }
             setTranscript(transcriptSeed);
+            transcriptRef.current = transcriptSeed;
             break;
 
           case 'audio':
@@ -481,6 +527,7 @@ export function useLiveChat(
       };
 
       ws.onclose = (event) => {
+        console.warn('[Voice] WebSocket closed:', event.code, event.reason || 'no reason provided');
         // Only update state if we didn't intentionally close
         if (connectionStateRef.current === 'active' || connectionStateRef.current === 'connecting') {
           setConnectionState('ended');
@@ -506,6 +553,8 @@ export function useLiveChat(
     onMessage,
     queueAudioChunk,
     ensureMicCaptureStarted,
+    options.agentId,
+    options.workspaceId,
     stopMicCapture,
   ]);
 

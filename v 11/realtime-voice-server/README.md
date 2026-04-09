@@ -21,8 +21,12 @@ npm install
 
 ```bash
 cp .env.example .env
-# Edit .env and set your GEMINI_API_KEY
+# Edit .env and set GEMINI_API_KEY, SUPABASE_URL, and SUPABASE_SERVICE_KEY
 ```
+
+The voice server now authorizes every `start` request before opening a Gemini Live session:
+- Authenticated app sessions must send a Supabase access token plus `workspaceId` and `agentId`.
+- Public widget sessions must send `workspaceId` and `agentId`, and the agent must be published (`Live`/`live`).
 
 ### 3. Run the server
 
@@ -49,9 +53,28 @@ npx serve .
 
 | Type    | Payload                                      | Description              |
 |---------|----------------------------------------------|--------------------------|
-| `start` | `{ config?: { voiceName, systemInstruction } }` | Initialize Gemini session |
+| `start` | `{ auth, config?: { voiceName, systemInstruction } }` | Authorize and initialize Gemini session |
 | `audio` | `{ data: "<base64 PCM 16-bit 16kHz>" }`      | Stream audio chunk       |
 | `stop`  | `{}`                                          | End session              |
+
+`start.auth` must be one of:
+
+```json
+{
+  "mode": "authenticated",
+  "accessToken": "<supabase-access-token>",
+  "workspaceId": "<workspace-uuid>",
+  "agentId": "<agent-uuid>"
+}
+```
+
+```json
+{
+  "mode": "public",
+  "workspaceId": "<workspace-uuid>",
+  "agentId": "<agent-uuid>"
+}
+```
 
 ### Server → Client
 
@@ -116,4 +139,5 @@ Then reload: `sudo nginx -t && sudo systemctl reload nginx`
 - This is a **standalone** module — it does not modify any existing Coreply code.
 - It runs on port **3002** (separate from the main backend on 3001).
 - The Gemini API key is loaded from `.env` and **never exposed** to the browser.
+- The Supabase service key stays server-side and is used only to validate voice session access.
 - Supports multiple concurrent sessions (each browser tab = one session).
