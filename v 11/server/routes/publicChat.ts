@@ -182,12 +182,78 @@ router.post('/book', async (req: Request, res: Response) => {
 
     const appointmentId = `APT-${Math.floor(1000 + Math.random() * 9000)}`;
 
+    let resolvedConversationId = conversation_id || null;
+    if (resolvedConversationId) {
+      const { data: existingConv } = await supabase
+        .from('inbox_conversations')
+        .select('id')
+        .eq('id', resolvedConversationId)
+        .eq('workspace_id', workspaceId)
+        .maybeSingle();
+      if (!existingConv) {
+        resolvedConversationId = null;
+      }
+    }
+
+    if (!resolvedConversationId && (normalizedPhone || email)) {
+      let matchedConversation: { id: string } | null = null;
+
+      if (normalizedPhone) {
+        const { data } = await supabase
+          .from('inbox_conversations')
+          .select('id')
+          .eq('workspace_id', workspaceId)
+          .eq('phone', normalizedPhone)
+          .order('updated_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        matchedConversation = data;
+      }
+
+      if (!matchedConversation && email) {
+        const { data } = await supabase
+          .from('inbox_conversations')
+          .select('id')
+          .eq('workspace_id', workspaceId)
+          .eq('email', email)
+          .order('updated_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        matchedConversation = data;
+      }
+
+      if (!matchedConversation) {
+        const conversationPayload: Record<string, any> = {
+          workspace_id: workspaceId,
+          agent_id: agent_id || null,
+          contact_name: customer_name,
+          channel: 'web',
+          status: 'New',
+          unread: true,
+        };
+        if (normalizedPhone) conversationPayload.phone = normalizedPhone;
+        if (email) conversationPayload.email = email;
+
+        const { data, error } = await supabase
+          .from('inbox_conversations')
+          .insert([conversationPayload])
+          .select('id')
+          .single();
+
+        if (!error && data) {
+          matchedConversation = data;
+        }
+      }
+
+      resolvedConversationId = matchedConversation?.id || null;
+    }
+
     const { data: calEvent, error: calError } = await supabase
       .from('calendar_events')
       .insert([{
         workspace_id:    workspaceId,
         agent_id:        agent_id        || null,
-        conversation_id: conversation_id || null,
+        conversation_id: resolvedConversationId,
         title,
         date,
         time,
@@ -210,11 +276,11 @@ router.post('/book', async (req: Request, res: Response) => {
     }
 
     // Update conversation metadata if provided
-    if (conversation_id) {
+    if (resolvedConversationId) {
       await supabase
         .from('inbox_conversations')
         .update({ phone: normalizedPhone || null, location: location || null, contact_name: customer_name })
-        .eq('id', conversation_id)
+        .eq('id', resolvedConversationId)
         .eq('workspace_id', workspaceId);
     }
 
