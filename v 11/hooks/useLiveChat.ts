@@ -180,18 +180,18 @@ export function useLiveChat(
       if (lastEntry && lastEntry.role === entry.role) {
         next[next.length - 1] = {
           ...lastEntry,
-          text: entry.text,
+          text: mergeTranscriptText(lastEntry.text, entry.text),
           timestamp: entry.timestamp,
         };
       } else {
         next.push(entry);
       }
 
-      if (isFinal && next.length > 6) {
-        return next.slice(-6);
+      if (isFinal && next.length > 20) {
+        return next.slice(-20);
       }
 
-      return next.slice(-6);
+      return next.slice(-20);
     });
   }, []);
 
@@ -631,12 +631,6 @@ export function useLiveChat(
                 text,
                 timestamp: Date.now(),
               };
-              upsertCaption(entry, isFinal);
-
-              if (!isFinal) {
-                break;
-              }
-
               const pending = pendingTranscriptTurnRef.current;
               if (!pending || pending.role !== role) {
                 if (pending) {
@@ -647,14 +641,22 @@ export function useLiveChat(
                   text,
                   timestamp: entry.timestamp ?? Date.now(),
                 };
-                break;
+              } else {
+                pendingTranscriptTurnRef.current = {
+                  ...pending,
+                  text: mergeTranscriptText(pending.text, text),
+                  timestamp: entry.timestamp ?? pending.timestamp,
+                };
               }
 
-              pendingTranscriptTurnRef.current = {
-                ...pending,
-                text: mergeTranscriptText(pending.text, text),
-                timestamp: entry.timestamp ?? pending.timestamp,
-              };
+              const mergedText = pendingTranscriptTurnRef.current?.text || text;
+              upsertCaption({ ...entry, text: mergedText }, isFinal);
+
+              // If upstream marks this chunk as final, persist immediately.
+              // Role changes/end/interruption still flush as a safety net.
+              if (isFinal) {
+                flushPendingTranscriptTurn();
+              }
             }
             break;
 

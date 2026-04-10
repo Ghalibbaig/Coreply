@@ -872,26 +872,24 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     useEffect(() => { if (messagesEndRef.current) messagesEndRef.current.scrollIntoView({ behavior: 'smooth' }); }, [messages, transcript, isTyping]);
 
     const liveVoiceTranscript = useMemo(() => {
-        const entries = [...transcript];
-        const latestCaption = [...captions].reverse().find((entry) => entry.text.trim());
+        const merged: TranscriptEntry[] = [...transcript.filter((entry) => entry.text.trim())];
 
-        if (!latestCaption) {
-            return entries;
+        for (const caption of captions) {
+            if (!caption.text.trim()) continue;
+            const last = merged[merged.length - 1];
+            const isDuplicate = last
+                && last.role === caption.role
+                && last.text.trim() === caption.text.trim();
+
+            if (!isDuplicate) {
+                merged.push({
+                    ...caption,
+                    id: `${caption.id}-live`,
+                });
+            }
         }
 
-        const lastTranscript = entries[entries.length - 1];
-        const isDuplicateFinal = lastTranscript
-            && lastTranscript.role === latestCaption.role
-            && lastTranscript.text.trim() === latestCaption.text.trim();
-
-        if (!isDuplicateFinal) {
-            entries.push({
-                ...latestCaption,
-                id: `${latestCaption.id}-live`,
-            });
-        }
-
-        return entries;
+        return merged.slice(-30);
     }, [captions, transcript]);
 
     useEffect(() => {
@@ -999,7 +997,30 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         if (identity.phone) convInsert.phone = identity.phone;
 
         const { data, error } = await supabase.from('inbox_conversations').insert(convInsert).select().single();
-        if (error) throw error;
+        if (error) {
+            // Race-safe fallback for unique phone/channel collisions.
+            if ((error as any).code === '23505') {
+                let fallbackConv: { id: string } | null = null;
+                if (identity.phone) {
+                    const { data: byPhone } = await supabase.from('inbox_conversations').select('id')
+                        .eq('workspace_id', workspaceId).eq('phone', identity.phone).eq('channel', 'web')
+                        .order('updated_at', { ascending: false }).limit(1).maybeSingle();
+                    fallbackConv = byPhone;
+                }
+                if (!fallbackConv && identity.email) {
+                    const { data: byEmail } = await supabase.from('inbox_conversations').select('id')
+                        .eq('workspace_id', workspaceId).eq('email', identity.email).eq('channel', 'web')
+                        .order('updated_at', { ascending: false }).limit(1).maybeSingle();
+                    fallbackConv = byEmail;
+                }
+                if (fallbackConv?.id) {
+                    setActiveConversationId(fallbackConv.id);
+                    activeConvIdRef.current = fallbackConv.id;
+                    return fallbackConv.id;
+                }
+            }
+            throw error;
+        }
 
         setActiveConversationId(data.id);
         activeConvIdRef.current = data.id;
