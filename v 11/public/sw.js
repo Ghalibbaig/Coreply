@@ -1,11 +1,12 @@
 /**
  * CoReply Service Worker — Cache-First App Shell + Network-First API
- * v1.1.1
+ * v1.1.2
  */
 
-const CACHE_NAME = 'coreply-v3';
-const STATIC_CACHE = 'coreply-static-v3';
-const API_CACHE = 'coreply-api-v3';
+const BUILD_VERSION = '2026-04-10-voice-fix-2';
+const CACHE_NAME = `coreply-${BUILD_VERSION}`;
+const STATIC_CACHE = `coreply-static-${BUILD_VERSION}`;
+const API_CACHE = `coreply-api-${BUILD_VERSION}`;
 
 // App shell files to cache on install
 const APP_SHELL = [
@@ -30,12 +31,18 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((k) => k !== STATIC_CACHE && k !== API_CACHE)
+          .filter((k) => k.startsWith('coreply-') && k !== CACHE_NAME && k !== STATIC_CACHE && k !== API_CACHE)
           .map((k) => caches.delete(k))
       )
     )
   );
   self.clients.claim();
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 // ── Fetch: Route strategy ─────────────────────────────────────────────────────
