@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useCallback, Suspense, lazy, useRef } from 'react';
-import { supabase } from '../../lib/supabase';
+import { supabase, isBrowserOnline } from '../../lib/supabase';
 import { Toast } from '../Toast';
 import LoadingSpinner from '../LoadingSpinner';
 import { Agent, Workspace, User, ChatbotConfig, AgentTemplate } from '../../types';
@@ -204,56 +204,82 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
 
         const workspaceIds = workspaces.map(w => w.id);
 
-        // Realtime: recount unread when inbox_conversations mutated
-        const unreadChannel = supabase
-            .channel(`inbox-unread-count-${user.id}`)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'inbox_conversations' }, async () => {
-                const { count } = await supabase
-                    .from('inbox_conversations')
-                    .select('id', { count: 'exact', head: true })
-                    .in('workspace_id', workspaceIds)
-                    .eq('unread', true);
-                setInboxUnreadCount(count ?? 0);
-            })
-            .subscribe();
+        let unreadChannel: ReturnType<typeof supabase.channel> | null = null;
+        let channel: ReturnType<typeof supabase.channel> | null = null;
 
-        // Realtime: toast notification + sound on new user messages
-        const channel = supabase
-            .channel(`dashboard-inbox-notif-${user.id}`)
-            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'inbox_messages' }, async (payload: any) => {
-                const message = payload?.new;
-                if (!message || message.role !== 'user') return;
-                if (notifiedMessageIdsRef.current.has(message.id)) return;
+        const subscribeRealtime = () => {
+            if (!isBrowserOnline() || unreadChannel || channel) return;
 
-                const { data: convo } = await supabase
-                    .from('inbox_conversations')
-                    .select('id, workspace_id, contact_name, channel')
-                    .eq('id', message.conversation_id)
-                    .maybeSingle();
+            // Realtime: recount unread when inbox_conversations mutated
+            unreadChannel = supabase
+                .channel(`inbox-unread-count-${user.id}`)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'inbox_conversations' }, async () => {
+                    const { count } = await supabase
+                        .from('inbox_conversations')
+                        .select('id', { count: 'exact', head: true })
+                        .in('workspace_id', workspaceIds)
+                        .eq('unread', true);
+                    setInboxUnreadCount(count ?? 0);
+                })
+                .subscribe();
 
-                if (!convo || !workspaceIds.includes(convo.workspace_id)) return;
+            // Realtime: toast notification + sound on new user messages
+            channel = supabase
+                .channel(`dashboard-inbox-notif-${user.id}`)
+                .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'inbox_messages' }, async (payload: any) => {
+                    const message = payload?.new;
+                    if (!message || message.role !== 'user') return;
+                    if (notifiedMessageIdsRef.current.has(message.id)) return;
 
-                notifiedMessageIdsRef.current.add(message.id);
-                if (soundEnabled) playNotifSound();
-                addNotification({
-                    type: 'info',
-                    title: `New ${String(convo.channel || 'message').toUpperCase()} message`,
-                    message: `${convo.contact_name || 'Unknown contact'} sent a new message.`,
-                    action: {
-                        label: 'Open Inbox',
-                        onClick: () => {
-                            setMainView('inbox');
-                            setWorkspaceScreen('list');
-                            setSelectedAgentId(null);
+                    const { data: convo } = await supabase
+                        .from('inbox_conversations')
+                        .select('id, workspace_id, contact_name, channel')
+                        .eq('id', message.conversation_id)
+                        .maybeSingle();
+
+                    if (!convo || !workspaceIds.includes(convo.workspace_id)) return;
+
+                    notifiedMessageIdsRef.current.add(message.id);
+                    if (soundEnabled) playNotifSound();
+                    addNotification({
+                        type: 'info',
+                        title: `New ${String(convo.channel || 'message').toUpperCase()} message`,
+                        message: `${convo.contact_name || 'Unknown contact'} sent a new message.`,
+                        action: {
+                            label: 'Open Inbox',
+                            onClick: () => {
+                                setMainView('inbox');
+                                setWorkspaceScreen('list');
+                                setSelectedAgentId(null);
+                            }
                         }
-                    }
-                });
-            })
-            .subscribe();
+                    });
+                })
+                .subscribe();
+        };
+
+        const unsubscribeRealtime = () => {
+            if (unreadChannel) {
+                supabase.removeChannel(unreadChannel);
+                unreadChannel = null;
+            }
+            if (channel) {
+                supabase.removeChannel(channel);
+                channel = null;
+            }
+        };
+
+        const handleOnline = () => subscribeRealtime();
+        const handleOffline = () => unsubscribeRealtime();
+
+        subscribeRealtime();
+        window.addEventListener('online', handleOnline);
+        window.addEventListener('offline', handleOffline);
 
         return () => {
-            supabase.removeChannel(unreadChannel);
-            supabase.removeChannel(channel);
+            window.removeEventListener('online', handleOnline);
+            window.removeEventListener('offline', handleOffline);
+            unsubscribeRealtime();
         };
     }, [workspaces, addNotification, user.id]);
 

@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { supabase } from '../../lib/supabase';
+import { supabase, isBrowserOnline } from '../../lib/supabase';
 import { InboxConversation, InboxMessage, AgentChannel, Workspace, TicketStatus, TicketPriority, CannedResponse, Contact, Agent } from '../../types';
 import { SearchIcon } from '../icons/SearchIcon';
 import { MonitorIcon } from '../icons/MonitorIcon';
@@ -590,11 +590,35 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
     }, [workspaceIds.length, conversationsQuery.data, conversationsQuery.isLoading]);
 
     useEffect(() => {
-        const channel = supabase.channel('inbox-realtime-monitor')
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'inbox_conversations' }, () => queryClient.invalidateQueries({ queryKey: ['inbox-conversations', workspaceIdsKey] }))
-            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'inbox_messages' }, () => queryClient.invalidateQueries({ queryKey: ['inbox-conversations', workspaceIdsKey] }))
-            .subscribe();
-        return () => { supabase.removeChannel(channel); };
+        let channel: ReturnType<typeof supabase.channel> | null = null;
+
+        const subscribeRealtime = () => {
+            if (!isBrowserOnline() || channel) return;
+            channel = supabase.channel('inbox-realtime-monitor')
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'inbox_conversations' }, () => queryClient.invalidateQueries({ queryKey: ['inbox-conversations', workspaceIdsKey] }))
+                .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'inbox_messages' }, () => queryClient.invalidateQueries({ queryKey: ['inbox-conversations', workspaceIdsKey] }))
+                .subscribe();
+        };
+
+        const unsubscribeRealtime = () => {
+            if (channel) {
+                supabase.removeChannel(channel);
+                channel = null;
+            }
+        };
+
+        const handleOnline = () => subscribeRealtime();
+        const handleOffline = () => unsubscribeRealtime();
+
+        subscribeRealtime();
+        window.addEventListener('online', handleOnline);
+        window.addEventListener('offline', handleOffline);
+
+        return () => {
+            window.removeEventListener('online', handleOnline);
+            window.removeEventListener('offline', handleOffline);
+            unsubscribeRealtime();
+        };
     }, [workspaceIdsKey, queryClient]);
 
     useEffect(() => {
@@ -1503,7 +1527,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                     <div className="flex items-center gap-2">
                         <div className={`relative group flex-1 transition-all duration-200 ${isSearchOpen ? 'flex' : 'hidden sm:flex'}`}>
                             <SearchIcon className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 group-focus-within:text-indigo-500 transition-colors" />
-                            <input type="text" placeholder="Search leads..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} autoFocus={isSearchOpen} onBlur={() => { if (!searchQuery) setIsSearchOpen(false); }} className="w-full bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-xl pl-9 pr-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all dark:text-white" />
+                            <input id="inboxSearchInput" name="search" type="text" autoComplete="off" aria-label="Search leads" placeholder="Search leads..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} autoFocus={isSearchOpen} onBlur={() => { if (!searchQuery) setIsSearchOpen(false); }} className="w-full bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-xl pl-9 pr-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all dark:text-white" />
                         </div>
                         <button onClick={() => setIsSearchOpen(prev => !prev)} className={`sm:hidden shrink-0 w-8 h-8 rounded-xl flex items-center justify-center transition-all ${isSearchOpen ? 'hidden' : 'flex'} bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 text-gray-500`}>
                             <SearchIcon className="w-4 h-4" />
@@ -1849,14 +1873,14 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                             )}
                         </div>
                         <div className="px-3 py-2 border-t border-gray-100 dark:border-white/5 shrink-0 bg-white dark:bg-luxury-950">
-                            <input ref={fileInputRef} type="file" accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx" className="hidden" onChange={e => { const file = e.target.files?.[0]; if (file) handleSendFile(file); e.target.value = ''; }} />
+                            <input id="inboxFileInput" name="attachment" ref={fileInputRef} type="file" accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx" className="hidden" onChange={e => { const file = e.target.files?.[0]; if (file) handleSendFile(file); e.target.value = ''; }} />
                             <div className="border border-gray-200 dark:border-white/10 rounded-xl">
                                 <div className="flex items-center gap-1 px-2 pt-1.5 pb-1 border-b border-gray-100 dark:border-white/5 bg-gray-50 dark:bg-white/[0.02] rounded-t-xl">
                                     <button onClick={() => setInputMode('reply')} className={`text-[9px] font-bold uppercase px-2.5 py-1 rounded-md transition-all ${inputMode === 'reply' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-500 hover:bg-white dark:hover:bg-white/5'}`}>Message</button>
                                     <button onClick={() => setInputMode('note')} className={`flex items-center gap-1 text-[9px] font-bold uppercase px-2.5 py-1 rounded-md transition-all ${inputMode === 'note' ? 'bg-yellow-500 text-white shadow-sm' : 'text-gray-500 hover:bg-white dark:hover:bg-white/5'}`}><NoteIcon className="w-3 h-3" /> Note</button>
                                 </div>
                                 <div className="flex items-end gap-1.5 px-2 py-1.5 rounded-b-xl">
-                                    <textarea value={messageInput} onChange={e => setMessageInput(e.target.value)} onKeyDown={e => { if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(); } }} placeholder={inputMode === 'note' ? "Internal team note..." : "Type your reply..."} className="flex-1 bg-transparent border-none text-sm py-1.5 min-h-[32px] sm:min-h-[56px] max-h-[120px] resize-none outline-none dark:text-white" />
+                                    <textarea id="inboxMessageComposer" name={inputMode === 'note' ? 'note' : 'message'} autoComplete="off" aria-label={inputMode === 'note' ? 'Internal note input' : 'Reply input'} value={messageInput} onChange={e => setMessageInput(e.target.value)} onKeyDown={e => { if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(); } }} placeholder={inputMode === 'note' ? "Internal team note..." : "Type your reply..."} className="flex-1 bg-transparent border-none text-sm py-1.5 min-h-[32px] sm:min-h-[56px] max-h-[120px] resize-none outline-none dark:text-white" />
                                     <div className="flex items-center gap-1 shrink-0 pb-0.5">
                                         <button title="Attach file" onClick={() => fileInputRef.current?.click()} className="p-1.5 rounded-lg text-gray-400 hover:text-indigo-500 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors"><PaperclipIcon className="w-4 h-4" /></button>
                                         <div className="relative">
@@ -1942,10 +1966,10 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                         </div>
                         {isEditingCrm ? (
                             <div className="w-full space-y-2 text-left">
-                                <input value={editCrmName} onChange={e => setEditCrmName(e.target.value)} placeholder="Name" className="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-sm font-bold text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500" />
-                                <input value={editCrmEmail} onChange={e => setEditCrmEmail(e.target.value)} placeholder="Email" className="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-sm font-medium text-gray-700 dark:text-gray-300 outline-none focus:ring-2 focus:ring-indigo-500" />
-                                <input value={editCrmPhone} onChange={e => setEditCrmPhone(e.target.value)} placeholder="Phone" className="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-sm font-medium text-gray-700 dark:text-gray-300 outline-none focus:ring-2 focus:ring-indigo-500" />
-                                <input value={editCrmLocation} onChange={e => setEditCrmLocation(e.target.value)} placeholder="Location" className="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-sm font-medium text-gray-700 dark:text-gray-300 outline-none focus:ring-2 focus:ring-indigo-500" />
+                                <input id="crmEditName" name="name" autoComplete="name" value={editCrmName} onChange={e => setEditCrmName(e.target.value)} placeholder="Name" className="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-sm font-bold text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500" />
+                                <input id="crmEditEmail" name="email" autoComplete="email" value={editCrmEmail} onChange={e => setEditCrmEmail(e.target.value)} placeholder="Email" className="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-sm font-medium text-gray-700 dark:text-gray-300 outline-none focus:ring-2 focus:ring-indigo-500" />
+                                <input id="crmEditPhone" name="phone" autoComplete="tel" value={editCrmPhone} onChange={e => setEditCrmPhone(e.target.value)} placeholder="Phone" className="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-sm font-medium text-gray-700 dark:text-gray-300 outline-none focus:ring-2 focus:ring-indigo-500" />
+                                <input id="crmEditLocation" name="location" autoComplete="street-address" value={editCrmLocation} onChange={e => setEditCrmLocation(e.target.value)} placeholder="Location" className="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-sm font-medium text-gray-700 dark:text-gray-300 outline-none focus:ring-2 focus:ring-indigo-500" />
                                 <div className="flex gap-2 pt-1">
                                     <button onClick={saveCrmEdits} className="flex-1 bg-indigo-600 text-white text-[10px] font-black uppercase tracking-widest py-2 rounded-lg shadow-lg">Save</button>
                                     <button onClick={() => setIsEditingCrm(false)} className="flex-1 text-gray-400 text-[10px] font-black uppercase tracking-widest py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/5">Cancel</button>
@@ -2009,7 +2033,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                             <div className="space-y-3 pt-4 border-t border-gray-200 dark:border-white/10">
                                 <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest flex items-center gap-1.5"><NoteIcon className="w-3 h-3" /> Notes</p>
                                 <div className="flex gap-2">
-                                    <textarea value={crmNoteInput} onChange={e => setCrmNoteInput(e.target.value)} placeholder="Add a note..." className="flex-1 px-3 py-2 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-xs font-medium text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 resize-none min-h-[56px]" />
+                                    <textarea id="crmNoteInput" name="crm_note" autoComplete="off" aria-label="CRM note input" value={crmNoteInput} onChange={e => setCrmNoteInput(e.target.value)} placeholder="Add a note..." className="flex-1 px-3 py-2 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-xs font-medium text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 resize-none min-h-[56px]" />
                                 </div>
                                 <button onClick={addCrmNote} disabled={!crmNoteInput.trim()} className="w-full bg-indigo-600 text-white text-[10px] font-black uppercase tracking-widest py-2 rounded-lg shadow-lg disabled:opacity-30 transition-all active:scale-95">Add Note</button>
                                 {selectedConversation.notes ? (
@@ -2200,8 +2224,8 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                             ))}
                         </div>
                         <div className="border-t border-gray-200 dark:border-white/10 pt-6 space-y-3">
-                            <input type="text" value={newCannedTitle} onChange={e => setNewCannedTitle(e.target.value)} placeholder="Quick reply title (e.g., 'Welcome')" className="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-gray-900 dark:text-white placeholder-gray-500 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:focus:ring-indigo-400" />
-                            <textarea value={newCannedContent} onChange={e => setNewCannedContent(e.target.value)} placeholder="Quick reply message..." className="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-gray-900 dark:text-white placeholder-gray-500 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:focus:ring-indigo-400 resize-none min-h-[100px]" />
+                            <input id="quickReplyTitle" name="quick_reply_title" type="text" autoComplete="off" value={newCannedTitle} onChange={e => setNewCannedTitle(e.target.value)} placeholder="Quick reply title (e.g., 'Welcome')" className="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-gray-900 dark:text-white placeholder-gray-500 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:focus:ring-indigo-400" />
+                            <textarea id="quickReplyContent" name="quick_reply_content" autoComplete="off" value={newCannedContent} onChange={e => setNewCannedContent(e.target.value)} placeholder="Quick reply message..." className="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-gray-900 dark:text-white placeholder-gray-500 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:focus:ring-indigo-400 resize-none min-h-[100px]" />
                             <div className="flex gap-3">
                                 <button onClick={() => saveCannedResponse()} disabled={!newCannedTitle.trim() || !newCannedContent.trim()} className="flex-1 bg-gradient-to-r from-indigo-600 to-indigo-700 text-white font-black py-3 rounded-xl transition-all shadow-xl shadow-indigo-500/30 active:scale-95 disabled:opacity-30 uppercase text-xs tracking-widest">Save</button>
                                 <button onClick={() => setIsManagingQuickReplies(false)} className="flex-1 text-gray-500 hover:text-gray-900 dark:hover:text-white font-black py-3 rounded-xl transition-all text-xs uppercase tracking-widest">Close</button>

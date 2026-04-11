@@ -25,11 +25,31 @@ const router = Router();
 // ── Helpers (shared with bookings.ts) ────────────────────────────────────────
 
 function normalizeDate(raw: string): string {
+  const value = raw.trim();
+  const lower = value.toLowerCase();
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
-  const dmySlash = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  const dmySlash = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (dmySlash) return `${dmySlash[3]}-${dmySlash[2].padStart(2, '0')}-${dmySlash[1].padStart(2, '0')}`;
-  const dmyDash = raw.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  const dmyDash = value.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
   if (dmyDash) return `${dmyDash[3]}-${dmyDash[2].padStart(2, '0')}-${dmyDash[1].padStart(2, '0')}`;
+
+  if (lower === 'today' || lower === 'tomorrow') {
+    const d = new Date();
+    if (lower === 'tomorrow') d.setDate(d.getDate() + 1);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  const parsed = new Date(value);
+  if (!Number.isNaN(parsed.getTime())) {
+    const y = parsed.getFullYear();
+    const m = String(parsed.getMonth() + 1).padStart(2, '0');
+    const day = String(parsed.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
   return raw;
 }
 
@@ -57,17 +77,32 @@ function normalizePhone(raw?: string): string {
   return trimmed.startsWith('+') ? `+${digits}` : digits;
 }
 
+const optionalNullableString = (max: number) => z.preprocess(
+  (v) => (v === null || v === undefined || v === '' ? undefined : v),
+  z.string().max(max).optional()
+);
+
+const optionalNullableUuid = z.preprocess(
+  (v) => (v === null || v === undefined || v === '' ? undefined : v),
+  z.string().uuid().optional()
+);
+
+const optionalNullableEmail = z.preprocess(
+  (v) => (v === null || v === undefined || v === '' ? undefined : v),
+  z.string().email().optional()
+);
+
 const BookSchema = z.object({
   title:           z.string().min(1).max(200),
   customer_name:   z.string().min(1).max(200),
-  phone:           z.string().max(50).optional(),
+  phone:           optionalNullableString(50),
   date:            z.string().transform(normalizeDate).pipe(z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD')),
   time:            z.string().transform(normalizeTime).pipe(z.string().regex(/^\d{2}:\d{2}$/, 'time must be HH:MM')),
-  location:        z.string().max(500).optional(),
+  location:        optionalNullableString(500),
   workspace_id:    z.string().uuid(),
-  agent_id:        z.string().uuid().optional(),
-  conversation_id: z.string().uuid().optional(),
-  email:           z.string().email().optional(),
+  agent_id:        optionalNullableUuid,
+  conversation_id: optionalNullableUuid,
+  email:           optionalNullableEmail,
 });
 
 // ── Validate that workspace+agent pair is publicly accessible ────────────────
@@ -89,7 +124,7 @@ async function resolvePublicAgent(
 
 // ── POST /api/public/chat ────────────────────────────────────────────────────
 router.post('/chat', async (req: Request, res: Response) => {
-  const { workspace_id, agent_id, message, conversationHistory = [], tools } = req.body;
+  const { workspace_id, agent_id, message, conversationHistory = [], tools, userData } = req.body;
 
   if (!workspace_id || !agent_id || !message?.trim()) {
     return res.status(400).json({ error: 'workspace_id, agent_id, and message are required' });
@@ -101,10 +136,18 @@ router.post('/chat', async (req: Request, res: Response) => {
   }
 
   const baseSystemPrompt = agentData.config?.systemPrompt || 'You are a helpful assistant.';
-  const toolInstruction = (tools && tools.length > 0)
-    ? '\n\nTOOL CALLING RULES: You have access to functions. When the customer provides enough details to complete a booking (name, date, time, location), you MUST immediately call the book_appointment function — do NOT write a text confirmation without calling it first. Only confirm the booking AFTER the function returns a SUCCESS result.'
+  const identityParts: string[] = [];
+  if (typeof userData?.name === 'string' && userData.name.trim()) identityParts.push(`name="${userData.name.trim()}"`);
+  if (typeof userData?.email === 'string' && userData.email.trim()) identityParts.push(`email="${userData.email.trim()}"`);
+  if (typeof userData?.phone === 'string' && userData.phone.trim()) identityParts.push(`phone="${normalizePhone(userData.phone)}"`);
+  if (typeof userData?.address === 'string' && userData.address.trim()) identityParts.push(`address="${userData.address.trim()}"`);
+  const identityInstruction = identityParts.length > 0
+    ? `\n\nUSER IDENTITY (from pre-chat form): ${identityParts.join(', ')}. Use these details when relevant.`
     : '';
-  const systemPrompt = baseSystemPrompt + toolInstruction;
+  const toolInstruction = (tools && tools.length > 0)
+    ? '\n\nTOOL CALLING RULES: You have access to functions. For booking, first collect name/date/time/location and get explicit user confirmation (e.g. "yes confirm" / "book it") before calling book_appointment. Do NOT claim booking success unless the tool result is SUCCESS.'
+    : '';
+  const systemPrompt = baseSystemPrompt + identityInstruction + toolInstruction;
 
   try {
     const aiResponse = await chatWithRetry(
@@ -277,9 +320,16 @@ router.post('/book', async (req: Request, res: Response) => {
 
     // Update conversation metadata if provided
     if (resolvedConversationId) {
+      const convUpdate: Record<string, any> = {
+        updated_at: new Date().toISOString(),
+      };
+      if (normalizedPhone) convUpdate.phone = normalizedPhone;
+      if (location) convUpdate.location = location;
+      if (customer_name) convUpdate.contact_name = customer_name;
+
       await supabase
         .from('inbox_conversations')
-        .update({ phone: normalizedPhone || null, location: location || null, contact_name: customer_name })
+        .update(convUpdate)
         .eq('id', resolvedConversationId)
         .eq('workspace_id', workspaceId);
     }

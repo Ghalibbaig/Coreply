@@ -26,14 +26,34 @@ const router = Router();
 
 /** Normalize date strings from AI: accepts YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY */
 function normalizeDate(raw: string): string {
+  const value = raw.trim();
+  const lower = value.toLowerCase();
   // Already correct format
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
   // DD/MM/YYYY or D/M/YYYY
-  const dmySlash = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  const dmySlash = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (dmySlash) return `${dmySlash[3]}-${dmySlash[2].padStart(2,'0')}-${dmySlash[1].padStart(2,'0')}`;
   // DD-MM-YYYY
-  const dmyDash = raw.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  const dmyDash = value.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
   if (dmyDash) return `${dmyDash[3]}-${dmyDash[2].padStart(2,'0')}-${dmyDash[1].padStart(2,'0')}`;
+
+  if (lower === 'today' || lower === 'tomorrow') {
+    const d = new Date();
+    if (lower === 'tomorrow') d.setDate(d.getDate() + 1);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  const parsed = new Date(value);
+  if (!Number.isNaN(parsed.getTime())) {
+    const y = parsed.getFullYear();
+    const m = String(parsed.getMonth() + 1).padStart(2, '0');
+    const day = String(parsed.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
   return raw;
 }
 
@@ -63,16 +83,31 @@ function normalizePhone(raw?: string): string {
   return trimmed.startsWith('+') ? `+${digits}` : digits;
 }
 
+const optionalNullableString = (max: number) => z.preprocess(
+  (v) => (v === null || v === undefined || v === '' ? undefined : v),
+  z.string().max(max).optional()
+);
+
+const optionalNullableUuid = z.preprocess(
+  (v) => (v === null || v === undefined || v === '' ? undefined : v),
+  z.string().uuid().optional()
+);
+
+const optionalNullableEmail = z.preprocess(
+  (v) => (v === null || v === undefined || v === '' ? undefined : v),
+  z.string().email().optional()
+);
+
 const BookSchema = z.object({
   title:         z.string().min(1).max(200),
   customer_name: z.string().min(1).max(200),
-  phone:         z.string().max(50).optional(),
+  phone:         optionalNullableString(50),
   date:          z.string().transform(normalizeDate).pipe(z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD')),
   time:          z.string().transform(normalizeTime).pipe(z.string().regex(/^\d{2}:\d{2}$/, 'time must be HH:MM')),
-  location:      z.string().max(500).optional(),
-  agent_id:      z.string().uuid().optional(),
-  conversation_id: z.string().uuid().optional(),
-  email:         z.string().email().optional(),
+  location:      optionalNullableString(500),
+  agent_id:      optionalNullableUuid,
+  conversation_id: optionalNullableUuid,
+  email:         optionalNullableEmail,
 });
 
 // ── POST /api/bookings/book ──────────────────────────────────────────────────
@@ -213,9 +248,16 @@ router.post('/book', verifyAuth, async (req: Request, res: Response) => {
 
     // ── Update conversation metadata if provided ────────────────────────────
     if (resolvedConversationId) {
+      const convUpdate: Record<string, any> = {
+        updated_at: new Date().toISOString(),
+      };
+      if (normalizedPhone) convUpdate.phone = normalizedPhone;
+      if (location) convUpdate.location = location;
+      if (customer_name) convUpdate.contact_name = customer_name;
+
       await supabase
         .from('inbox_conversations')
-        .update({ phone: normalizedPhone || null, location: location || null, contact_name: customer_name })
+        .update(convUpdate)
         .eq('id', resolvedConversationId)
         .eq('workspace_id', workspaceId);
     }

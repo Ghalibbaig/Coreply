@@ -29,36 +29,28 @@ export const supabase = createClient(
   }
 );
 
-// Intercept refresh errors globally to handle "Invalid Refresh Token"
-supabase.auth.onAuthStateChange((event, session) => {
-  if (event === 'SIGNED_OUT') {
-    // Session is already gone
-  } else if (event === 'TOKEN_REFRESHED') {
-    // Session refreshed successfully
-  } else if (event === 'USER_UPDATED' || event === 'SIGNED_IN') {
-    // Normal auth events
-  }
-});
-
-// Helper to check if refresh failed and clear local storage if needed.
-// This handles the "Invalid Refresh Token" error by forcing a logout.
-const checkSessionHealth = async () => {
-    try {
-        const { error } = await supabase.auth.getSession();
-        if (error && (error.message.includes('Refresh Token Not Found') || error.message.includes('Invalid Refresh Token'))) {
-            console.warn('[Supabase] Stale session detected, clearing storage...');
-            await supabase.auth.signOut();
-            localStorage.removeItem('supabase.auth.token'); // Fallback manual clear
-        }
-    } catch (e) {
-        // Silent catch
-    }
+export const isBrowserOnline = () => {
+    if (typeof navigator === 'undefined') return true;
+    return navigator.onLine;
 };
 
-// Run health check on load
-if (typeof window !== 'undefined') {
-    checkSessionHealth();
-}
+export const isLikelyNetworkError = (error: unknown) => {
+    const message = String((error as any)?.message || error || '').toLowerCase();
+    return (
+        message.includes('failed to fetch') ||
+        message.includes('networkerror') ||
+        message.includes('network request failed') ||
+        message.includes('internet disconnected') ||
+        message.includes('name_not_resolved') ||
+        message.includes('connection timeout') ||
+        message.includes('timeout')
+    );
+};
+
+export const isStaleRefreshTokenError = (error: unknown) => {
+    const message = String((error as any)?.message || error || '');
+    return message.includes('Refresh Token Not Found') || message.includes('Invalid Refresh Token');
+};
 
 export const isSupabaseConfigured = () => {
     return !!supabaseUrl && !!supabaseAnonKey;

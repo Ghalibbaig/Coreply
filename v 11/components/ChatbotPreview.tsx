@@ -64,6 +64,62 @@ const formatRelativeDate = (value: string) => {
     return new Date(value).toLocaleDateString();
 };
 
+const formatIsoDate = (d: Date) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+};
+
+const normalizeBookingDateInput = (raw?: string) => {
+    const value = (raw || '').trim();
+    if (!value) return '';
+    const lower = value.toLowerCase();
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+
+    const dmySlash = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (dmySlash) return `${dmySlash[3]}-${dmySlash[2].padStart(2, '0')}-${dmySlash[1].padStart(2, '0')}`;
+
+    const dmyDash = value.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+    if (dmyDash) return `${dmyDash[3]}-${dmyDash[2].padStart(2, '0')}-${dmyDash[1].padStart(2, '0')}`;
+
+    if (lower === 'today') return formatIsoDate(new Date());
+    if (lower === 'tomorrow') {
+        const d = new Date();
+        d.setDate(d.getDate() + 1);
+        return formatIsoDate(d);
+    }
+
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) {
+        return formatIsoDate(parsed);
+    }
+
+    return '';
+};
+
+const normalizeBookingTimeInput = (raw?: string) => {
+    const value = (raw || '').trim().replace(/[.,]$/, '');
+    if (!value) return '';
+
+    if (/^\d{2}:\d{2}$/.test(value)) return value;
+
+    const hm = value.match(/^(\d{1,2}):(\d{2})$/);
+    if (hm) return `${hm[1].padStart(2, '0')}:${hm[2]}`;
+
+    const ampm = value.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/i);
+    if (ampm) {
+        let h = parseInt(ampm[1], 10);
+        const m = ampm[2] || '00';
+        if (ampm[3].toLowerCase() === 'pm' && h < 12) h += 12;
+        if (ampm[3].toLowerCase() === 'am' && h === 12) h = 0;
+        return `${String(h).padStart(2, '0')}:${m}`;
+    }
+
+    return '';
+};
+
 const normalizePhone = (value: string) => {
     const trimmed = value.trim();
     if (!trimmed) return '';
@@ -72,11 +128,22 @@ const normalizePhone = (value: string) => {
     return trimmed.startsWith('+') ? `+${digits}` : digits;
 };
 
-const getConversationPreviewIdentity = (email: string, phone: string, name: string) => ({
+const getConversationPreviewIdentity = (email: string, phone: string, name: string, address?: string) => ({
     email: email && !email.includes('@preview.local') ? email : undefined,
     phone: normalizePhone(phone) || undefined,
     name: name.trim() || 'Guest',
+    address: (address || '').trim() || undefined,
 });
+
+const buildUserIdentityContext = (name?: string, email?: string, phone?: string, address?: string) => {
+    const chunks: string[] = [];
+    if (name?.trim()) chunks.push(`name="${name.trim()}"`);
+    if (email?.trim()) chunks.push(`email="${email.trim()}"`);
+    if (phone?.trim()) chunks.push(`phone="${normalizePhone(phone)}"`);
+    if (address?.trim()) chunks.push(`address="${address.trim()}"`);
+    if (chunks.length === 0) return '';
+    return `USER IDENTITY (from pre-chat form): ${chunks.join(', ')}.`;
+};
 
 const isRealEmail = (value: string) => value.includes('@') && !value.includes('@preview.local');
 
@@ -166,7 +233,7 @@ const SocialChannelPreview: React.FC<{ channel: string; viewMode: string; mode: 
                 <div className="bg-[#F0F0F0] px-2 py-2 flex items-center gap-2 shrink-0">
                     <div className="flex-1 bg-white rounded-full flex items-center px-4 py-2 gap-2 shadow-sm">
                         <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 text-gray-400 shrink-0"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm4.24 16L12 15.45 7.77 18l1.12-4.81-3.73-3.23 4.92-.42L12 5l1.92 4.53 4.92.42-3.73 3.23L16.23 18z"/></svg>
-                        <input value={input} onChange={e => setInput(e.target.value)} placeholder="Message" className="flex-1 text-[12px] outline-none bg-transparent text-gray-700" />
+                        <input id="whatsappMessageInput" name="message" autoComplete="off" aria-label="WhatsApp message input" value={input} onChange={e => setInput(e.target.value)} placeholder="Message" className="flex-1 text-[12px] outline-none bg-transparent text-gray-700" />
                         <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 text-gray-400 shrink-0"><path d="M21.99 4c0-1.1-.89-2-1.99-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14l4 4-.01-18z"/></svg>
                     </div>
                     <button className="w-10 h-10 rounded-full bg-[#25D366] flex items-center justify-center shadow-md">
@@ -216,7 +283,7 @@ const SocialChannelPreview: React.FC<{ channel: string; viewMode: string; mode: 
                         <svg viewBox="0 0 36 36" fill="white" className="w-5 h-5"><path d="M15 13.41L20.59 19 15 24.59 16.41 26l7-7-7-7z"/></svg>
                     </div>
                     <div className="flex-1 bg-gray-100 rounded-full flex items-center px-4 py-2">
-                        <input value={input} onChange={e => setInput(e.target.value)} placeholder="Aa" className="flex-1 text-[12px] outline-none bg-transparent" />
+                        <input id="facebookMessageInput" name="message" autoComplete="off" aria-label="Facebook message input" value={input} onChange={e => setInput(e.target.value)} placeholder="Aa" className="flex-1 text-[12px] outline-none bg-transparent" />
                     </div>
                     <div className="flex gap-2 text-blue-500">
                         <svg viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm4.24 16L12 15.45 7.77 18l1.12-4.81-3.73-3.23 4.92-.42L12 5l1.92 4.53 4.92.42-3.73 3.23L16.23 18z"/></svg>
@@ -270,7 +337,7 @@ const SocialChannelPreview: React.FC<{ channel: string; viewMode: string; mode: 
                 </div>
                 <div className="px-3 py-2.5 flex items-center gap-2 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-black shrink-0">
                     <div className="flex-1 rounded-full border border-gray-300 dark:border-gray-700 flex items-center px-4 py-2 gap-2">
-                        <input value={input} onChange={e => setInput(e.target.value)} placeholder="Message..." className="flex-1 text-[12px] outline-none bg-transparent text-gray-900 dark:text-white" />
+                        <input id="instagramMessageInput" name="message" autoComplete="off" aria-label="Instagram message input" value={input} onChange={e => setInput(e.target.value)} placeholder="Message..." className="flex-1 text-[12px] outline-none bg-transparent text-gray-900 dark:text-white" />
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-gray-400"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
                     </div>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-6 h-6 text-gray-500"><path d="M14.5 10c-.83 0-1.5-.67-1.5-1.5v-5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5v5c0 .83-.67 1.5-1.5 1.5z"/><path d="M20.5 10H19V8.5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/><path d="M9.5 14c.83 0 1.5.67 1.5 1.5v5c0 .83-.67 1.5-1.5 1.5S8 21.33 8 20.5v-5c0-.83.67-1.5 1.5-1.5z"/><path d="M3.5 14H5v1.5c0 .83-.67 1.5-1.5 1.5S2 16.33 2 15.5 2.67 14 3.5 14z"/><path d="M14 14.5c0-.83.67-1.5 1.5-1.5h5c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5h-5c-.83 0-1.5-.67-1.5-1.5z"/><path d="M15.5 19H14v1.5c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5-.67-1.5-1.5-1.5z"/><path d="M10 9.5C10 8.67 9.33 8 8.5 8h-5C2.67 8 2 8.67 2 9.5S2.67 11 3.5 11h5c.83 0 1.5-.67 1.5-1.5z"/><path d="M8.5 5H10V3.5C10 2.67 9.33 2 8.5 2S7 2.67 7 3.5 7.67 5 8.5 5z"/></svg>
@@ -319,7 +386,7 @@ const SocialChannelPreview: React.FC<{ channel: string; viewMode: string; mode: 
                 <div className="bg-white dark:bg-[#212121] border-t border-gray-200 dark:border-gray-700 px-2 py-2 flex items-center gap-2 shrink-0">
                     <button className="p-2 text-[#2AABEE]"><svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5"><path d="M21.99 4c0-1.1-.89-2-1.99-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14l4 4-.01-18z"/></svg></button>
                     <div className="flex-1 bg-gray-100 dark:bg-[#333] rounded-full flex items-center px-4 py-2.5">
-                        <input value={input} onChange={e => setInput(e.target.value)} placeholder="Message" className="flex-1 text-[12px] outline-none bg-transparent text-gray-800 dark:text-white" />
+                        <input id="telegramMessageInput" name="message" autoComplete="off" aria-label="Telegram message input" value={input} onChange={e => setInput(e.target.value)} placeholder="Message" className="flex-1 text-[12px] outline-none bg-transparent text-gray-800 dark:text-white" />
                         <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4 text-gray-400"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm4.24 16L12 15.45 7.77 18l1.12-4.81-3.73-3.23 4.92-.42L12 5l1.92 4.53 4.92.42-3.73 3.23L16.23 18z"/></svg>
                     </div>
                     <button className="w-9 h-9 rounded-full bg-[#2AABEE] flex items-center justify-center shadow-md">
@@ -393,7 +460,7 @@ const SocialChannelPreview: React.FC<{ channel: string; viewMode: string; mode: 
                     <div className="px-4 py-2.5 flex items-center gap-2 border-t border-white/10">
                         <img src={avatar} className="w-7 h-7 rounded-full object-cover shrink-0" alt="agent" />
                         <div className="flex-1 bg-[#333] rounded-full px-4 py-2 text-[11px] text-gray-400">
-                            <input value={input} onChange={e=>setInput(e.target.value)} placeholder="Add comment..." className="w-full bg-transparent outline-none text-white" />
+                            <input id="tiktokCommentInput" name="comment" autoComplete="off" aria-label="TikTok comment input" value={input} onChange={e=>setInput(e.target.value)} placeholder="Add comment..." className="w-full bg-transparent outline-none text-white" />
                         </div>
                         <span className="text-[18px] leading-none">{input ? '🔴' : '❤️'}</span>
                     </div>
@@ -593,7 +660,7 @@ const SocialChannelPreview: React.FC<{ channel: string; viewMode: string; mode: 
             </div>
             <div className="px-3 py-2.5 flex items-center gap-2 border-t border-gray-100 dark:border-white/5 bg-white dark:bg-[#0F1115] shrink-0">
                 <div className="flex-1 bg-gray-100 dark:bg-white/5 rounded-full flex items-center px-4 py-2.5">
-                    <input value={input} onChange={e => setInput(e.target.value)} placeholder="Message..." className="flex-1 text-[12px] outline-none bg-transparent text-gray-800 dark:text-white" />
+                    <input id="smsMessageInput" name="message" autoComplete="off" aria-label="SMS message input" value={input} onChange={e => setInput(e.target.value)} placeholder="Message..." className="flex-1 text-[12px] outline-none bg-transparent text-gray-800 dark:text-white" />
                 </div>
                 <button className="w-9 h-9 rounded-full flex items-center justify-center shadow-md" style={{ backgroundColor: config.headerColor }}>
                     <svg viewBox="0 0 24 24" fill="white" className="w-4 h-4"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/></svg>
@@ -650,9 +717,11 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     const [guestName, setGuestName] = useState('');
     const [guestEmail, setGuestEmail] = useState('');
     const [guestPhone, setGuestPhone] = useState('');
+    const [guestAddress, setGuestAddress] = useState('');
     const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
 
     const [historyList, setHistoryList] = useState<any[]>([]);
+    const [bookingList, setBookingList] = useState<any[]>([]);
     const [isLoadingHistory, setIsLoadingHistory] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const voiceTranscriptEndRef = useRef<HTMLDivElement>(null);
@@ -668,13 +737,20 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         const savedEmail = localStorage.getItem('coreply_last_email');
         const savedPhone = localStorage.getItem('coreply_last_phone');
         const savedName = localStorage.getItem('coreply_last_name');
+        const savedAddress = localStorage.getItem('coreply_last_address');
+        const savedConversationId = localStorage.getItem('coreply_last_conversation_id');
         const hasRealEmail = savedEmail && !savedEmail.includes('@preview.local');
+        if (savedConversationId) {
+            setActiveConversationId(savedConversationId);
+            activeConvIdRef.current = savedConversationId;
+        }
         if (savedName && (hasRealEmail || savedPhone)) {
             hasStartedRef.current = true;
             if (hasRealEmail) { setGuestEmail(savedEmail!); guestEmailRef.current = savedEmail!; }
             if (savedPhone) setGuestPhone(savedPhone);
+            if (savedAddress) setGuestAddress(savedAddress);
             setGuestName(savedName);
-            handleStartConversation(hasRealEmail ? savedEmail! : undefined, savedName);
+            handleStartConversation(hasRealEmail ? savedEmail! : undefined, savedName, savedAddress || undefined);
         } else if (!config.enablePreChat) {
             // No pre-chat form required — auto-start with a guest identity
             hasStartedRef.current = true;
@@ -693,10 +769,18 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
+    useEffect(() => {
+        if (activeConversationId) {
+            localStorage.setItem('coreply_last_conversation_id', activeConversationId);
+        } else {
+            localStorage.removeItem('coreply_last_conversation_id');
+        }
+    }, [activeConversationId]);
+
     const fetchHistory = async () => {
         const normalizedPhone = normalizePhone(guestPhone);
         const normalizedEmail = guestEmail.toLowerCase().trim();
-        if (!workspaceId || (!normalizedPhone && !normalizedEmail)) return;
+        if (!workspaceId || (!normalizedPhone && !normalizedEmail && !activeConversationId)) return;
         setIsLoadingHistory(true);
         try {
             let query = supabase
@@ -707,23 +791,125 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
 
             if (normalizedPhone) {
                 query = query.eq('phone', normalizedPhone);
-            } else {
+            } else if (normalizedEmail) {
                 query = query.eq('email', normalizedEmail);
+            } else if (activeConversationId) {
+                query = query.eq('id', activeConversationId);
             }
 
             const { data } = await query;
-            if (data) setHistoryList(data);
-        } catch (e) {} finally { setIsLoadingHistory(false); }
+
+            // If we only resolved one active conversation by id, expand to related history.
+            if ((!normalizedPhone && !normalizedEmail) && activeConversationId && data && data.length === 1) {
+                const conv = data[0] as any;
+                const convPhone = normalizePhone(conv.phone || '');
+                const convEmail = String(conv.email || '').toLowerCase().trim();
+
+                if (convPhone || convEmail) {
+                    let relatedQuery = supabase
+                        .from('inbox_conversations')
+                        .select('*, calendar_events(*)')
+                        .eq('workspace_id', workspaceId)
+                        .order('updated_at', { ascending: false });
+
+                    if (convPhone) relatedQuery = relatedQuery.eq('phone', convPhone);
+                    else relatedQuery = relatedQuery.eq('email', convEmail);
+
+                    const { data: relatedData } = await relatedQuery;
+                    if (relatedData) {
+                        setHistoryList(relatedData);
+                        return;
+                    }
+                }
+            }
+
+            if (data) {
+                setHistoryList(data);
+
+                // Bookings list should not rely only on nested relation; fetch directly as well.
+                const conversationIds = data.map((d: any) => d.id).filter(Boolean);
+                let bookingQuery = supabase
+                    .from('calendar_events')
+                    .select('*')
+                    .eq('workspace_id', workspaceId)
+                    .order('created_at', { ascending: false })
+                    .limit(50);
+
+                if (conversationIds.length > 0) {
+                    bookingQuery = bookingQuery.in('conversation_id', conversationIds);
+                } else if (normalizedPhone) {
+                    bookingQuery = bookingQuery.eq('customer_phone', normalizedPhone);
+                }
+
+                const { data: directBookings } = await bookingQuery;
+                setBookingList(directBookings || []);
+            }
+        } catch (e) {
+            console.error('[ChatbotPreview] fetchHistory error:', e);
+        } finally { setIsLoadingHistory(false); }
     };
 
     useEffect(() => {
-        if (activeTab === 'history' && (guestEmail || guestPhone)) fetchHistory();
-    }, [activeTab, guestEmail, guestPhone]);
+        if ((activeTab === 'history' || activeTab === 'bookings') && (guestEmail || guestPhone || activeConversationId)) fetchHistory();
+    }, [activeTab, guestEmail, guestPhone, activeConversationId]);
 
-    const systemPromptWithName = useMemo(() => {
-        if (!guestName) return config.systemPrompt;
-        return `${config.systemPrompt}\n\nUSER IDENTITY: Talking to "${guestName}". Mention their name naturally.`;
-    }, [config.systemPrompt, guestName]);
+    const systemPromptWithIdentity = useMemo(() => {
+        const identity = buildUserIdentityContext(guestName, guestEmail, guestPhone, guestAddress);
+        return identity ? `${config.systemPrompt}\n\n${identity}` : config.systemPrompt;
+    }, [config.systemPrompt, guestName, guestEmail, guestPhone, guestAddress]);
+
+    const loadConversationMessages = async (conversationId: string) => {
+        const { data: msgs, error } = await supabase
+            .from('inbox_messages')
+            .select('*')
+            .eq('conversation_id', conversationId)
+            .order('created_at', { ascending: true })
+            .limit(100);
+
+        if (error) throw error;
+        if (msgs) {
+            setMessages(msgs.map(m => ({
+                id: m.id,
+                role: m.role === 'user' ? 'user' : 'assistant',
+                text: m.content,
+                timestamp: new Date(m.created_at).getTime(),
+            })));
+        }
+    };
+
+    const openHistoryConversation = async (item: any) => {
+        try {
+            const convId = String(item?.id || '');
+            if (!convId) return;
+            setActiveConversationId(convId);
+            activeConvIdRef.current = convId;
+
+            if (item?.contact_name) setGuestName(String(item.contact_name));
+            if (item?.email) {
+                setGuestEmail(String(item.email));
+                guestEmailRef.current = String(item.email);
+                localStorage.setItem('coreply_last_email', String(item.email));
+            }
+            if (item?.phone) {
+                const normalized = normalizePhone(String(item.phone));
+                setGuestPhone(normalized);
+                localStorage.setItem('coreply_last_phone', normalized);
+            }
+            if (item?.location) {
+                const location = String(item.location);
+                setGuestAddress(location);
+                localStorage.setItem('coreply_last_address', location);
+            }
+            if (item?.contact_name) {
+                localStorage.setItem('coreply_last_name', String(item.contact_name));
+            }
+
+            await loadConversationMessages(convId);
+            setActiveTab('chat');
+        } catch (err) {
+            console.error('[ChatbotPreview] openHistoryConversation error:', err);
+        }
+    };
 
     const handleSaveMessage = async (role: 'user' | 'assistant', text: string) => {
         const msgId = safeUUID();
@@ -779,8 +965,13 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                 let currentConvId = activeConvIdRef.current;
                 const currentEmail = guestEmailRef.current;
                 const normalizedPhone = normalizePhone(String(phone || ''));
+                const fallbackPhone = normalizePhone(String(guestPhone || ''));
+                const resolvedPhone = normalizedPhone || fallbackPhone;
                 const bookingName = String(customer_name || guestName || 'Guest').trim() || 'Guest';
                 const bookingEmail = isRealEmail(currentEmail) ? currentEmail : '';
+                const normalizedDate = normalizeBookingDateInput(String(date || ''));
+                const normalizedTime = normalizeBookingTimeInput(String(time || ''));
+                const bookingTitle = String(title || 'Cleaning Appointment').trim() || 'Cleaning Appointment';
 
                 try {
                     if (!canPersist) {
@@ -788,9 +979,20 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                         continue;
                     }
 
-                    if (normalizedPhone) {
-                        setGuestPhone(normalizedPhone);
-                        localStorage.setItem('coreply_last_phone', normalizedPhone);
+                    if (!normalizedDate || !normalizedTime) {
+                        responses.push({
+                            id: call.id,
+                            name: call.name,
+                            response: {
+                                result: 'ERROR: Booking date/time format invalid. Please provide a clear date (YYYY-MM-DD or e.g. April 12) and time (HH:MM or 2 PM).',
+                            },
+                        });
+                        continue;
+                    }
+
+                    if (resolvedPhone) {
+                        setGuestPhone(resolvedPhone);
+                        localStorage.setItem('coreply_last_phone', resolvedPhone);
                     }
                     localStorage.setItem('coreply_last_name', bookingName);
 
@@ -798,7 +1000,8 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                         currentConvId = await ensureConversationExists(
                             bookingName,
                             bookingEmail || undefined,
-                            normalizedPhone || guestPhone,
+                            resolvedPhone || guestPhone,
+                            guestAddress || undefined,
                         );
                     }
 
@@ -818,11 +1021,11 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                         method: 'POST',
                         headers: bookHeaders,
                         body: JSON.stringify({
-                            title,
-                            date,
-                            time,
+                            title: bookingTitle,
+                            date: normalizedDate,
+                            time: normalizedTime,
                             location: location || null,
-                            phone: normalizedPhone,
+                            phone: resolvedPhone || null,
                             customer_name: bookingName,
                             workspace_id: workspaceId,
                             agent_id: agentId || null,
@@ -834,6 +1037,9 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                     if (bookRes.ok) {
                         const successBody = await bookRes.json().catch(() => ({}));
                         console.log('[BookingTool] SUCCESS:', successBody);
+                        if (activeTab === 'bookings' || activeTab === 'history') {
+                            void fetchHistory();
+                        }
                         responses.push({ id: call.id, name: call.name, response: { result: 'SUCCESS: Appointment booked.' } });
                     } else if (bookRes.status === 409) {
                         const body = await bookRes.json();
@@ -842,7 +1048,8 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                     } else {
                         const body = await bookRes.json().catch(() => ({}));
                         console.error('[BookingTool] ERROR:', bookRes.status, body);
-                        responses.push({ id: call.id, name: call.name, response: { result: `ERROR: ${body.error || 'Booking failed.'}` } });
+                        const details = body?.details ? ` ${JSON.stringify(body.details)}` : '';
+                        responses.push({ id: call.id, name: call.name, response: { result: `ERROR: ${body.error || 'Booking failed.'}${details}` } });
                     }
                 } catch (e) { 
                     console.error('[BookingTool] Exception:', e);
@@ -861,12 +1068,12 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     };
 
     const { connectionState, startChat, stopChat, resetConnection, isAssistantSpeaking, isMuted, toggleMute, callDuration, transcript, captions } = useLiveChat(
-        { ...config, systemPrompt: systemPromptWithName },
+        { ...config, systemPrompt: systemPromptWithIdentity },
         handleSaveMessage,
         messages,
         [bookingTool],
         handleToolCall,
-        { workspaceId, agentId }
+        { workspaceId, agentId, userData: { name: guestName, email: guestEmail, phone: guestPhone, address: guestAddress } }
     );
 
     useEffect(() => { if (messagesEndRef.current) messagesEndRef.current.scrollIntoView({ behavior: 'smooth' }); }, [messages, transcript, isTyping]);
@@ -948,7 +1155,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         void startChat();
     };
 
-    const ensureConversationExists = async (nameOverride?: string, emailOverride?: string, phoneOverride?: string) => {
+    const ensureConversationExists = async (nameOverride?: string, emailOverride?: string, phoneOverride?: string, addressOverride?: string) => {
         if (!workspaceId || !agentId) {
             return null;
         }
@@ -961,6 +1168,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
             emailOverride ?? guestEmailRef.current,
             phoneOverride ?? guestPhone,
             nameOverride ?? guestName,
+            addressOverride ?? guestAddress,
         );
 
         let existingConv: { id: string } | null = null;
@@ -979,6 +1187,13 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         }
 
         if (existingConv?.id) {
+            await supabase.from('inbox_conversations').update({
+                contact_name: identity.name,
+                ...(identity.phone ? { phone: identity.phone } : {}),
+                ...(identity.email ? { email: identity.email } : {}),
+                ...(identity.address ? { location: identity.address } : {}),
+                updated_at: new Date().toISOString(),
+            }).eq('id', existingConv.id);
             setActiveConversationId(existingConv.id);
             activeConvIdRef.current = existingConv.id;
             return existingConv.id;
@@ -995,11 +1210,17 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
 
         if (identity.email) convInsert.email = identity.email;
         if (identity.phone) convInsert.phone = identity.phone;
+        if (identity.address) convInsert.location = identity.address;
 
         const { data, error } = await supabase.from('inbox_conversations').insert(convInsert).select().single();
         if (error) {
-            // Race-safe fallback for unique phone/channel collisions.
-            if ((error as any).code === '23505') {
+            // Race-safe fallback for duplicate/conflict conversation creation.
+            const errCode = String((error as any)?.code || '');
+            const errStatus = Number((error as any)?.status || 0);
+            const errMsg = String((error as any)?.message || '').toLowerCase();
+            const isConflict = errCode === '23505' || errStatus === 409 || errMsg.includes('duplicate') || errMsg.includes('conflict');
+
+            if (isConflict) {
                 let fallbackConv: { id: string } | null = null;
                 if (identity.phone) {
                     const { data: byPhone } = await supabase.from('inbox_conversations').select('id')
@@ -1012,6 +1233,12 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                         .eq('workspace_id', workspaceId).eq('email', identity.email).eq('channel', 'web')
                         .order('updated_at', { ascending: false }).limit(1).maybeSingle();
                     fallbackConv = byEmail;
+                }
+                if (!fallbackConv) {
+                    const { data: byName } = await supabase.from('inbox_conversations').select('id')
+                        .eq('workspace_id', workspaceId).eq('contact_name', identity.name).eq('channel', 'web')
+                        .order('updated_at', { ascending: false }).limit(1).maybeSingle();
+                    fallbackConv = byName;
                 }
                 if (fallbackConv?.id) {
                     setActiveConversationId(fallbackConv.id);
@@ -1027,10 +1254,11 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         return data.id;
     };
 
-    const handleStartConversation = async (emailOverride?: string, nameOverride?: string) => {
+    const handleStartConversation = async (emailOverride?: string, nameOverride?: string, addressOverride?: string) => {
         const ts = Date.now();
         const email = (emailOverride || guestEmail || `guest_${ts}@preview.local`).toLowerCase().trim();
         const name = (nameOverride || guestName || 'Guest').trim();
+        const address = (addressOverride || guestAddress || '').trim();
         const canPersist = Boolean(workspaceId && agentId);
         const { data: { session } } = await supabase.auth.getSession();
         const canManageContacts = Boolean(session?.user);
@@ -1046,9 +1274,13 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                 localStorage.setItem('coreply_last_phone', phone);
                 if (!hasRealEmail) localStorage.setItem('coreply_last_name', name);
             }
+            if (address) {
+                localStorage.setItem('coreply_last_address', address);
+            }
             guestEmailRef.current = email;
             setGuestEmail(email);
             setGuestName(name);
+            setGuestAddress(address);
 
             if (!canPersist) {
                 setActiveConversationId(null);
@@ -1065,6 +1297,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                 };
                 if (hasRealEmail) contactPayload.email = email;
                 if (phone) contactPayload.phone = phone;
+                if (address) contactPayload.location = address;
 
                 // Try to find an existing contact by phone (preferred) or email
                 let existingContactId: string | null = null;
@@ -1110,6 +1343,14 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
             }
 
             if (existingConv) {
+                await supabase.from('inbox_conversations').update({
+                    contact_name: name,
+                    ...(phone ? { phone } : {}),
+                    ...(hasRealEmail ? { email } : {}),
+                    ...(address ? { location: address } : {}),
+                    updated_at: new Date().toISOString(),
+                }).eq('id', existingConv.id);
+
                 setActiveConversationId(existingConv.id);
                 activeConvIdRef.current = existingConv.id;
                 const { data: oldMsgs } = await supabase.from('inbox_messages').select('*').eq('conversation_id', existingConv.id).order('created_at', { ascending: true }).limit(20);
@@ -1163,7 +1404,13 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                     workspace_id: workspaceId,
                     agent_id: agentId,
                     message: userTxt,
-                    conversationHistory: messages.slice(-10).map((m) => ({
+                    userData: {
+                        name: guestName || null,
+                        email: guestEmail || null,
+                        phone: normalizePhone(guestPhone) || null,
+                        address: guestAddress || null,
+                    },
+                    conversationHistory: messages.slice(-20).map((m) => ({
                         role: m.role === 'user' ? 'user' : 'assistant',
                         content: m.text,
                     })),
@@ -1179,14 +1426,36 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
             if (data.tool_calls && data.tool_calls.length > 0) {
                 const toolResponses = await handleToolCall(data.tool_calls);
                 const toolResultMsg = toolResponses.map((r: any) => `[Tool: ${r.name}] ${r.response.result}`).join('\n');
+
+                const hasToolFailure = toolResponses.some((r: any) => {
+                    const result = String(r?.response?.result || '');
+                    return result.startsWith('ERROR:') || result.startsWith('CONFLICT:');
+                });
+
+                if (hasToolFailure) {
+                    const firstFailure = toolResponses.find((r: any) => {
+                        const result = String(r?.response?.result || '');
+                        return result.startsWith('ERROR:') || result.startsWith('CONFLICT:');
+                    });
+                    const failureText = String(firstFailure?.response?.result || 'ERROR: Booking failed.');
+                    await handleSaveMessage('assistant', failureText.replace(/^ERROR:\s*/, '').replace(/^CONFLICT:\s*/, ''));
+                    return;
+                }
+
                 const finalRes = await fetch(chatEndpoint, {
                     method: 'POST',
                     headers: chatHeaders,
                     body: JSON.stringify({
                         workspace_id: workspaceId,
                         agent_id: agentId,
-                        message: `Tool execution results: ${toolResultMsg}. Now give the user a friendly confirmation message.`,
-                        conversationHistory: messages.slice(-10).map((m) => ({
+                        message: `Tool execution results: ${toolResultMsg}. Provide a friendly summary and ask if they need anything else.`,
+                        userData: {
+                            name: guestName || null,
+                            email: guestEmail || null,
+                            phone: normalizePhone(guestPhone) || null,
+                            address: guestAddress || null,
+                        },
+                        conversationHistory: messages.slice(-20).map((m) => ({
                             role: m.role === 'user' ? 'user' : 'assistant',
                             content: m.text,
                         })),
@@ -1225,9 +1494,12 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         localStorage.removeItem('coreply_last_email');
         localStorage.removeItem('coreply_last_name');
         localStorage.removeItem('coreply_last_phone');
+        localStorage.removeItem('coreply_last_address');
+        localStorage.removeItem('coreply_last_conversation_id');
         setGuestEmail('');
         setGuestName('');
         setGuestPhone('');
+        setGuestAddress('');
         guestEmailRef.current = '';
     };
 
@@ -1367,23 +1639,29 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                             {config.requireName && (
                                 <div>
                                     <label htmlFor="guestName" className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Full Name</label>
-                                    <input id="guestName" name="name" value={guestName} onChange={e => setGuestName(e.target.value)} className="w-full bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-2xl p-4 text-sm font-bold outline-none dark:text-white" placeholder="John Doe" />
+                                    <input id="guestName" name="name" autoComplete="name" value={guestName} onChange={e => setGuestName(e.target.value)} className="w-full bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-2xl p-4 text-sm font-bold outline-none dark:text-white" placeholder="John Doe" />
                                 </div>
                             )}
                             {config.requireEmail && (
                                 <div>
                                     <label htmlFor="guestEmail" className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Email Address</label>
-                                    <input id="guestEmail" name="email" type="email" value={guestEmail} onChange={e => setGuestEmail(e.target.value)} className="w-full bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-2xl p-4 text-sm font-bold outline-none dark:text-white" placeholder="john@example.com" />
+                                    <input id="guestEmail" name="email" type="email" autoComplete="email" value={guestEmail} onChange={e => setGuestEmail(e.target.value)} className="w-full bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-2xl p-4 text-sm font-bold outline-none dark:text-white" placeholder="john@example.com" />
                                 </div>
                             )}
                             {config.requirePhone && (
                                 <div>
                                     <label htmlFor="guestPhone" className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Phone Number</label>
-                                    <input id="guestPhone" name="phone" type="tel" value={guestPhone} onChange={e => setGuestPhone(e.target.value)} className="w-full bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-2xl p-4 text-sm font-bold outline-none dark:text-white" placeholder="+1 234 567 8900" />
+                                    <input id="guestPhone" name="phone" type="tel" autoComplete="tel" value={guestPhone} onChange={e => setGuestPhone(e.target.value)} className="w-full bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-2xl p-4 text-sm font-bold outline-none dark:text-white" placeholder="+1 234 567 8900" />
+                                </div>
+                            )}
+                            {config.requireAddress && (
+                                <div>
+                                    <label htmlFor="guestAddress" className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Address</label>
+                                    <input id="guestAddress" name="address" type="text" autoComplete="street-address" value={guestAddress} onChange={e => setGuestAddress(e.target.value)} className="w-full bg-white dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-2xl p-4 text-sm font-bold outline-none dark:text-white" placeholder="123 Main St, City" />
                                 </div>
                             )}
                         </div>
-                        <button disabled={(config.requireName && !guestName) || (config.requireEmail && !guestEmail) || (config.requirePhone && !guestPhone) || isTyping} onClick={() => handleStartConversation()} className="mt-auto w-full bg-indigo-600 text-white font-black py-4 rounded-2xl uppercase text-[10px] tracking-[0.2em] shadow-xl active:scale-95 disabled:opacity-50 transition-all flex items-center justify-center gap-2" style={{ backgroundColor: config.headerColor }}>{isTyping && <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>}Start Conversation</button>
+                        <button disabled={(config.requireName && !guestName) || (config.requireEmail && !guestEmail) || (config.requirePhone && !guestPhone) || (config.requireAddress && !guestAddress) || isTyping} onClick={() => handleStartConversation()} className="mt-auto w-full bg-indigo-600 text-white font-black py-4 rounded-2xl uppercase text-[10px] tracking-[0.2em] shadow-xl active:scale-95 disabled:opacity-50 transition-all flex items-center justify-center gap-2" style={{ backgroundColor: config.headerColor }}>{isTyping && <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>}Start Conversation</button>
                     </div>
                 ) : (
                     activeTab === 'chat' ? (
@@ -1432,7 +1710,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                 >
                                     <PaperclipIcon className="w-4 h-4" />
                                 </button>
-                                <input value={inputValue} onChange={e => setInputValue(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSendText()} placeholder="Type here..." className={textInputClass} />
+                                <input id="widgetMessageInput" name="message" autoComplete="off" aria-label="Chat message input" value={inputValue} onChange={e => setInputValue(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSendText()} placeholder="Type here..." className={textInputClass} />
                                 <button onClick={() => handleSendText()} disabled={!inputValue.trim() || isTyping} className={`min-w-[44px] min-h-[44px] w-12 h-12 sm:w-10 sm:h-10 text-white flex items-center justify-center disabled:opacity-50 ${isJotformTheme ? 'rounded-2xl shadow-lg' : 'rounded-xl bg-indigo-600'}`} style={{ backgroundColor: config.headerColor }}><SendIcon className="w-4 h-4" /></button>
                             </div>
                         </>
@@ -1440,7 +1718,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                         <div className={voicePanelClass}>
                             {connectionState === 'active' ? (
                                 <div className="flex-1 flex flex-col h-full overflow-hidden">
-                                    <div className={activeVoiceHeaderClass}>
+                                    {!isCCEnabled && <div className={activeVoiceHeaderClass}>
                                             <span className={`text-sm font-semibold ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-300'}`}>{isAssistantSpeaking ? 'Talking' : 'Listening'}</span>
                                             <div className="flex items-center gap-1.5">
                                                 <div className={`w-2 h-2 rounded-full ${isJotformTheme ? 'bg-[#d9c8ff]' : 'bg-indigo-300'} animate-bounce`}></div>
@@ -1448,11 +1726,11 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                                 <div className={`w-2 h-2 rounded-full ${isJotformTheme ? 'bg-[#b29aff]' : 'bg-indigo-500'} animate-bounce`} style={{ animationDelay: '240ms' }}></div>
                                             </div>
                                             <span className={`text-xl font-mono font-black tracking-widest ${isJotformTheme ? 'text-[#7b3416]' : 'text-indigo-600'}`}>{formatDuration(callDuration)}</span>
-                                    </div>
-                                    <div className={activeVoiceBodyClass}>
+                                    </div>}
+                                    <div className={`${activeVoiceBodyClass} ${isCCEnabled ? 'px-0 pb-0 pt-0' : ''}`}>
                                         {isCCEnabled ? (
-                                            <div className={`${voiceTranscriptPanelClass} ${isMinimalLayout ? 'mx-0 mb-0 rounded-[22px] px-3 py-4' : ''}`}>
-                                                <div className={`mb-4 text-[10px] font-black uppercase tracking-[0.22em] ${isJotformTheme ? 'text-[#b08f80]' : 'text-gray-400'}`}>Live Transcript</div>
+                                            <div className={`${voiceTranscriptPanelClass} h-full mx-0 mb-0 rounded-none border-0 px-3 py-3`}>
+                                                <div className={`mb-2 text-[10px] font-black uppercase tracking-[0.22em] ${isJotformTheme ? 'text-[#b08f80]' : 'text-gray-400'}`}>Live Transcript</div>
                                                 <div className="space-y-3">
                                                     {liveVoiceTranscript.length === 0 ? (
                                                         <div className={`text-sm font-medium ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-400'}`}>Closed captions will appear here as the conversation happens.</div>
@@ -1548,20 +1826,20 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                             {isLoadingHistory ? (<div className="text-center py-10"><div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto"></div></div>) : (
                                 <div className="space-y-3">
                                     {historyList.map((item, idx) => (
-                                        <div key={idx} className={historyCardClass}>
+                                        <button key={item.id || idx} className={`${historyCardClass} w-full text-left`} onClick={() => openHistoryConversation(item)}>
                                             <div className="flex justify-between items-start gap-3 mb-2">
                                                 <div className="flex items-center gap-3 min-w-0">
                                                     <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${isJotformTheme ? 'bg-[#f3e4db] text-[#7b3416]' : 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600'}`}>
                                                         <MessageSquareIcon className="w-4 h-4" />
                                                     </div>
                                                     <div className="min-w-0">
-                                                        <h4 className={`truncate transition-colors ${isJotformTheme ? 'text-sm font-black text-[#7b3416]' : 'text-xs font-bold text-gray-900 dark:text-white uppercase tracking-tight group-hover:text-indigo-600'}`}>Session #{idx+1}</h4>
+                                                        <h4 className={`truncate transition-colors ${isJotformTheme ? 'text-sm font-black text-[#7b3416]' : 'text-xs font-bold text-gray-900 dark:text-white uppercase tracking-tight group-hover:text-indigo-600'}`}>{item.contact_name || `Session #${idx+1}`}</h4>
                                                         <p className={`mt-1 truncate ${isJotformTheme ? 'text-[11px] text-[#8b5938]' : 'text-[10px] text-gray-500'}`}>{item.last_message_preview || 'No preview available yet.'}</p>
                                                     </div>
                                                 </div>
                                                 <span className={`whitespace-nowrap text-[10px] font-medium ${isJotformTheme ? 'text-[#b08f80]' : 'text-gray-400'}`}>{formatRelativeDate(item.updated_at)}</span>
                                             </div>
-                                        </div>
+                                        </button>
                                     ))}
                                 </div>
                             )}
@@ -1572,7 +1850,9 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                             {isLoadingHistory ? (
                                 <div className="text-center py-10"><div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto"></div></div>
                             ) : (() => {
-                                const allBookings = historyList.flatMap((s: any) => (s.calendar_events || []).map((ev: any) => ({ ...ev, sessionId: s.id })));
+                                const allBookings = bookingList.length > 0
+                                    ? bookingList
+                                    : historyList.flatMap((s: any) => (s.calendar_events || []).map((ev: any) => ({ ...ev, sessionId: s.id })));
                                 if (allBookings.length === 0) return (
                                     <div className="text-center py-12">
                                         <CalendarIcon className="w-10 h-10 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
@@ -1611,8 +1891,8 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                 <div className={`h-16 flex items-center justify-around relative ${isJotformTheme ? 'after:absolute after:left-8 after:right-8 after:top-0 after:h-px after:bg-[#e5d4ca]' : ''}`}>
                     {config.enableChat !== false && <button onClick={() => setActiveTab('chat')} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'chat' ? navActiveClass : navInactiveClass}`}><MessageSquareIcon className="w-5 h-5" /><span className={`text-[9px] font-black ${isJotformTheme ? '' : 'uppercase'}`}>Chat</span></button>}
                     {config.enableVoice !== false && <button onClick={() => setActiveTab('voice')} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'voice' ? navActiveClass : navInactiveClass}`}><VoiceBarIcon className="w-5 h-5" /><span className={`text-[9px] font-black ${isJotformTheme ? '' : 'uppercase'}`}>Voice</span></button>}
-                    <button onClick={() => { setActiveTab('bookings'); if (guestEmail || guestPhone) fetchHistory(); }} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'bookings' ? navActiveClass : navInactiveClass}`}><CalendarIcon className="w-5 h-5" /><span className={`text-[9px] font-black ${isJotformTheme ? '' : 'uppercase'}`}>Bookings</span></button>
-                    {config.enableHistory !== false && <button onClick={() => { setActiveTab('history'); if (guestEmail || guestPhone) fetchHistory(); }} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'history' ? navActiveClass : navInactiveClass}`}><ClockIcon className="w-5 h-5" /><span className={`text-[9px] font-black ${isJotformTheme ? '' : 'uppercase'}`}>History</span></button>}
+                    <button onClick={() => { setActiveTab('bookings'); if (guestEmail || guestPhone || activeConversationId) fetchHistory(); }} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'bookings' ? navActiveClass : navInactiveClass}`}><CalendarIcon className="w-5 h-5" /><span className={`text-[9px] font-black ${isJotformTheme ? '' : 'uppercase'}`}>Bookings</span></button>
+                    {config.enableHistory !== false && <button onClick={() => { setActiveTab('history'); if (guestEmail || guestPhone || activeConversationId) fetchHistory(); }} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'history' ? navActiveClass : navInactiveClass}`}><ClockIcon className="w-5 h-5" /><span className={`text-[9px] font-black ${isJotformTheme ? '' : 'uppercase'}`}>History</span></button>}
                 </div>
                 <p className={`text-center pb-2 opacity-70 ${isJotformTheme ? 'text-[10px] font-medium text-[#b08f80]' : 'text-[8px] font-black text-gray-400 uppercase tracking-widest opacity-50'}`}>Powered by coreply.my</p>
             </div>

@@ -1,7 +1,7 @@
 
 import React, { createContext, useState, useContext, ReactNode, useEffect, useCallback } from 'react';
 import { Contact, AutomationRule } from '../types';
-import { supabase } from '../lib/supabase';
+import { supabase, isBrowserOnline } from '../lib/supabase';
 
 export interface CalendarEvent {
     id: string;
@@ -199,12 +199,37 @@ export const WorkspaceDataProvider: React.FC<{ children: ReactNode; workspaceId:
 
     useEffect(() => {
         if (!workspaceId) return;
-        const channel = supabase.channel(`ws-realtime-${workspaceId}`)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_events', filter: `workspace_id=eq.${workspaceId}` }, () => fetchData())
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'inbox_conversations', filter: `workspace_id=eq.${workspaceId}` }, () => fetchData())
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'contacts', filter: `workspace_id=eq.${workspaceId}` }, () => fetchData())
-            .subscribe();
-        return () => { supabase.removeChannel(channel); };
+
+        let channel: ReturnType<typeof supabase.channel> | null = null;
+
+        const subscribeRealtime = () => {
+            if (!isBrowserOnline() || channel) return;
+            channel = supabase.channel(`ws-realtime-${workspaceId}`)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_events', filter: `workspace_id=eq.${workspaceId}` }, () => fetchData())
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'inbox_conversations', filter: `workspace_id=eq.${workspaceId}` }, () => fetchData())
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'contacts', filter: `workspace_id=eq.${workspaceId}` }, () => fetchData())
+                .subscribe();
+        };
+
+        const unsubscribeRealtime = () => {
+            if (channel) {
+                supabase.removeChannel(channel);
+                channel = null;
+            }
+        };
+
+        const handleOnline = () => subscribeRealtime();
+        const handleOffline = () => unsubscribeRealtime();
+
+        subscribeRealtime();
+        window.addEventListener('online', handleOnline);
+        window.addEventListener('offline', handleOffline);
+
+        return () => {
+            window.removeEventListener('online', handleOnline);
+            window.removeEventListener('offline', handleOffline);
+            unsubscribeRealtime();
+        };
     }, [workspaceId, fetchData]);
 
     useEffect(() => {

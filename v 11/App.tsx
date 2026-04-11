@@ -2,7 +2,7 @@
 import React, { useState, useEffect, Suspense, lazy, useRef } from 'react';
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { User } from './types';
-import { supabase } from './lib/supabase';
+import { supabase, isBrowserOnline, isLikelyNetworkError, isStaleRefreshTokenError } from './lib/supabase';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ErrorBoundary from './components/ErrorBoundary';
 import LoadingSpinner from './components/LoadingSpinner';
@@ -45,6 +45,14 @@ const AppInner: React.FC = () => {
     const [isLoading, setIsLoading] = useState(true);
     const [loadingMessage, setLoadingMessage] = useState('Initializing CoReply Studio...');
     const [connectionError, setConnectionError] = useState<string | null>(null);
+    const authInitInFlightRef = useRef(false);
+    const authRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const authRetryAttemptRef = useRef(0);
+    const currentUserRef = useRef<User | null>(null);
+
+    useEffect(() => {
+        currentUserRef.current = currentUser;
+    }, [currentUser]);
 
     // Sync appState → URL
     const setAppState = (next: 'landing' | 'auth' | 'billing' | 'dashboard') => {
@@ -107,36 +115,103 @@ const AppInner: React.FC = () => {
             setLoadingMessage('Verifying secure link...');
         }
 
+        const clearRetryTimer = () => {
+            if (authRetryTimerRef.current) {
+                clearTimeout(authRetryTimerRef.current);
+                authRetryTimerRef.current = null;
+            }
+        };
+
+        const scheduleRetry = (reason: string) => {
+            clearRetryTimer();
+            const maxRetries = 2;
+            if (authRetryAttemptRef.current >= maxRetries) {
+                setConnectionError(
+                    `Supabase is unreachable. This usually happens if the project is paused, DNS is unstable, or your internet is offline. (Error: ${reason})`
+                );
+                setIsLoading(false);
+                return;
+            }
+
+            const delay = 1000 * Math.pow(2, authRetryAttemptRef.current);
+            authRetryAttemptRef.current += 1;
+            setLoadingMessage('Reconnecting to workspace...');
+            authRetryTimerRef.current = setTimeout(() => {
+                void initAuth();
+            }, delay);
+        };
+
         const initAuth = async () => {
+            if (authInitInFlightRef.current) return;
+
+            if (!isBrowserOnline()) {
+                setConnectionError('No internet connection. Reconnect to continue.');
+                setIsLoading(false);
+                return;
+            }
+
+            authInitInFlightRef.current = true;
             try {
                 const { data: { session }, error } = await Promise.race([
                     supabase.auth.getSession(),
-                    new Promise<any>((_, reject) => setTimeout(() => reject(new Error("Connection timeout")), 5000))
+                    new Promise<any>((_, reject) => setTimeout(() => reject(new Error("Connection timeout")), 8000))
                 ]).catch(e => {
                     console.error("Session fetch failed:", e);
                     throw new Error(e.message || "SERVER_UNREACHABLE");
                 });
                 
-                if (error) throw error;
+                if (error) {
+                    if (isStaleRefreshTokenError(error)) {
+                        await supabase.auth.signOut();
+                        localStorage.removeItem('supabase.auth.token');
+                        setIsLoading(false);
+                        return;
+                    }
+                    throw error;
+                }
 
                 if (session?.user) {
+                    authRetryAttemptRef.current = 0;
+                    setConnectionError(null);
                     await fetchUserProfile(session.user.id, session.user.email || '');
                 } else {
+                    authRetryAttemptRef.current = 0;
+                    setConnectionError(null);
                     setIsLoading(false);
                 }
             } catch (err: any) {
                 console.error("Auth Initialization Error:", err);
                 const msg = err.message || String(err);
-                if (msg.includes('fetch') || msg === "SERVER_UNREACHABLE" || msg.includes('timeout')) {
-                    setConnectionError(
-                        `Supabase is unreachable. This usually happens if the project is paused or the API keys are invalid. (Error: ${msg})`
-                    );
+                if (isLikelyNetworkError(err) || msg === "SERVER_UNREACHABLE") {
+                    scheduleRetry(msg);
+                } else {
+                    setConnectionError(`Authentication initialization failed. (Error: ${msg})`);
+                    setIsLoading(false);
                 }
+            } finally {
+                authInitInFlightRef.current = false;
+            }
+        };
+
+        void initAuth();
+
+        const handleOnline = () => {
+            setConnectionError(null);
+            setIsLoading(true);
+            authRetryAttemptRef.current = 0;
+            void initAuth();
+        };
+
+        const handleOffline = () => {
+            clearRetryTimer();
+            if (!currentUserRef.current) {
+                setConnectionError('No internet connection. Reconnect to continue.');
                 setIsLoading(false);
             }
         };
 
-        initAuth();
+        window.addEventListener('online', handleOnline);
+        window.addEventListener('offline', handleOffline);
 
         const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
             if (event === 'PASSWORD_RECOVERY') {
@@ -153,7 +228,12 @@ const AppInner: React.FC = () => {
             }
         });
 
-        return () => subscription.unsubscribe();
+        return () => {
+            clearRetryTimer();
+            window.removeEventListener('online', handleOnline);
+            window.removeEventListener('offline', handleOffline);
+            subscription.unsubscribe();
+        };
     }, []);
 
     const fetchUserProfile = async (userId: string, email: string) => {
