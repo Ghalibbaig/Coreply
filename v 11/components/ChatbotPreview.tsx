@@ -1155,13 +1155,45 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         void startChat();
     };
 
+    const resolvePinnedConversationId = async (identity?: { phone?: string; email?: string }) => {
+        if (!workspaceId) return null;
+
+        const storedId = localStorage.getItem('coreply_last_conversation_id');
+        const candidates = Array.from(new Set([activeConvIdRef.current, storedId].filter(Boolean) as string[]));
+        const normalizedIdentityPhone = normalizePhone(identity?.phone || '');
+        const normalizedIdentityEmail = String(identity?.email || '').toLowerCase().trim();
+
+        for (const candidateId of candidates) {
+            const { data: conv } = await supabase
+                .from('inbox_conversations')
+                .select('id, phone, email')
+                .eq('id', candidateId)
+                .eq('workspace_id', workspaceId)
+                .maybeSingle();
+
+            if (!conv?.id) continue;
+
+            const convPhone = normalizePhone(String(conv.phone || ''));
+            const convEmail = String(conv.email || '').toLowerCase().trim();
+            const identityMatches =
+                (!normalizedIdentityPhone && !normalizedIdentityEmail)
+                || (normalizedIdentityPhone && convPhone === normalizedIdentityPhone)
+                || (normalizedIdentityEmail && convEmail === normalizedIdentityEmail);
+
+            if (!identityMatches) continue;
+
+            setActiveConversationId(conv.id);
+            activeConvIdRef.current = conv.id;
+            localStorage.setItem('coreply_last_conversation_id', conv.id);
+            return conv.id;
+        }
+
+        return null;
+    };
+
     const ensureConversationExists = async (nameOverride?: string, emailOverride?: string, phoneOverride?: string, addressOverride?: string) => {
         if (!workspaceId || !agentId) {
             return null;
-        }
-
-        if (activeConvIdRef.current) {
-            return activeConvIdRef.current;
         }
 
         const identity = getConversationPreviewIdentity(
@@ -1170,6 +1202,18 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
             nameOverride ?? guestName,
             addressOverride ?? guestAddress,
         );
+
+        const pinnedId = await resolvePinnedConversationId({ phone: identity.phone, email: identity.email });
+        if (pinnedId) {
+            await supabase.from('inbox_conversations').update({
+                contact_name: identity.name,
+                ...(identity.phone ? { phone: identity.phone } : {}),
+                ...(identity.email ? { email: identity.email } : {}),
+                ...(identity.address ? { location: identity.address } : {}),
+                updated_at: new Date().toISOString(),
+            }).eq('id', pinnedId);
+            return pinnedId;
+        }
 
         let existingConv: { id: string } | null = null;
         if (identity.phone) {
@@ -1331,11 +1375,20 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
 
             // Look for existing conversation — phone first (most reliable for return visitors)
             let existingConv: any = null;
+            const pinnedId = await resolvePinnedConversationId({ phone, email: hasRealEmail ? email : undefined });
+            if (pinnedId) {
+                const { data } = await supabase.from('inbox_conversations').select('*')
+                    .eq('id', pinnedId)
+                    .eq('workspace_id', workspaceId)
+                    .maybeSingle();
+                existingConv = data;
+            }
+
             if (phone) {
                 const { data } = await supabase.from('inbox_conversations').select('*')
                     .eq('workspace_id', workspaceId).eq('phone', phone)
                     .order('updated_at', { ascending: false }).limit(1).maybeSingle();
-                existingConv = data;
+                existingConv = existingConv || data;
             }
             if (!existingConv && hasRealEmail) {
                 const { data } = await supabase.from('inbox_conversations').select('*')
