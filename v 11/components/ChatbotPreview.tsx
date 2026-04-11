@@ -750,7 +750,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
             if (savedPhone) setGuestPhone(savedPhone);
             if (savedAddress) setGuestAddress(savedAddress);
             setGuestName(savedName);
-            handleStartConversation(hasRealEmail ? savedEmail! : undefined, savedName, savedAddress || undefined);
+            handleStartConversation(hasRealEmail ? savedEmail! : undefined, savedName, savedAddress || undefined, savedPhone || undefined);
         } else if (!config.enablePreChat) {
             // No pre-chat form required — auto-start with a guest identity
             hasStartedRef.current = true;
@@ -1254,16 +1254,17 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         return data.id;
     };
 
-    const handleStartConversation = async (emailOverride?: string, nameOverride?: string, addressOverride?: string) => {
+    const handleStartConversation = async (emailOverride?: string, nameOverride?: string, addressOverride?: string, phoneOverride?: string) => {
         const ts = Date.now();
         const email = (emailOverride || guestEmail || `guest_${ts}@preview.local`).toLowerCase().trim();
         const name = (nameOverride || guestName || 'Guest').trim();
         const address = (addressOverride || guestAddress || '').trim();
+        const canonicalPhone = normalizePhone(phoneOverride || guestPhone) || '';
         const canPersist = Boolean(workspaceId && agentId);
         const { data: { session } } = await supabase.auth.getSession();
         const canManageContacts = Boolean(session?.user);
         const hasRealEmail = isRealEmail(email);
-        const phone = normalizePhone(guestPhone) || undefined;
+        const phone = canonicalPhone || undefined;
         setIsTyping(true);
         try {
             if (hasRealEmail) {
@@ -1281,6 +1282,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
             setGuestEmail(email);
             setGuestName(name);
             setGuestAddress(address);
+            setGuestPhone(canonicalPhone);
 
             if (!canPersist) {
                 setActiveConversationId(null);
