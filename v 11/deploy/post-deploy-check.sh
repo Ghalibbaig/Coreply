@@ -20,6 +20,21 @@ pass() {
   echo "[PASS] $1"
 }
 
+retry_cmd() {
+  local attempts="$1"
+  local delay_s="$2"
+  shift 2
+
+  local n=1
+  until "$@"; do
+    if [[ "$n" -ge "$attempts" ]]; then
+      return 1
+    fi
+    sleep "$delay_s"
+    n=$((n + 1))
+  done
+}
+
 echo "========================================"
 echo "Coreply Post-Deploy Check"
 echo "Domain: ${DOMAIN}"
@@ -31,7 +46,10 @@ ROOT_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${ROOT_URL}/")
 pass "Root URL is reachable (${ROOT_STATUS})"
 
 # 2) API health check
-HEALTH_JSON=$(curl -fsS "${HEALTH_URL}") || fail "Health endpoint not reachable"
+HEALTH_JSON=""
+retry_cmd 10 2 bash -c "HEALTH_JSON=\$(curl -fsS '${HEALTH_URL}') && echo \"\$HEALTH_JSON\" >/tmp/coreply-health.json" \
+  || fail "Health endpoint not reachable after retries"
+HEALTH_JSON=$(cat /tmp/coreply-health.json)
 echo "$HEALTH_JSON" | grep -q '"status":"ok"' || fail "Health payload missing status=ok"
 pass "API health endpoint is OK"
 
