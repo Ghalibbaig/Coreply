@@ -261,10 +261,28 @@ export function useCreateWorkspace() {
         .single();
       if (wsErr) throw wsErr;
 
-      const { error: memErr } = await supabase
-        .from('workspace_members')
-        .insert({ workspace_id: ws.id, user_id: payload.userId, role: 'owner' });
-      if (memErr) throw memErr;
+      const roleCandidates = ['owner', 'admin', 'Admin', 'editor', 'Editor'];
+      let membershipError: any = null;
+      let inserted = false;
+      for (const role of roleCandidates) {
+        const { error: memErr } = await supabase
+          .from('workspace_members')
+          .insert({ workspace_id: ws.id, user_id: payload.userId, role });
+
+        if (!memErr) {
+          inserted = true;
+          break;
+        }
+
+        membershipError = memErr;
+        const isRoleConstraint =
+          String(memErr?.message || '').toLowerCase().includes('workspace_members_role_check') ||
+          memErr?.code === '23514';
+
+        if (!isRoleConstraint) break;
+      }
+
+      if (!inserted) throw membershipError;
       return ws as Workspace;
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: QK.workspaces }); },

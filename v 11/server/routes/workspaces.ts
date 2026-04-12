@@ -4,6 +4,34 @@ import { verifyAuth, verifyAuthTokenOnly } from '../middleware/auth.js';
 
 const router = Router();
 
+async function insertWorkspaceMembership(
+  supabase: ReturnType<typeof getSupabase>,
+  workspaceId: string,
+  userId: string
+) {
+  const candidateRoles = ['owner', 'admin', 'Admin', 'editor', 'Editor'];
+  let lastErr: any = null;
+
+  for (const role of candidateRoles) {
+    const { error } = await supabase.from('workspace_members').insert({
+      workspace_id: workspaceId,
+      user_id: userId,
+      role,
+    });
+
+    if (!error) return { ok: true as const, role };
+
+    lastErr = error;
+    const isRoleConstraint =
+      String(error?.message || '').toLowerCase().includes('workspace_members_role_check') ||
+      error?.code === '23514';
+
+    if (!isRoleConstraint) break;
+  }
+
+  return { ok: false as const, error: lastErr };
+}
+
 function isWorkspaceAdminRole(role: string): boolean {
   const r = String(role || '').toLowerCase();
   return r === 'owner' || r === 'admin';
@@ -32,16 +60,12 @@ router.post('/', verifyAuthTokenOnly, async (req: Request, res: Response) => {
       return res.status(500).json({ error: wsErr?.message || 'Failed to create workspace' });
     }
 
-    const { error: memberErr } = await supabase.from('workspace_members').insert({
-      workspace_id: ws.id,
-      user_id: req.user!.id,
-      role: 'owner',
-    });
+    const memberInsert = await insertWorkspaceMembership(supabase, ws.id, req.user!.id);
 
-    if (memberErr) {
+    if (!memberInsert.ok) {
       // best-effort rollback
       await supabase.from('workspaces').delete().eq('id', ws.id);
-      return res.status(500).json({ error: memberErr.message || 'Failed to add workspace member' });
+      return res.status(500).json({ error: memberInsert.error?.message || 'Failed to add workspace member' });
     }
 
     return res.json({ success: true, workspace: ws });

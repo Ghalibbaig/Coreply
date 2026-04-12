@@ -21,22 +21,52 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onLoginSuccess, onSwitchToLandi
     const [password, setPassword] = useState('');
     const [fullName, setFullName] = useState('');
 
+    const resolveAuthRedirectUrl = () => {
+        const configured = (import.meta.env.VITE_PUBLIC_SITE_URL || '').trim();
+        if (configured) return configured;
+        if (typeof window !== 'undefined') {
+            const host = window.location.hostname.toLowerCase();
+            if (host === 'localhost' || host === '127.0.0.1') {
+                return 'https://coreply.my';
+            }
+            return window.location.origin;
+        }
+        return 'https://coreply.my';
+    };
+
+    const isEmailConfirmed = (user: any) => {
+        return !!(user?.email_confirmed_at || user?.confirmed_at);
+    };
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setLoading(true);
         setError(null);
         try {
             if (mode === 'signup') {
-                const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
+                const { data, error } = await supabase.auth.signUp({
+                    email,
+                    password,
+                    options: {
+                        data: { full_name: fullName },
+                        emailRedirectTo: resolveAuthRedirectUrl(),
+                    },
+                });
                 if (error) throw error;
                 if (data.user && !data.session) setSuccessMessage(`Please confirm your email: ${email}`);
             } else if (mode === 'forgot-password') {
-                const { error } = await supabase.auth.resetPasswordForEmail(email);
+                const { error } = await supabase.auth.resetPasswordForEmail(email, {
+                    redirectTo: resolveAuthRedirectUrl(),
+                });
                 if (error) throw error;
                 setSuccessMessage("Check your inbox for a reset link.");
             } else {
-                const { error } = await supabase.auth.signInWithPassword({ email, password });
+                const { data, error } = await supabase.auth.signInWithPassword({ email, password });
                 if (error) throw error;
+                if (!isEmailConfirmed(data?.user)) {
+                    await supabase.auth.signOut();
+                    throw new Error('Please confirm your email before logging in.');
+                }
             }
         } catch (err: any) {
             setError(err.message || 'Authentication error.');

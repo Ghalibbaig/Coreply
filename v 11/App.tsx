@@ -80,6 +80,10 @@ const AppInner: React.FC = () => {
     // Public Chat State
     const [publicAgentId, setPublicAgentId] = useState<string | null>(null);
 
+    const isEmailConfirmed = (user: any) => {
+        return !!(user?.email_confirmed_at || user?.confirmed_at);
+    };
+
     useEffect(() => {
         // Always reset base app surface first (prevents stale transparent state)
         document.body.style.backgroundColor = '';
@@ -171,6 +175,14 @@ const AppInner: React.FC = () => {
                 }
 
                 if (session?.user) {
+                    if (!isEmailConfirmed(session.user)) {
+                        await supabase.auth.signOut();
+                        setCurrentUser(null);
+                        setAppState('auth');
+                        setConnectionError(null);
+                        setIsLoading(false);
+                        return;
+                    }
                     authRetryAttemptRef.current = 0;
                     setConnectionError(null);
                     await fetchUserProfile(session.user.id, session.user.email || '');
@@ -218,6 +230,13 @@ const AppInner: React.FC = () => {
                 setIsRecoveryMode(true);
                 setIsLoading(false);
             } else if (event === 'SIGNED_IN' && session) {
+                if (!isEmailConfirmed(session.user)) {
+                    void supabase.auth.signOut();
+                    setCurrentUser(null);
+                    setAppState('auth');
+                    setIsLoading(false);
+                    return;
+                }
                 setLoadingMessage('Accessing Workspace...');
                 fetchUserProfile(session.user.id, session.user.email || '');
             } else if (event === 'SIGNED_OUT') {

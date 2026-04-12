@@ -1,6 +1,10 @@
 import { Request, Response, NextFunction } from 'express';
 import { getSupabase } from '../lib/supabase.js';
 
+function isEmailConfirmed(user: any): boolean {
+  return !!(user?.email_confirmed_at || user?.confirmed_at);
+}
+
 // Extend Express Request to include auth data
 declare global {
   namespace Express {
@@ -39,6 +43,10 @@ export async function verifyAuth(
 
     if (error || !data.user) {
       return res.status(401).json({ error: 'Invalid or expired token' });
+    }
+
+    if (!isEmailConfirmed(data.user)) {
+      return res.status(403).json({ error: 'Email confirmation required' });
     }
 
     // Resolve workspace: prefer explicit header. If omitted, only allow implicit
@@ -119,6 +127,10 @@ export async function verifyAuthTokenOnly(
 
     if (error || !data.user) {
       return res.status(401).json({ error: 'Invalid or expired token' });
+    }
+
+    if (!isEmailConfirmed(data.user)) {
+      return res.status(403).json({ error: 'Email confirmation required' });
     }
 
     req.user = {
