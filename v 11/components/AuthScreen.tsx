@@ -38,6 +38,44 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onLoginSuccess, onSwitchToLandi
         return !!(user?.email_confirmed_at || user?.confirmed_at);
     };
 
+    const normalizeAuthError = (err: any, currentMode: 'signin' | 'signup' | 'forgot-password') => {
+        const message = String(err?.message || err || '').toLowerCase();
+        const status = Number(err?.status || err?.statusCode || 0);
+
+        if (currentMode === 'signup') {
+            if (message.includes('user already registered') || message.includes('already been registered')) {
+                return 'This email is already registered. Please login instead.';
+            }
+            if (message.includes('password should be') || message.includes('password must be')) {
+                return 'Password is too weak. Use at least 6 characters.';
+            }
+            if (message.includes('invalid email')) {
+                return 'Please enter a valid email address.';
+            }
+        }
+
+        if (currentMode === 'signin') {
+            if (message.includes('invalid login credentials')) {
+                return 'Invalid email or password.';
+            }
+            if (message.includes('email confirmation required') || message.includes('email not confirmed')) {
+                return 'Please confirm your email before logging in.';
+            }
+        }
+
+        if (currentMode === 'forgot-password') {
+            if (message.includes('invalid email')) {
+                return 'Please enter a valid email address.';
+            }
+        }
+
+        if (status === 422) {
+            return 'Request validation failed. Please check email/password and try again.';
+        }
+
+        return err?.message || 'Authentication error.';
+    };
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setLoading(true);
@@ -69,7 +107,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onLoginSuccess, onSwitchToLandi
                 }
             }
         } catch (err: any) {
-            setError(err.message || 'Authentication error.');
+            setError(normalizeAuthError(err, mode));
         } finally { setLoading(false); }
     };
 
@@ -145,9 +183,9 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onLoginSuccess, onSwitchToLandi
                                     onClick={async () => {
                                         setLoading(true);
                                         try {
-                                            const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } });
+                                            const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: resolveAuthRedirectUrl() } });
                                             if (error) throw error;
-                                        } catch (err: any) { setError(err.message); setLoading(false); }
+                                        } catch (err: any) { setError(normalizeAuthError(err, mode)); setLoading(false); }
                                     }}
                                     disabled={loading}
                                     className="flex items-center justify-center gap-2 bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl py-3.5 text-sm font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/10 transition-all disabled:opacity-50"
@@ -160,9 +198,9 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onLoginSuccess, onSwitchToLandi
                                     onClick={async () => {
                                         setLoading(true);
                                         try {
-                                            const { error } = await supabase.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: window.location.origin } });
+                                            const { error } = await supabase.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: resolveAuthRedirectUrl() } });
                                             if (error) throw error;
-                                        } catch (err: any) { setError(err.message); setLoading(false); }
+                                        } catch (err: any) { setError(normalizeAuthError(err, mode)); setLoading(false); }
                                     }}
                                     disabled={loading}
                                     className="flex items-center justify-center gap-2 bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl py-3.5 text-sm font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/10 transition-all disabled:opacity-50"
