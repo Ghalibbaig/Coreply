@@ -18,6 +18,8 @@ echo "========================================"
 echo "  Building & Starting Coreply"
 echo "========================================"
 
+mkdir -p /var/log/coreply
+
 # ----------------------------
 # Sync source files to app root
 # ----------------------------
@@ -29,7 +31,7 @@ echo "  [✓] Source synced"
 # ----------------------------
 # Build Backend
 # ----------------------------
-echo "[1/4] Building backend..."
+echo "[1/5] Building backend..."
 cd "$APP_DIR/server"
 # Force clean install so devDependencies (@types/*) are always present
 rm -rf node_modules
@@ -39,10 +41,27 @@ npx tsc
 cp .env dist/.env
 echo "  [✓] .env copied to dist/"
 
+# Sync voice server env from backend env, forcing dedicated voice port.
+cp .env "$APP_DIR/realtime-voice-server/.env"
+if grep -q '^PORT=' "$APP_DIR/realtime-voice-server/.env"; then
+  sed -i 's/^PORT=.*/PORT=3002/' "$APP_DIR/realtime-voice-server/.env"
+else
+  echo 'PORT=3002' >> "$APP_DIR/realtime-voice-server/.env"
+fi
+echo "  [✓] voice env synced (.env, PORT=3002)"
+
+# ----------------------------
+# Install Voice Server Dependencies
+# ----------------------------
+echo "[2/5] Installing voice server dependencies..."
+cd "$APP_DIR/realtime-voice-server"
+rm -rf node_modules
+npm install
+
 # ----------------------------
 # Build Frontend
 # ----------------------------
-echo "[2/4] Building frontend..."
+echo "[3/5] Building frontend..."
 cd "$APP_DIR"
 npm install
 npm run build
@@ -50,26 +69,28 @@ npm run build
 # ----------------------------
 # Start/Restart Backend with PM2
 # ----------------------------
-echo "[3/4] Starting backend with PM2..."
+echo "[4/5] Starting PM2 services..."
 cd "$APP_DIR"
 # Copy PM2 config to server folder
 cp deploy/ecosystem.config.cjs server/ecosystem.config.cjs
 
 pm2 delete coreply-backend 2>/dev/null || true
+pm2 delete coreply-voice 2>/dev/null || true
 pm2 start server/ecosystem.config.cjs
 pm2 save
 
 # ----------------------------
 # Reload Nginx
 # ----------------------------
-echo "[4/4] Reloading Nginx..."
+echo "[5/5] Reloading Nginx..."
 nginx -t && systemctl reload nginx
 
 echo ""
 echo "========================================"
 echo "  Coreply is running!"
-echo "  http://153.92.4.249"
-echo "  Backend API: http://153.92.4.249/api/"
+echo "  https://coreply.my"
+echo "  Backend API: https://coreply.my/api/"
+echo "  Fallback (IP): http://153.92.4.249"
 echo "========================================"
 echo ""
 echo "  Useful commands:"

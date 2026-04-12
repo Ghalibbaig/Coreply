@@ -164,6 +164,15 @@ const bookingTool = {
     }
 };
 
+const getNetworkFailureMessage = (err: unknown) => {
+    const message = String((err as any)?.message || '').toLowerCase();
+    const secureOrigin = typeof window !== 'undefined' && window.location.protocol === 'https:';
+    if (secureOrigin && (message.includes('failed to fetch') || message.includes('networkerror'))) {
+        return 'Network/TLS Error: Could not reach AI endpoint securely. Your SSL certificate for this domain appears invalid or untrusted. Fix HTTPS certificate chain, then retry.';
+    }
+    return 'System Error: Failed to reach AI. Please retry.';
+};
+
 // ─────────────────────────────────────────────────────────
 // SOCIAL CHANNEL PREVIEW MOCKUPS
 // ─────────────────────────────────────────────────────────
@@ -1524,7 +1533,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
             await handleSaveMessage('assistant', data.response || "I didn't quite catch that. Can you repeat?");
         } catch (e) {
             console.error("AI Workflow Error:", e);
-            await handleSaveMessage('assistant', 'System Error: Failed to reach AI. Please retry.');
+            await handleSaveMessage('assistant', getNetworkFailureMessage(e));
         } finally {
             setIsTyping(false);
         }

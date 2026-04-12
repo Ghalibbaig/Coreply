@@ -20,6 +20,12 @@ function getVoiceWsUrl(): string {
 interface LiveChatOptions {
   workspaceId?: string;
   agentId?: string;
+  userData?: {
+    name?: string;
+    email?: string;
+    phone?: string;
+    address?: string;
+  };
 }
 
 interface VoiceTool {
@@ -52,6 +58,19 @@ function buildVoiceConversationContext(history: TranscriptEntry[]): string {
 
   const context = `Recent conversation context:\n${recentTurns.join('\n')}`;
   return context.slice(0, 1200);
+}
+
+function buildVoiceIdentityContext(userData?: LiveChatOptions['userData']): string {
+  if (!userData) return '';
+
+  const parts: string[] = [];
+  if (userData.name?.trim()) parts.push(`name="${userData.name.trim()}"`);
+  if (userData.email?.trim()) parts.push(`email="${userData.email.trim()}"`);
+  if (userData.phone?.trim()) parts.push(`phone="${userData.phone.trim()}"`);
+  if (userData.address?.trim()) parts.push(`address="${userData.address.trim()}"`);
+
+  if (parts.length === 0) return '';
+  return `User identity from pre-chat form: ${parts.join(', ')}.`;
 }
 
 function mergeTranscriptText(existingText: string, incomingText: string): string {
@@ -521,9 +540,11 @@ export function useLiveChat(
             const transcriptBase = transcriptRef.current.length > 0 ? transcriptRef.current : initialHistory;
             const baseInstruction = config.systemPrompt ||
               `You are ${config.assistantName || 'a helpful assistant'}. ${config.welcomeMessage || ''}`;
+            const identityContext = buildVoiceIdentityContext(options.userData);
             const conversationContext = buildVoiceConversationContext(transcriptBase);
-            const systemInstruction = conversationContext
-              ? `${baseInstruction}\n\n${conversationContext}`
+            const contextBlocks = [identityContext, conversationContext].filter(Boolean);
+            const systemInstruction = contextBlocks.length > 0
+              ? `${baseInstruction}\n\n${contextBlocks.join('\n\n')}`
               : baseInstruction;
             const { data: { session } } = await supabase.auth.getSession();
             const auth = session?.access_token && options.workspaceId && options.agentId
@@ -716,7 +737,11 @@ export function useLiveChat(
 
       ws.onerror = (ev) => {
         console.error('[Voice] WebSocket error:', ev);
-        setError(new Error('Voice connection failed. Please try again.'));
+        const secureOrigin = typeof window !== 'undefined' && window.location.protocol === 'https:';
+        const hint = secureOrigin
+          ? 'Voice connection failed due to secure transport (WSS). SSL certificate appears invalid or untrusted for this domain.'
+          : 'Voice connection failed. Please try again.';
+        setError(new Error(hint));
         setConnectionState('error');
       };
 

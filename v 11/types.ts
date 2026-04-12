@@ -87,6 +87,7 @@ export interface ChatbotConfig {
   requireName: boolean;
   requireEmail: boolean;
   requirePhone: boolean;
+  requireAddress?: boolean;
   
   // Navigation Toggles
   enableChat: boolean;

@@ -265,9 +265,12 @@ const WebDesigner: React.FC = () => {
         <div className="space-y-8 pb-10">
             <AccordionSection title="Environment Preview" icon={<GlobeIcon className="w-4 h-4" />} defaultOpen={false}>
                 <div>
-                    <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block px-1">Development Origin</label>
+                    <label htmlFor="builderWebsiteUrl" className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block px-1">Development Origin</label>
                     <input 
+                        id="builderWebsiteUrl"
+                        name="website_url"
                         type="url" 
+                        autoComplete="url"
                         value={config.websiteUrl || ''} 
                         onChange={e => handleWebsiteUrlChange(e.target.value)} 
                         className={`w-full bg-gray-50 dark:bg-[#1A1D23] border-2 rounded-2xl p-4 text-xs font-bold outline-none placeholder-gray-400 transition ${
@@ -333,7 +336,7 @@ const WebDesigner: React.FC = () => {
                         </div>
                     </div>
                     <div>
-                        <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block px-1">Primary Color</label>
+                        <label htmlFor="builderPrimaryColorHex" className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block px-1">Primary Color</label>
                         <div className="flex flex-wrap gap-3 mb-3">
                             {PRESET_COLORS.map(c => (
                                 <button key={c} onClick={() => setConfig(p => ({...p, headerColor: c}))} className={`w-8 h-8 rounded-full transition-all ${config.headerColor === c ? 'ring-2 ring-indigo-500 ring-offset-4 ring-offset-white dark:ring-offset-[#0F1115] scale-110 shadow-lg' : 'hover:scale-110'}`} style={{ backgroundColor: c }} />
@@ -342,6 +345,8 @@ const WebDesigner: React.FC = () => {
                         <div className="flex items-center gap-3">
                             <div className="w-8 h-8 rounded-full border-2 border-gray-200 dark:border-white/10 overflow-hidden shrink-0 shadow-sm" style={{ backgroundColor: config.headerColor }}></div>
                             <input
+                                id="builderPrimaryColorPicker"
+                                name="primary_color_picker"
                                 type="color"
                                 value={config.headerColor || '#6366f1'}
                                 onChange={e => setConfig(p => ({...p, headerColor: e.target.value}))}
@@ -349,7 +354,10 @@ const WebDesigner: React.FC = () => {
                                 title="Custom color"
                             />
                             <input
+                                id="builderPrimaryColorHex"
+                                name="primary_color_hex"
                                 type="text"
+                                autoComplete="off"
                                 value={config.headerColor || '#6366f1'}
                                 onChange={e => { if (/^#[0-9a-fA-F]{0,6}$/.test(e.target.value)) setConfig(p => ({...p, headerColor: e.target.value})); }}
                                 maxLength={7}
@@ -454,9 +462,13 @@ const WebDesigner: React.FC = () => {
                             <ToggleRow label="Require Name" checked={!!config.requireName} onChange={v => setConfig(p => ({...p, requireName: v}))} />
                             <ToggleRow label="Require Email" checked={!!config.requireEmail} onChange={v => setConfig(p => ({...p, requireEmail: v}))} />
                             <ToggleRow label="Require Phone" checked={!!config.requirePhone} onChange={v => setConfig(p => ({...p, requirePhone: v}))} />
+                            <ToggleRow label="Require Address" checked={!!config.requireAddress} onChange={v => setConfig(p => ({...p, requireAddress: v}))} />
                             <div>
-                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Form Title</label>
+                                <label htmlFor="builderPreChatTitle" className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Form Title</label>
                                 <input
+                                    id="builderPreChatTitle"
+                                    name="prechat_title"
+                                    autoComplete="off"
                                     value={config.preChatTitle || ''}
                                     onChange={e => setConfig(p => ({...p, preChatTitle: e.target.value}))}
                                     placeholder="e.g. Welcome! Let's get started"
@@ -464,8 +476,11 @@ const WebDesigner: React.FC = () => {
                                 />
                             </div>
                             <div>
-                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Disclaimer / Subtitle</label>
+                                <label htmlFor="builderPreChatDisclaimer" className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Disclaimer / Subtitle</label>
                                 <textarea
+                                    id="builderPreChatDisclaimer"
+                                    name="prechat_disclaimer"
+                                    autoComplete="off"
                                     value={config.preChatDisclaimer || ''}
                                     onChange={e => setConfig(p => ({...p, preChatDisclaimer: e.target.value}))}
                                     rows={3}
@@ -632,14 +647,14 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
                 <div className="space-y-6">
                     <ToggleRow label="Show Greeting Message" checked={config.showGreeting} onChange={v => setConfig(p => ({...p, showGreeting: v}))} />
                     {config.showGreeting && (
-                        <textarea value={config.welcomeMessage || ''} onChange={e => setConfig(p => ({...p, welcomeMessage: e.target.value}))} rows={4} className="w-full bg-gray-50 dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-2xl p-4 text-xs font-bold outline-none resize-none" />
+                        <textarea id="builderWelcomeMessage" name="welcome_message" autoComplete="off" aria-label="Greeting message" value={config.welcomeMessage || ''} onChange={e => setConfig(p => ({...p, welcomeMessage: e.target.value}))} rows={4} className="w-full bg-gray-50 dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-2xl p-4 text-xs font-bold outline-none resize-none" />
                     )}
                     <ToggleRow label="Show Buttons" checked={config.showButtons} onChange={v => setConfig(p => ({...p, showButtons: v}))} />
                     {config.showButtons && (
                         <div className="space-y-3">
                             {(config.greetingButtons || []).map((btn) => (
                                 <div key={btn.id} className="flex items-center gap-2">
-                                    <input value={btn.text} onChange={e => handleUpdateButton(btn.id, e.target.value)} className="flex-1 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/5 rounded-xl px-4 py-3 text-[10px] font-bold outline-none" />
+                                    <input id={`builderGreetingButton-${btn.id}`} name="greeting_button_text" autoComplete="off" aria-label="Greeting button text" value={btn.text} onChange={e => handleUpdateButton(btn.id, e.target.value)} className="flex-1 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/5 rounded-xl px-4 py-3 text-[10px] font-bold outline-none" />
                                     <button onClick={() => handleRemoveButton(btn.id)} className="p-2 text-gray-400 hover:text-red-500 transition-colors"><TrashIcon className="w-4 h-4" /></button>
                                 </div>
                             ))}
@@ -649,7 +664,7 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
                 </div>
             </AccordionSection>
             <AccordionSection title="Brain Model" icon={<SettingsIcon className="w-4 h-4" />}>
-                 <select value={config.llmModel} onChange={e => setConfig(p => ({ ...p, llmModel: e.target.value as any }))} className="w-full bg-gray-50 dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-2xl p-4 text-xs font-black uppercase tracking-widest outline-none focus:ring-4 focus:ring-indigo-500/10">
+                 <select id="builderLlmModel" name="llm_model" aria-label="Brain model" value={config.llmModel} onChange={e => setConfig(p => ({ ...p, llmModel: e.target.value as any }))} className="w-full bg-gray-50 dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-2xl p-4 text-xs font-black uppercase tracking-widest outline-none focus:ring-4 focus:ring-indigo-500/10">
                     <option value="gemini-flash-lite-latest">Gemini Flash Lite (Fast)</option>
                     <option value="gemini-3-flash-preview">Gemini 3 Flash (Smart)</option>
                     <option value="gemini-3-pro-preview">Gemini 3 Pro (Complex)</option>
@@ -688,8 +703,11 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
                         </div>
 
                         <div>
-                            <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Incoming Call Greeting</label>
+                            <label htmlFor="builderIncomingCallGreeting" className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Incoming Call Greeting</label>
                             <textarea
+                                id="builderIncomingCallGreeting"
+                                name="incoming_call_greeting"
+                                autoComplete="off"
                                 rows={3}
                                 value={String(voiceBehavior.incomingGreeting || config.welcomeMessage || `Hello, this is ${config.assistantName || 'your assistant'}. How can I help you today?`)}
                                 onChange={(e) => updateVoiceField('incomingGreeting', e.target.value)}
@@ -698,8 +716,11 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
                         </div>
 
                         <div>
-                            <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Phone Conversation Prompt</label>
+                            <label htmlFor="builderPhonePrompt" className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Phone Conversation Prompt</label>
                             <textarea
+                                id="builderPhonePrompt"
+                                name="phone_conversation_prompt"
+                                autoComplete="off"
                                 rows={5}
                                 value={String(voiceBehavior.systemPrompt || config.systemPrompt || '')}
                                 onChange={(e) => updateVoiceField('systemPrompt', e.target.value)}
@@ -709,8 +730,10 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <div>
-                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Fallback Action</label>
+                                <label htmlFor="builderVoiceFallback" className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Fallback Action</label>
                                 <select
+                                    id="builderVoiceFallback"
+                                    name="voice_fallback"
                                     value={String(voiceBehavior.fallback || 'Human Handoff')}
                                     onChange={(e) => updateVoiceField('fallback', e.target.value)}
                                     className="w-full bg-gray-50 dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-xl p-3 text-[10px] font-bold uppercase tracking-wide outline-none"
@@ -721,8 +744,11 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
                                 </select>
                             </div>
                             <div>
-                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Transfer Target</label>
+                                <label htmlFor="builderVoiceTransferTarget" className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Transfer Target</label>
                                 <input
+                                    id="builderVoiceTransferTarget"
+                                    name="voice_transfer_target"
+                                    autoComplete="tel"
                                     value={String(voiceBehavior.transferTarget || '')}
                                     onChange={(e) => updateVoiceField('transferTarget', e.target.value)}
                                     placeholder="Optional: +1 555 123 4567"
@@ -772,8 +798,10 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
                     />
                     {webConfig.autoOpen === true && (
                         <div>
-                            <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Auto-Open Delay (seconds)</label>
+                            <label htmlFor="builderAutoOpenDelay" className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Auto-Open Delay (seconds)</label>
                             <input
+                                id="builderAutoOpenDelay"
+                                name="auto_open_delay"
                                 type="number"
                                 min={0}
                                 max={60}
@@ -785,8 +813,11 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
                     )}
 
                     <div>
-                        <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Allowed Domains</label>
+                        <label htmlFor="builderAllowedDomains" className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Allowed Domains</label>
                         <input
+                            id="builderAllowedDomains"
+                            name="allowed_domains"
+                            autoComplete="off"
                             value={String(webConfig.allowedDomains ?? '')}
                             onChange={e => updateWebField('allowedDomains', e.target.value)}
                             placeholder="e.g. yoursite.com, app.yoursite.com"
@@ -796,8 +827,11 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
                     </div>
 
                     <div>
-                        <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Offline Message</label>
+                        <label htmlFor="builderOfflineMessage" className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Offline Message</label>
                         <textarea
+                            id="builderOfflineMessage"
+                            name="offline_message"
+                            autoComplete="off"
                             rows={2}
                             value={String(webConfig.offlineMessage ?? '')}
                             onChange={e => updateWebField('offlineMessage', e.target.value)}
@@ -872,8 +906,11 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
                                         </div>
 
                                         <div>
-                                            <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Welcome Message</label>
+                                            <label htmlFor={`socialWelcomeMessage-${handle.key}`} className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Welcome Message</label>
                                             <input
+                                                id={`socialWelcomeMessage-${handle.key}`}
+                                                name="social_welcome_message"
+                                                autoComplete="off"
                                                 value={handleConfig.welcomeMessage}
                                                 onChange={(e) => updateHandleField(handle.key, 'welcomeMessage', e.target.value)}
                                                 className="w-full bg-white dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-xl p-3 text-[11px] font-semibold outline-none"
@@ -882,8 +919,10 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
 
                                         <div className="grid grid-cols-2 gap-3">
                                             <div>
-                                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Tone</label>
+                                                <label htmlFor={`socialTone-${handle.key}`} className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Tone</label>
                                                 <select
+                                                    id={`socialTone-${handle.key}`}
+                                                    name="social_tone"
                                                     value={handleConfig.tone}
                                                     onChange={(e) => updateHandleField(handle.key, 'tone', e.target.value)}
                                                     className="w-full bg-white dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-xl p-3 text-[10px] font-bold uppercase tracking-wide outline-none"
@@ -895,8 +934,10 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
                                                 </select>
                                             </div>
                                             <div>
-                                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Business Hours</label>
+                                                <label htmlFor={`socialBusinessHours-${handle.key}`} className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Business Hours</label>
                                                 <select
+                                                    id={`socialBusinessHours-${handle.key}`}
+                                                    name="social_business_hours"
                                                     value={handleConfig.businessHours}
                                                     onChange={(e) => updateHandleField(handle.key, 'businessHours', e.target.value)}
                                                     className="w-full bg-white dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-xl p-3 text-[10px] font-bold uppercase tracking-wide outline-none"
@@ -910,8 +951,10 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
 
                                         <div className="grid grid-cols-2 gap-3">
                                             <div>
-                                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Fallback</label>
+                                                <label htmlFor={`socialFallback-${handle.key}`} className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Fallback</label>
                                                 <select
+                                                    id={`socialFallback-${handle.key}`}
+                                                    name="social_fallback"
                                                     value={handleConfig.fallback}
                                                     onChange={(e) => updateHandleField(handle.key, 'fallback', e.target.value)}
                                                     className="w-full bg-white dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-xl p-3 text-[10px] font-bold uppercase tracking-wide outline-none"
@@ -922,8 +965,10 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
                                                 </select>
                                             </div>
                                             <div>
-                                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Comments Policy</label>
+                                                <label htmlFor={`socialCommentsPolicy-${handle.key}`} className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 block">Comments Policy</label>
                                                 <select
+                                                    id={`socialCommentsPolicy-${handle.key}`}
+                                                    name="social_comments_policy"
                                                     value={handleConfig.commentsPolicy}
                                                     onChange={(e) => updateHandleField(handle.key, 'commentsPolicy', e.target.value)}
                                                     className="w-full bg-white dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-xl p-3 text-[10px] font-bold uppercase tracking-wide outline-none"

@@ -108,15 +108,19 @@ if (NODE_ENV === 'development') {
   });
 }
 
-// Health check endpoint
-app.get('/health', (req: Request, res: Response) => {
-  res.json({ 
-    status: 'ok', 
+// Health check endpoints (legacy + API aliases)
+const healthHandler = (req: Request, res: Response) => {
+  res.json({
+    status: 'ok',
     timestamp: new Date().toISOString(),
     environment: NODE_ENV,
-    uptime: process.uptime()
+    uptime: process.uptime(),
   });
-});
+};
+
+app.get('/health', healthHandler);
+app.get('/api/health', healthHandler);
+app.get('/api/healthz', healthHandler);
 
 // API Routes with rate limiting
 app.use('/api/gemini', apiLimiter, geminiRouter);

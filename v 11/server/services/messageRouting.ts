@@ -166,13 +166,68 @@ export async function routeIncomingMessage(
 
     const { data: existingConv } = await supabase
       .from('inbox_conversations')
-      .select('id')
+      .select('id, ai_enabled')
       .eq('workspace_id', workspaceId)
       .eq('phone', senderPhone)
       .eq('channel', providerAlias)
       .maybeSingle();
 
+    let globalAiEnabled = true;
+    if (providerAlias === 'whatsapp') {
+      const candidateChannelTypes = resolveChannelConfigType(providerAlias);
+      for (const channelType of candidateChannelTypes) {
+        const channelConfig = await ChannelKeyManager.getChannelConfig(workspaceId, channelType);
+        if (!channelConfig) continue;
+        const metadata = (channelConfig.config_metadata || {}) as Record<string, any>;
+        if (typeof metadata.global_ai_enabled === 'boolean') {
+          globalAiEnabled = metadata.global_ai_enabled;
+        }
+        break;
+      }
+    }
+
+    const isExistingConversation = !!existingConv?.id;
+    const conversationAiEnabled = isExistingConversation
+      ? existingConv.ai_enabled !== false
+      : globalAiEnabled;
+
     const inboxConvId: string = existingConv?.id ?? crypto.randomUUID();
+
+    const upsertPayload: Record<string, any> = {
+      id: inboxConvId,
+      workspace_id: workspaceId,
+      agent_id: resolvedAgent.id,
+      channel: providerAlias,
+      contact_name: contactDisplayName || senderPhone,
+      phone: senderPhone,
+      last_message_preview: senderMessage,
+      status: 'open',
+      unread: true,
+      updated_at: now,
+    };
+    if (!isExistingConversation) {
+      upsertPayload.ai_enabled = conversationAiEnabled;
+    }
+
+    const { data: inboxConv, error: inboxConvError } = await supabase
+      .from('inbox_conversations')
+      .upsert(upsertPayload, { onConflict: 'id' })
+      .select('id')
+      .single();
+
+    if (inboxConvError) {
+      console.error('Failed to upsert inbox_conversation:', inboxConvError);
+      return { success: false, error: 'Failed to persist conversation state' };
+    }
+
+    const userMsgTime = new Date(Date.now() - 100).toISOString();
+    await supabase.from('inbox_messages').insert([
+      { conversation_id: inboxConv.id, role: 'user', content: senderMessage, type: 'text', created_at: userMsgTime },
+    ]);
+
+    if (!conversationAiEnabled) {
+      return { success: true, agentId: resolvedAgent.id, response: '' };
+    }
 
     // ── Step 4: Load last 20 messages; compress older 14 into a summary (→ M-5) ──
     const { data: historyRows } = await supabase
@@ -248,36 +303,10 @@ export async function routeIncomingMessage(
     const aiText = aiResponse.content || 'Unable to generate response';
     const tokensUsed = aiResponse.usage?.totalTokens;
 
-    // ── Step 6: Single write to Unified Inbox ─────────────────────────────────
-    const { data: inboxConv, error: inboxConvError } = await supabase
-      .from('inbox_conversations')
-      .upsert(
-        {
-          id: inboxConvId,
-          workspace_id: workspaceId,
-          agent_id: resolvedAgent.id,
-          channel: providerAlias,
-          contact_name: contactDisplayName || senderPhone,
-          phone: senderPhone,
-          last_message_preview: senderMessage,
-          status: 'open',
-          unread: true,
-          updated_at: now,
-        },
-        { onConflict: 'id' }
-      )
-      .select('id')
-      .single();
-
-    if (inboxConvError) {
-      console.error('Failed to upsert inbox_conversation:', inboxConvError);
-    } else if (inboxConv) {
-      const userMsgTime = new Date(Date.now() - 100).toISOString();
-      await supabase.from('inbox_messages').insert([
-        { conversation_id: inboxConv.id, role: 'user',  content: senderMessage, type: 'text', created_at: userMsgTime },
-        { conversation_id: inboxConv.id, role: 'agent', content: aiText,        type: 'text', created_at: now },
-      ]);
-    }
+    // ── Step 6: Persist agent reply to Unified Inbox ──────────────────────────
+    await supabase.from('inbox_messages').insert([
+      { conversation_id: inboxConv.id, role: 'agent', content: aiText, type: 'text', created_at: now },
+    ]);
 
     // ── Step 7: Send reply via channel provider ────────────────────────────────
     const sendResult = await sendMessageViaProvider(workspaceId, providerAlias, senderPhone, aiText);

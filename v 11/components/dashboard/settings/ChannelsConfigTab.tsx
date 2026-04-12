@@ -9,6 +9,7 @@ interface ChannelConfig {
   is_active: boolean;
   is_verified: boolean;
   webhook_url?: string;
+  config_metadata?: Record<string, any>;
 }
 
 interface ChannelProvider {
@@ -208,6 +209,31 @@ const ChannelsConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: strin
     }
   };
 
+  const handleGlobalAiToggle = async (config: ChannelConfig, enabled: boolean) => {
+    try {
+      const session = await supabase.auth.getSession();
+      const response = await fetch(`/api/channels/config/${config.channel_type}/global-ai`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.data.session?.access_token || ''}`
+        },
+        body: JSON.stringify({ enabled }),
+      });
+
+      const data = await response.json();
+      if (!response.ok || !data?.success) {
+        showToast(`❌ ${data?.error || 'Failed to update WhatsApp AI mode'}`);
+        return;
+      }
+
+      showToast(enabled ? '✅ WhatsApp AI is now globally ON' : '✅ WhatsApp AI is now globally OFF');
+      fetchConfigs();
+    } catch (error) {
+      showToast('Error updating WhatsApp AI mode');
+    }
+  };
+
   const selectedProvider = providers.find(p => p.type === selectedChannel);
 
   return (
@@ -232,6 +258,8 @@ const ChannelsConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: strin
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {configs.map(config => {
             const provider = providers.find(p => p.type === config.channel_type);
+            const isWhatsApp = config.channel_type === 'whatsapp_business_api' || config.channel_type === 'whatsapp_twilio';
+            const globalAiEnabled = config.config_metadata?.global_ai_enabled !== false;
             return (
               <div key={config.id} className="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
                 <div className="flex justify-between items-start">
@@ -256,6 +284,28 @@ const ChannelsConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: strin
                     {config.webhook_url && (
                       <div className="mt-3 p-3 bg-gray-100 dark:bg-gray-700 rounded text-xs font-mono text-gray-700 dark:text-gray-300 break-all">
                         Webhook: {config.webhook_url}
+                      </div>
+                    )}
+                    {isWhatsApp && (
+                      <div className="mt-3 p-3 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <p className="text-sm font-semibold text-amber-900 dark:text-amber-100">WhatsApp AI Auto-Reply</p>
+                            <p className="text-xs text-amber-700 dark:text-amber-300">
+                              Global OFF keeps receive/send active and lets you enable AI per chat in Inbox.
+                            </p>
+                          </div>
+                          <button
+                            onClick={() => handleGlobalAiToggle(config, !globalAiEnabled)}
+                            className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
+                              globalAiEnabled
+                                ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200'
+                                : 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200'
+                            }`}
+                          >
+                            {globalAiEnabled ? 'Global AI: ON' : 'Global AI: OFF'}
+                          </button>
+                        </div>
                       </div>
                     )}
                   </div>

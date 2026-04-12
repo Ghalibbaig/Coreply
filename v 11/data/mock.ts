@@ -38,6 +38,7 @@ export const DEFAULT_CONFIG: ChatbotConfig = {
   requireName: true,
   requireEmail: true,
   requirePhone: false,
+    requireAddress: false,
 
   enableChat: true,
   enableVoice: true,

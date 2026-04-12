@@ -50,6 +50,8 @@ server/
 ### Health Check
 ```
 GET /health
+GET /api/health
+GET /api/healthz
 Response: { status: 'ok', timestamp: '...', uptime: 123 }
 ```
 

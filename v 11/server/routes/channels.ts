@@ -143,6 +143,71 @@ router.delete('/config/:channel_type', verifyAuth, async (req: Request, res: Res
 });
 
 /**
+ * PATCH /api/channels/config/:channel_type/global-ai
+ * Toggle workspace-level global AI auto-reply mode for a channel config.
+ * For WhatsApp global OFF, we bulk-disable per-conversation ai_enabled so
+ * operators can selectively re-enable specific chats as overrides.
+ */
+router.patch('/config/:channel_type/global-ai', verifyAuth, async (req: Request, res: Response) => {
+  try {
+    const { channel_type } = req.params;
+    const enabled = Boolean(req.body?.enabled);
+    const workspaceId = req.workspace_id!;
+    const supabase = getSupabase();
+
+    const { data: existingConfig, error: fetchError } = await supabase
+      .from('workspace_channel_configs')
+      .select('id, config_metadata')
+      .eq('workspace_id', workspaceId)
+      .eq('channel_type', channel_type)
+      .single();
+
+    if (fetchError || !existingConfig) {
+      return res.status(404).json({ error: 'Channel configuration not found' });
+    }
+
+    const existingMeta = (existingConfig.config_metadata || {}) as Record<string, any>;
+    const nextMeta = {
+      ...existingMeta,
+      global_ai_enabled: enabled,
+    };
+
+    const { error: updateError } = await supabase
+      .from('workspace_channel_configs')
+      .update({
+        config_metadata: nextMeta,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', existingConfig.id)
+      .eq('workspace_id', workspaceId);
+
+    if (updateError) {
+      return res.status(500).json({ error: updateError.message });
+    }
+
+    const isWhatsAppChannel = channel_type === 'whatsapp_business_api' || channel_type === 'whatsapp_twilio';
+    if (!enabled && isWhatsAppChannel) {
+      await supabase
+        .from('inbox_conversations')
+        .update({ ai_enabled: false })
+        .eq('workspace_id', workspaceId)
+        .eq('channel', 'whatsapp');
+    }
+
+    return res.json({
+      success: true,
+      global_ai_enabled: enabled,
+    });
+  } catch (error) {
+    console.error('Error updating global AI toggle:', error);
+    return res.status(500).json({
+      error: 'Failed to update global AI toggle',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+/**
  * POST /api/channels/validate
  * Validate channel credentials without saving
  */

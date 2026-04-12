@@ -175,7 +175,7 @@ router.post(
   async (req: Request, res: Response) => {
     try {
       const supabase = getSupabase();
-      const { message, conversationHistory = [], session_id, sandbox, tools } = req.body;
+      const { message, conversationHistory = [], session_id, sandbox, tools, userData } = req.body;
 
       if (!message || message.trim().length === 0) {
         return res.status(400).json({ error: 'Message cannot be empty' });
@@ -200,12 +200,20 @@ router.post(
 
       const agentConfig = agent.config || {};
       const baseSystemPrompt = agentConfig.systemPrompt || 'You are a helpful assistant.';
+      const identityParts: string[] = [];
+      if (typeof userData?.name === 'string' && userData.name.trim()) identityParts.push(`name="${userData.name.trim()}"`);
+      if (typeof userData?.email === 'string' && userData.email.trim()) identityParts.push(`email="${userData.email.trim()}"`);
+      if (typeof userData?.phone === 'string' && userData.phone.trim()) identityParts.push(`phone="${userData.phone.trim()}"`);
+      if (typeof userData?.address === 'string' && userData.address.trim()) identityParts.push(`address="${userData.address.trim()}"`);
+      const identityInstruction = identityParts.length > 0
+        ? `\n\nUSER IDENTITY (from pre-chat form): ${identityParts.join(', ')}. Use these details when relevant.`
+        : '';
       // When tools are provided, instruct the LLM to actually call them instead of
       // just describing the action in text.
       const toolInstruction = (tools && tools.length > 0)
-        ? '\n\nTOOL CALLING RULES: You have access to functions. When the customer provides enough details to complete a booking (name, date, time, location), you MUST immediately call the book_appointment function — do NOT write a text confirmation without calling it first. Only confirm the booking AFTER the function returns a SUCCESS result.'
+        ? '\n\nTOOL CALLING RULES: You have access to functions. For booking, first collect name/date/time/location and get explicit user confirmation (e.g. "yes confirm" / "book it") before calling book_appointment. Do NOT claim booking success unless the tool result is SUCCESS.'
         : '';
-      const systemPrompt = baseSystemPrompt + toolInstruction;
+      const systemPrompt = baseSystemPrompt + identityInstruction + toolInstruction;
 
       // Call user's configured LLM with retry (handles transient 429 / 5xx)
       const aiResponse = await chatWithRetry(

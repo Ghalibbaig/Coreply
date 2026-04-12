@@ -42,6 +42,9 @@ apt-get install -y nginx
 systemctl enable nginx
 systemctl start nginx
 
+echo "[4.5/8] Installing Certbot for Let's Encrypt SSL..."
+apt-get install -y certbot python3-certbot-nginx
+
 # ----------------------------
 # 5. Create app directory
 # ----------------------------
@@ -72,6 +75,21 @@ cp /var/www/coreply/deploy/nginx.conf /etc/nginx/sites-available/coreply
 ln -sf /etc/nginx/sites-available/coreply /etc/nginx/sites-enabled/coreply
 nginx -t && systemctl reload nginx
 
+# Optional: auto-provision certificate when domain/email are provided
+# Usage example:
+# COREPLY_DOMAIN=coreply.my LETSENCRYPT_EMAIL=admin@coreply.my bash server-setup.sh
+if [ -n "$COREPLY_DOMAIN" ] && [ -n "$LETSENCRYPT_EMAIL" ]; then
+	echo "[7.5/8] Requesting Let's Encrypt certificate for $COREPLY_DOMAIN..."
+	certbot --nginx \
+		-d "$COREPLY_DOMAIN" \
+		-d "www.$COREPLY_DOMAIN" \
+		--non-interactive \
+		--agree-tos \
+		--email "$LETSENCRYPT_EMAIL" \
+		--redirect || true
+	nginx -t && systemctl reload nginx
+fi
+
 # ----------------------------
 # 8. Done
 # ----------------------------
@@ -82,5 +100,6 @@ echo " NEXT STEPS:"
 echo " 1. Upload your app: run deploy.sh from your PC"
 echo " 2. Fill in /var/www/coreply/server/.env"
 echo " 3. Fill in /var/www/coreply/.env"
-echo " 4. Run: cd /var/www/coreply && bash deploy/start.sh"
+echo " 5. Run: cd /var/www/coreply && bash deploy/start.sh"
+echo " 6. (If not done) issue SSL cert: certbot --nginx -d coreply.my -d www.coreply.my"
 echo "========================================"
