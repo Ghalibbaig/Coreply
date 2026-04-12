@@ -1,0 +1,67 @@
+#!/bin/bash
+# Post-deploy verification for Coreply production
+# Usage:
+#   bash deploy/post-deploy-check.sh
+#   DOMAIN=coreply.my bash deploy/post-deploy-check.sh
+
+set -euo pipefail
+
+DOMAIN="${DOMAIN:-coreply.my}"
+ROOT_URL="https://${DOMAIN}"
+HEALTH_URL="${ROOT_URL}/api/health"
+VOICE_WS_URL="wss://${DOMAIN}/ws/voice"
+
+fail() {
+  echo "[FAIL] $1"
+  exit 1
+}
+
+pass() {
+  echo "[PASS] $1"
+}
+
+echo "========================================"
+echo "Coreply Post-Deploy Check"
+echo "Domain: ${DOMAIN}"
+echo "========================================"
+
+# 1) Root page check
+ROOT_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${ROOT_URL}/")
+[[ "$ROOT_STATUS" == "200" ]] || fail "Root URL returned HTTP ${ROOT_STATUS}"
+pass "Root URL is reachable (${ROOT_STATUS})"
+
+# 2) API health check
+HEALTH_JSON=$(curl -fsS "${HEALTH_URL}") || fail "Health endpoint not reachable"
+echo "$HEALTH_JSON" | grep -q '"status":"ok"' || fail "Health payload missing status=ok"
+pass "API health endpoint is OK"
+
+# 3) PM2 process health
+pm2 jlist | grep -q '"name":"coreply-backend"' || fail "PM2 process coreply-backend missing"
+pm2 jlist | grep -q '"name":"coreply-voice"' || fail "PM2 process coreply-voice missing"
+pm2 jlist | grep -q '"name":"coreply-backend"[^\n]*"status":"online"' || fail "coreply-backend not online"
+pm2 jlist | grep -q '"name":"coreply-voice"[^\n]*"status":"online"' || fail "coreply-voice not online"
+pass "PM2 processes are online"
+
+# 4) Port listeners
+ss -ltnp | grep -q ':3001' || fail "Backend port 3001 is not listening"
+ss -ltnp | grep -q ':3002' || fail "Voice port 3002 is not listening"
+pass "Backend/voice ports are listening"
+
+# 5) WebSocket handshake
+(
+  cd /var/www/coreply/realtime-voice-server
+  node --input-type=module -e "
+import WebSocket from 'ws';
+const ws = new WebSocket('${VOICE_WS_URL}');
+const done = (code, msg) => { console.log(msg); process.exit(code); };
+ws.on('open', () => { ws.close(); done(0, 'WSS_OPEN'); });
+ws.on('unexpected-response', (_req, res) => done(2, 'WSS_STATUS_' + res.statusCode));
+ws.on('error', (err) => done(3, 'WSS_ERR_' + err.message));
+setTimeout(() => done(4, 'WSS_TIMEOUT'), 5000);
+"
+) | grep -q '^WSS_OPEN$' || fail "Voice websocket handshake failed"
+pass "Voice websocket handshake is OK"
+
+echo "========================================"
+echo "All checks passed. Deployment is healthy."
+echo "========================================"
