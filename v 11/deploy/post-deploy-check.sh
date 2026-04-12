@@ -54,10 +54,18 @@ echo "$HEALTH_JSON" | grep -q '"status":"ok"' || fail "Health payload missing st
 pass "API health endpoint is OK"
 
 # 3) PM2 process health
-pm2 jlist | grep -q '"name":"coreply-backend"' || fail "PM2 process coreply-backend missing"
-pm2 jlist | grep -q '"name":"coreply-voice"' || fail "PM2 process coreply-voice missing"
-pm2 jlist | grep -q '"name":"coreply-backend"[^\n]*"status":"online"' || fail "coreply-backend not online"
-pm2 jlist | grep -q '"name":"coreply-voice"[^\n]*"status":"online"' || fail "coreply-voice not online"
+pm2 jlist | node -e '
+const fs = require("fs");
+const raw = fs.readFileSync(0, "utf8");
+const list = JSON.parse(raw);
+const get = (name) => list.find((p) => p && p.name === name);
+const backend = get("coreply-backend");
+const voice = get("coreply-voice");
+if (!backend) { console.error("MISSING:coreply-backend"); process.exit(11); }
+if (!voice) { console.error("MISSING:coreply-voice"); process.exit(12); }
+if (backend.pm2_env?.status !== "online") { console.error("OFFLINE:coreply-backend"); process.exit(13); }
+if (voice.pm2_env?.status !== "online") { console.error("OFFLINE:coreply-voice"); process.exit(14); }
+' || fail "PM2 processes missing/offline"
 pass "PM2 processes are online"
 
 # 4) Port listeners
