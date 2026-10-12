@@ -41,6 +41,9 @@ if ($LASTEXITCODE -ne 0) { throw "Could not create $REMOTE_DIR" }
 Write-Host "Uploading dist files to ${TARGET}:${REMOTE_DIR}"
 scp @SSH_OPTS -P $VPS_PORT -r "$DIST_DIR\*" "${TARGET}:${REMOTE_DIR}/"
 if ($LASTEXITCODE -ne 0) { throw "scp failed" }
+# The wildcard above skips dotfiles, so ship .htaccess (SPA routing rules) explicitly.
+scp @SSH_OPTS -P $VPS_PORT (Join-Path $DIST_DIR ".htaccess") "${TARGET}:${REMOTE_DIR}/.htaccess"
+if ($LASTEXITCODE -ne 0) { throw "scp of .htaccess failed" }
 
 $remoteIndex = ssh @SSH_OPTS -p $VPS_PORT $TARGET "cd '$REMOTE_DIR' && find . -type d -exec chmod 755 {} + && find . -type f -exec chmod 644 {} + && test -s index.html && echo present"
 if ($remoteIndex -ne "present") { throw "Upload verification failed: index.html missing on server" }
