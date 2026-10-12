@@ -29,6 +29,19 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
   }
 }
 
+// When the static site and the API live on different hosts, send relative
+// /api and /webhook requests to the configured backend origin.
+const backendOrigin = ((import.meta.env.VITE_BACKEND_URL as string | undefined) || '').replace(/\/+$/, '');
+if (backendOrigin && typeof window !== 'undefined' && !import.meta.env.DEV) {
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+    if (typeof input === 'string' && /^\/(api|webhook)(\/|$)/.test(input)) {
+      return nativeFetch(`${backendOrigin}${input}`, init);
+    }
+    return nativeFetch(input, init);
+  };
+}
+
 const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error("Could not find root element to mount to");

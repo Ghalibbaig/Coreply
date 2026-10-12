@@ -27,10 +27,22 @@ if (-not (Test-Path (Join-Path $DIST_DIR "index.html"))) {
 }
 
 $TARGET = "${VPS_USER}@${VPS_HOST}"
+$KEY = if ($env:SSH_KEY) { $env:SSH_KEY } else { Join-Path $HOME ".ssh\id_ed25519" }
+$SSH_OPTS = @("-i", $KEY, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+    "-o", "ConnectTimeout=20", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=8")
+
+ssh @SSH_OPTS -p $VPS_PORT $TARGET "echo ok" | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "SSH key login to $TARGET failed. Install your public key first." }
+
 Write-Host "Preparing website directory: $REMOTE_DIR"
-ssh -p $VPS_PORT $TARGET "mkdir -p '$REMOTE_DIR'"
+ssh @SSH_OPTS -p $VPS_PORT $TARGET "mkdir -p '$REMOTE_DIR'"
+if ($LASTEXITCODE -ne 0) { throw "Could not create $REMOTE_DIR" }
 
 Write-Host "Uploading dist files to ${TARGET}:${REMOTE_DIR}"
-scp -P $VPS_PORT -r "$DIST_DIR\*" "${TARGET}:${REMOTE_DIR}/"
+scp @SSH_OPTS -P $VPS_PORT -r "$DIST_DIR\*" "${TARGET}:${REMOTE_DIR}/"
+if ($LASTEXITCODE -ne 0) { throw "scp failed" }
+
+$remoteIndex = ssh @SSH_OPTS -p $VPS_PORT $TARGET "cd '$REMOTE_DIR' && find . -type d -exec chmod 755 {} + && find . -type f -exec chmod 644 {} + && test -s index.html && echo present"
+if ($remoteIndex -ne "present") { throw "Upload verification failed: index.html missing on server" }
 
 Write-Host "Website upload complete: https://coreply.my"

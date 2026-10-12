@@ -13,6 +13,10 @@ function getVoiceWsUrl(): string {
   if (loc.hostname === 'localhost' || loc.hostname === '127.0.0.1') {
     return 'ws://localhost:3002/ws/voice';
   }
+  const backendUrl = (import.meta.env.VITE_BACKEND_URL as string | undefined) || '';
+  if (backendUrl) {
+    return `${backendUrl.replace(/\/+$/, '').replace(/^http/, 'ws')}/ws/voice`;
+  }
   const proto = loc.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${proto}//${loc.host}/ws/voice`;
 }
