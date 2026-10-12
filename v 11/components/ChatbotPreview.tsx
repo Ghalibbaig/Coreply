@@ -209,6 +209,12 @@ const endCallTool = {
 const getNetworkFailureMessage = (err: unknown) => {
     const message = String((err as any)?.message || '').toLowerCase();
     const secureOrigin = typeof window !== 'undefined' && window.location.protocol === 'https:';
+    if (message.includes('ai_provider_suspended') || message.includes('provider is unavailable') || message.includes('consumer_suspended')) {
+        return 'AI is temporarily unavailable because the configured provider key is suspended. Please update the AI provider key, then retry.';
+    }
+    if (message.includes('ai_model_unavailable') || message.includes('model is no longer available')) {
+        return 'The configured AI model is no longer available. Choose a supported model, then retry.';
+    }
     if (message.includes('quota') || message.includes('429') || message.includes('too many requests') || message.includes('resource_exhausted') || message.includes('over capacity')) {
         return "I'm temporarily over capacity. Please try again in a moment.";
     }

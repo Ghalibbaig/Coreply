@@ -300,9 +300,24 @@ router.post(
         status: 'failed',
       }).catch(() => {});
 
-      res.status(500).json({
-        error: 'Failed to process message',
-        details: error.message,
+      const providerMessage = String(error?.message || '').toLowerCase();
+      const providerSuspended = providerMessage.includes('consumer_suspended') || providerMessage.includes('consumer suspended');
+      const modelUnavailable = providerMessage.includes('model') && (
+        providerMessage.includes('not found') ||
+        providerMessage.includes('no longer available')
+      );
+
+      res.status(providerSuspended || modelUnavailable ? 503 : 500).json({
+        error: providerSuspended
+          ? 'AI provider is unavailable. Update the configured Gemini API key.'
+          : modelUnavailable
+            ? 'The configured AI model is no longer available. Choose a supported model.'
+            : 'Failed to process message',
+        code: providerSuspended
+          ? 'AI_PROVIDER_SUSPENDED'
+          : modelUnavailable
+            ? 'AI_MODEL_UNAVAILABLE'
+            : 'AI_REQUEST_FAILED',
       });
     }
   }
