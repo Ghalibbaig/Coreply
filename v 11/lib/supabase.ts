@@ -16,10 +16,22 @@ if (!supabaseUrl || !supabaseAnonKey) {
   );
 }
 
+// The demo workspace id ("mock-ws") is not a UUID, so PostgREST rejects it with 400.
+// Answer those reads locally with an empty result instead of hitting the network.
+const demoAwareFetch: typeof fetch = (input, init) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  const method = (init?.method || (typeof input === 'object' && 'method' in input ? input.method : 'GET')).toUpperCase();
+  if ((method === 'GET' || method === 'HEAD') && url.includes('/rest/v1/') && url.includes('mock-ws')) {
+    return Promise.resolve(new Response(method === 'HEAD' ? null : '[]', { status: 200, headers: { 'Content-Type': 'application/json', 'Content-Range': '*/0' } }));
+  }
+  return fetch(input, init);
+};
+
 export const supabase = createClient(
   supabaseUrl,
   supabaseAnonKey,
   {
+    global: { fetch: demoAwareFetch },
     auth: {
       persistSession: true,
       autoRefreshToken: true,

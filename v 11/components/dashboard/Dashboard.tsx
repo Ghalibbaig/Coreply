@@ -915,7 +915,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         : null;
 
     return (
-        <div className="w-full min-h-screen bg-white dark:bg-[#020617] flex flex-col overflow-x-hidden text-gray-900 dark:text-gray-100 transition-colors duration-300" style={{ minHeight: '100dvh' }}>
+        <div className="w-full bg-white dark:bg-[#020617] flex flex-col overflow-hidden text-gray-900 dark:text-gray-100 transition-colors duration-300" style={{ height: '100dvh' }}>
              <Toast message={toastMessage} isVisible={isToastVisible} onClose={() => setIsToastVisible(false)} />
              {/* ── Slim top navigation bar — hidden inside inbox ── */}
             {(mainView === 'workspaces' && workspaceScreen === 'list') && (
@@ -969,12 +969,8 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                 </header>
             )}
                  <div className="flex-1 min-h-0 flex flex-row overflow-hidden relative">
-                {/* Sidebar */}
-                <aside className="h-full min-h-0 w-56 bg-white dark:bg-[#0A0B0F] border-r border-gray-100 dark:border-white/5 flex-shrink-0 overflow-y-auto custom-scrollbar">
-                    {/* ...sidebar content here (nav, logo, etc.)... */}
-                </aside>
                 {/* Main Content */}
-                <main className="flex-1 min-h-0 h-full overflow-y-auto">
+                <main className="flex-1 min-w-0 min-h-0 h-full overflow-y-auto">
                     <WorkspaceDataProvider workspaceId={selectedWorkspaceId}>
                         <Suspense fallback={<LoadingSpinner message="Loading workspace..." />}>
                             <ErrorBoundary>

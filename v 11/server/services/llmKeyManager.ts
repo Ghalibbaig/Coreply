@@ -156,7 +156,7 @@ export class LLMKeyManager {
     if (fallbackKey) {
       return {
         provider: 'google',
-        modelName: 'gemini-2.0-flash',
+        modelName: process.env.GEMINI_TEXT_MODEL || 'gemini-3.8-flash',
         apiKey: fallbackKey,
       };
     }

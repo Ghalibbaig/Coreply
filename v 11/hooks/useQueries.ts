@@ -7,6 +7,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import type { Workspace, Agent, ChatbotConfig } from '../types';
 
+// Demo/mock workspaces use non-UUID ids; querying Supabase with them returns HTTP 400.
+const isUuid = (v?: string) => !!v && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+
 // ─── Keys ────────────────────────────────────────────────────────────────────
 export const QK = {
   workspaces:       ['workspaces']                        as const,
@@ -53,7 +56,7 @@ export function useWorkspaces(userId?: string) {
 export function useWorkspace(wsId?: string) {
   return useQuery({
     queryKey: QK.workspace(wsId ?? ''),
-    enabled:  !!wsId,
+    enabled:  isUuid(wsId),
     staleTime: 30_000,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -74,7 +77,7 @@ export function useWorkspace(wsId?: string) {
 export function useAgents(wsId?: string) {
   return useQuery({
     queryKey: QK.agents(wsId ?? ''),
-    enabled:  !!wsId,
+    enabled:  isUuid(wsId),
     staleTime: 20_000,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -156,7 +159,7 @@ export function useMessages(convId?: string) {
 export function useUsageStats(wsId?: string) {
   return useQuery({
     queryKey: QK.usageStats(wsId ?? ''),
-    enabled:  !!wsId,
+    enabled:  isUuid(wsId),
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -196,7 +199,7 @@ export function useBillingPlans() {
 export function useUnreadCount(wsId?: string) {
   return useQuery({
     queryKey: QK.unreadCount(wsId ?? ''),
-    enabled:  !!wsId,
+    enabled:  isUuid(wsId),
     staleTime: 10_000,
     refetchInterval: 20_000,
     queryFn: async () => {
@@ -215,7 +218,7 @@ export function useUnreadCount(wsId?: string) {
 export function useChannelConfigs(workspaceId?: string) {
   return useQuery({
     queryKey: QK.channelConfigs(workspaceId ?? ''),
-    enabled:  !!workspaceId,
+    enabled:  isUuid(workspaceId),
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -232,7 +235,7 @@ export function useChannelConfigs(workspaceId?: string) {
 export function useContacts(wsId?: string, search?: string) {
   return useQuery({
     queryKey: [...QK.contacts(wsId ?? ''), search],
-    enabled:  !!wsId,
+    enabled:  isUuid(wsId),
     staleTime: 30_000,
     queryFn: async () => {
       let q = supabase

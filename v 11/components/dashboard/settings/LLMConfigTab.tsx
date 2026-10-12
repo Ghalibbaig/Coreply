@@ -62,7 +62,7 @@ const LLMConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: string) =>
       description: 'Gemini 2.0 Flash, Gemini Pro',
       required_credentials: ['API Key'],
       setup_guide: 'https://aistudio.google.com/app/apikey',
-      model_options: ['gemini-2.0-flash', 'gemini-pro']
+      model_options: ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-pro']
     },
     {
       type: 'anthropic',

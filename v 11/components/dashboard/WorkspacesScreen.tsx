@@ -29,13 +29,13 @@ const WorkspacesScreen: React.FC<WorkspacesScreenProps> = ({ workspaces, onOpenW
     };
 
     return (
-        <PageShell>
+        <PageShell maxWidthClassName="max-w-none" bodyClassName="!p-0 !px-0 !py-0">
             <AsyncStateFrame isLoading={false}>
                 <motion.header
                     initial={{ y: -20, opacity: 0 }}
                     animate={{ y: 0, opacity: 1 }}
                     transition={{ duration: 0.3 }}
-                    className="pt-6 sm:pt-8 pb-4 px-4 sm:px-10 flex flex-col md:flex-row justify-between items-center shrink-0 gap-4 sm:gap-6 sticky top-0 bg-white/95 dark:bg-[#020617]/95 backdrop-blur-xl z-10 border-b md:border-b-0 border-gray-200 dark:border-white/5"
+                    className="pt-4 sm:pt-6 pb-4 px-4 sm:px-8 flex flex-col md:flex-row justify-between md:items-center items-stretch shrink-0 gap-3 sm:gap-6 sticky top-0 bg-white/95 dark:bg-[#020617]/95 backdrop-blur-xl z-10 border-b border-gray-200 dark:border-white/5"
                 >
                     <div>
                         <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white tracking-tighter uppercase mb-0.5">Workspaces</h1>
@@ -52,7 +52,7 @@ const WorkspacesScreen: React.FC<WorkspacesScreenProps> = ({ workspaces, onOpenW
                         />
                     </div>
                 </motion.header>
-                <main className="flex-1 overflow-y-auto p-4 sm:p-10 pb-24 sm:pb-32 custom-scrollbar">
+                <div className="p-4 sm:p-8 pb-24 sm:pb-16">
                     <motion.div
                         variants={containerVariants}
                         initial="hidden"
@@ -87,7 +87,7 @@ const WorkspacesScreen: React.FC<WorkspacesScreenProps> = ({ workspaces, onOpenW
                             ))
                         )}
                     </motion.div>
-                </main>
+                </div>
             </AsyncStateFrame>
         </PageShell>
     );

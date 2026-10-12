@@ -363,9 +363,14 @@ export class UniversalLLMAdapter {
     tools?: LLMTool[]
   ): Promise<LLMResponse> {
     
+    // Google retires models regularly; map retired/audio-only IDs to a current text model.
+    const textDefault = process.env.GEMINI_TEXT_MODEL || 'gemini-3.8-flash';
+    const retired = /^gemini-(1\.|2\.0)|native-audio|^gemini-pro$/;
+    const resolvedModel = !model || retired.test(model) ? textDefault : model;
+
     const genAI = new GoogleGenerativeAI(apiKey);
     const geminiModel = genAI.getGenerativeModel({ 
-      model: model || 'gemini-2.5-flash-native-audio-preview-12-2025',
+      model: resolvedModel,
       systemInstruction: systemPrompt,
       ...(tools && tools.length > 0 ? {
         tools: [{
