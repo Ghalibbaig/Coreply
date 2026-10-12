@@ -35,10 +35,10 @@ const WorkspacesScreen: React.FC<WorkspacesScreenProps> = ({ workspaces, onOpenW
                     initial={{ y: -20, opacity: 0 }}
                     animate={{ y: 0, opacity: 1 }}
                     transition={{ duration: 0.3 }}
-                    className="pt-5 sm:pt-7 pb-5 px-4 sm:px-8 flex flex-col md:flex-row justify-between md:items-center items-stretch shrink-0 gap-3 sm:gap-6 sticky top-0 bg-white dark:bg-[#020617] z-10 border-b border-gray-200 dark:border-white/10"
+                    className="pt-4 sm:pt-6 pb-4 px-4 sm:px-8 flex flex-col md:flex-row justify-between md:items-center items-stretch shrink-0 gap-3 sm:gap-6 sticky top-0 bg-white/95 dark:bg-[#020617]/95 backdrop-blur-xl z-10 border-b border-gray-200 dark:border-white/5"
                 >
                     <div>
-                        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight mb-0.5">Workspaces</h1>
+                        <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white tracking-tighter uppercase mb-0.5">Workspaces</h1>
                         <p className="text-neutral-500 font-semibold text-xs hidden sm:block">Your AI agent environments</p>
                     </div>
                     <div className="relative group w-full md:w-72">
@@ -48,7 +48,7 @@ const WorkspacesScreen: React.FC<WorkspacesScreenProps> = ({ workspaces, onOpenW
                             value={search}
                             onChange={e => setSearch(e.target.value)}
                             placeholder="Search environment..."
-                            className="bg-gray-50 dark:bg-[#0F1115] border border-gray-200 dark:border-white/10 rounded-sm pl-10 pr-4 py-2.5 text-xs font-semibold text-gray-900 dark:text-white placeholder-gray-500 focus:ring-2 focus:ring-primary-500/20 w-full outline-none ring-0 tracking-wide"
+                            className="bg-gray-50 dark:bg-[#0F1115] border-none rounded-xl pl-11 pr-4 py-2.5 text-xs font-semibold text-gray-900 dark:text-white placeholder-gray-500 focus:ring-2 focus:ring-primary-500/10 w-full outline-none ring-0 tracking-wide"
                         />
                     </div>
                 </motion.header>
