@@ -12,16 +12,16 @@ const DesktopTopbar: React.FC<DesktopTopbarProps> = ({
   onOpenCommandPalette,
 }) => {
   return (
-    <header className="h-14 shrink-0 border-b border-gray-200 dark:border-white/10 bg-white/90 dark:bg-[#020617]/90 backdrop-blur px-5 flex items-center justify-between gap-4">
+    <header className="h-14 shrink-0 border-b border-[#d9dfe3] dark:border-white/10 bg-white dark:bg-[#020617] px-6 flex items-center justify-between gap-4">
       <div>
-        <p className="text-[10px] uppercase tracking-[0.2em] text-gray-500 dark:text-gray-400 font-bold">AI Operations Workspace</p>
-        <h1 className="text-sm md:text-base font-black">{currentSection}</h1>
+        <p className="text-[10px] uppercase tracking-[0.12em] text-gray-500 dark:text-gray-400 font-semibold">Workspace</p>
+        <h1 className="text-base md:text-lg font-semibold">{currentSection}</h1>
       </div>
 
       <div className="flex items-center gap-3">
         <button
           onClick={onOpenCommandPalette}
-          className="inline-flex items-center gap-2 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/[0.03] px-3 py-1.5 text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
+          className="inline-flex items-center gap-2 rounded-md border border-[#aeb8c2] dark:border-white/10 bg-white dark:bg-white/[0.03] px-3 py-1.5 text-xs text-gray-600 dark:text-gray-300 hover:bg-primary-50 dark:hover:bg-white/10 transition-colors"
           title="Open command palette"
         >
           <span>Search</span>

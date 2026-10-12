@@ -21,7 +21,7 @@
     min-height: 100%;
     margin: 0;
     padding: 0;
-    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-family: "72", "72full", Arial, sans-serif;
     overscroll-behavior: none; /* prevent pull-to-refresh on mobile */
     overflow-x: hidden;
     -webkit-tap-highlight-color: transparent; /* remove iOS tap flash */

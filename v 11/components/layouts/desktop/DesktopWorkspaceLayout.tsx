@@ -68,11 +68,11 @@ const DesktopWorkspaceLayout: React.FC<DesktopWorkspaceLayoutProps> = ({
 
   return (
     <div className="w-full h-full bg-white dark:bg-[#020617] text-gray-900 dark:text-gray-100">
-      <div className="grid h-full grid-cols-[252px_minmax(0,1fr)]">
-        <aside className="border-r border-gray-200 dark:border-white/10 bg-gray-50/80 dark:bg-[#0a0b0f] px-3 py-4 overflow-y-auto">
+      <div className="grid h-full grid-cols-[240px_minmax(0,1fr)]">
+        <aside className="border-r border-[#d9dfe3] dark:border-white/10 bg-[#f5f6f7] dark:bg-[#0a0b0f] px-0 py-3 overflow-y-auto">
           <button
             onClick={onBack}
-            className="w-full flex items-center gap-3 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 px-3 py-2 text-left hover:border-primary-300 dark:hover:border-primary-400 transition-colors"
+            className="mx-3 w-[calc(100%-1.5rem)] flex items-center gap-3 border-b border-[#d9dfe3] dark:border-white/10 bg-transparent px-3 pb-3 text-left transition-colors"
             title="Back to workspaces"
           >
             <span
@@ -87,13 +87,13 @@ const DesktopWorkspaceLayout: React.FC<DesktopWorkspaceLayoutProps> = ({
             </span>
           </button>
 
-          <nav className="mt-5 space-y-1.5">
+          <nav className="mt-4 space-y-0.5">
             <button
               onClick={() => onSelectTab(null)}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+              className={`w-full flex items-center gap-3 border-l-4 px-4 py-2 text-sm font-semibold transition-colors ${
                 activeTab === null
-                  ? 'bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300'
-                  : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5'
+                  ? 'border-primary-600 bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300'
+                  : 'border-transparent text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5'
               }`}
             >
               <span className="w-2 h-2 rounded-full bg-primary-500" />
@@ -107,10 +107,10 @@ const DesktopWorkspaceLayout: React.FC<DesktopWorkspaceLayoutProps> = ({
                 <button
                   key={item.id}
                   onClick={() => onSelectTab(item.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors ${
+                  className={`w-full flex items-center gap-3 border-l-4 px-4 py-2 text-sm transition-colors ${
                     selected
-                      ? 'bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300'
-                      : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5'
+                      ? 'border-primary-600 bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300'
+                      : 'border-transparent text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />

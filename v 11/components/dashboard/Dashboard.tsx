@@ -919,20 +919,20 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
              <Toast message={toastMessage} isVisible={isToastVisible} onClose={() => setIsToastVisible(false)} />
              {/* ── Slim top navigation bar — hidden inside inbox ── */}
             {(mainView === 'workspaces' && workspaceScreen === 'list') && (
-                <header className="shrink-0 flex items-center justify-between px-2 sm:px-3 border-b border-gray-100 dark:border-white/5 bg-white dark:bg-[#0A0B0F] z-50 h-10">
+                <header className="shrink-0 flex items-center justify-between px-3 sm:px-5 border-b border-gray-200 dark:border-white/10 bg-white dark:bg-[#0A0B0F] z-50 h-12">
                  {/* Left: logo */}
-                 <button onClick={() => handleSetActiveView('workspaces')} className="w-7 h-7 bg-primary-600 rounded-lg flex items-center justify-center shadow shrink-0">
+                 <button onClick={() => handleSetActiveView('workspaces')} className="w-8 h-8 bg-primary-600 rounded-sm flex items-center justify-center shrink-0">
                      <span className="font-black text-sm text-white leading-none">C</span>
                  </button>
                  {/* Center: nav items */}
-                 <nav className="flex items-center gap-0.5">
+                 <nav className="flex items-center gap-1">
                      {topNavItems.map(({ view, label, Icon }) => (
                          <button
                              key={view}
                              onClick={() => handleSetActiveView(view)}
-                             className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] sm:text-[10px] font-black uppercase tracking-wide transition-all ${
+                             className={`flex items-center gap-1.5 px-3 py-2 rounded-sm text-[11px] sm:text-[10px] font-bold uppercase tracking-wide transition-colors ${
                                  mainView === view
-                                     ? 'bg-primary-600 text-white shadow'
+                                     ? 'bg-primary-600 text-white'
                                      : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5'
                              }`}
                          >
@@ -943,10 +943,10 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                  </nav>
                  {/* Right: theme + notifications + avatar */}
                  <div className="flex items-center gap-1">
-                     <button onClick={toggleTheme} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
+                     <button onClick={toggleTheme} className="p-2 rounded-sm text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
                          {themeMode === 'dark' ? <SunIcon className="w-4 h-4" /> : <MoonIcon className="w-4 h-4" />}
                      </button>
-                     <button onClick={() => setNotifOpen(true)} className="relative p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
+                     <button onClick={() => setNotifOpen(true)} className="relative p-2 rounded-sm text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
                          {(unreadCount > 0 || inboxUnreadCount > 0) && (
                              <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-red-500 text-white text-[7px] font-bold rounded-full flex items-center justify-center">{Math.max(unreadCount, inboxUnreadCount) > 9 ? '9+' : Math.max(unreadCount, inboxUnreadCount)}</span>
