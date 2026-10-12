@@ -58,7 +58,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(({
           className={[
             'bg-white/5 border transition-all duration-200 outline-none font-medium',
             'placeholder:text-gray-500 text-gray-100',
-            'focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500/60',
+            'focus:ring-2 focus:ring-primary-500/40 focus:border-primary-500/60',
             error
               ? 'border-red-500/60 focus:ring-red-500/40'
               : 'border-white/10 hover:border-white/20',

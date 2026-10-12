@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Agent, AgentChannel } from '../../types';
-import { CHANNEL_ICONS } from '../dashboard/AllAgentsScreen';
+import { CHANNEL_ICONS } from '../../utils/constants';
 import { CheckCircleIcon } from '../icons/CheckCircleIcon';
 import { LinkIcon } from '../icons/LinkIcon';
 import { MonitorIcon } from '../icons/MonitorIcon';
@@ -134,8 +134,8 @@ const WebPublish: React.FC<{ agent: Agent, showToast: (message: string) => void 
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
                 {/* Deployment Config */}
                 <div className="lg:col-span-3 space-y-6 text-left">
-                    <div className="bg-gradient-to-br from-indigo-600/20 to-cyan-500/5 border border-indigo-500/20 rounded-3xl p-8 flex items-start gap-6">
-                        <div className="p-4 bg-indigo-600 rounded-2xl text-white shadow-glow flex-shrink-0">
+                    <div className="bg-gradient-to-br from-primary-600/20 to-cyan-500/5 border border-primary-500/20 rounded-3xl p-8 flex items-start gap-6">
+                        <div className="p-4 bg-primary-600 rounded-2xl text-white shadow-glow flex-shrink-0">
                             <CodeIcon className="w-8 h-8" />
                         </div>
                         <div>
@@ -146,33 +146,33 @@ const WebPublish: React.FC<{ agent: Agent, showToast: (message: string) => void 
 
                     <div className="bg-white dark:bg-luxury-900 p-8 rounded-3xl border border-gray-200 dark:border-white/5 space-y-8 shadow-2xl">
                         <h3 className="font-black text-gray-800 dark:text-gray-200 text-xs uppercase tracking-[0.2em] flex items-center gap-3">
-                             <div className="w-2 h-2 rounded-full bg-indigo-500 shadow-glow"></div>
+                             <div className="w-2 h-2 rounded-full bg-primary-500 shadow-glow"></div>
                              Behavioral Rules
                         </h3>
                         
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                             <div className="space-y-6">
-                                <div className="flex items-center justify-between p-4 bg-gray-50 dark:bg-white/[0.02] rounded-2xl border border-transparent hover:border-indigo-500/30 transition-all cursor-pointer" onClick={() => setConfig(p => ({...p, autoOpen: !p.autoOpen}))}>
+                                <div className="flex items-center justify-between p-4 bg-gray-50 dark:bg-white/[0.02] rounded-2xl border border-transparent hover:border-primary-500/30 transition-all cursor-pointer" onClick={() => setConfig(p => ({...p, autoOpen: !p.autoOpen}))}>
                                     <div>
                                         <p className="text-sm font-black text-gray-900 dark:text-white uppercase tracking-tight">Proactive Mode</p>
                                         <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mt-0.5">Auto-trigger on visit</p>
                                     </div>
-                                    <button className={`w-12 h-6 rounded-full p-1 transition-all duration-300 ${config.autoOpen ? 'bg-indigo-600 shadow-glow' : 'bg-gray-300 dark:bg-gray-700'}`}>
+                                    <button className={`w-12 h-6 rounded-full p-1 transition-all duration-300 ${config.autoOpen ? 'bg-primary-600 shadow-glow' : 'bg-gray-300 dark:bg-gray-700'}`}>
                                         <div className={`w-4 h-4 bg-white rounded-full shadow-lg transform transition-transform duration-300 ${config.autoOpen ? 'translate-x-6' : ''}`} />
                                     </button>
                                 </div>
 
                                 {config.autoOpen && (
-                                    <div className="p-5 bg-indigo-500/5 rounded-2xl border border-indigo-500/20 animate-in slide-in-from-top-4 duration-300">
+                                    <div className="p-5 bg-primary-500/5 rounded-2xl border border-primary-500/20 animate-in slide-in-from-top-4 duration-300">
                                         <div className="flex justify-between items-center mb-4">
                                             <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest">Initial Delay</label>
-                                            <span className="text-xs font-black text-indigo-500">{config.openDelay} Seconds</span>
+                                            <span className="text-xs font-black text-primary-500">{config.openDelay} Seconds</span>
                                         </div>
                                         <input 
                                             type="range" min="0" max="30" step="1" 
                                             value={config.openDelay} 
                                             onChange={(e) => setConfig(p => ({...p, openDelay: parseInt(e.target.value)}))}
-                                            className="w-full h-1.5 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+                                            className="w-full h-1.5 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-primary-500"
                                         />
                                     </div>
                                 )}
@@ -182,7 +182,7 @@ const WebPublish: React.FC<{ agent: Agent, showToast: (message: string) => void 
                                 <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-3 block px-1">Screen Position</label>
                                 <div className="flex bg-gray-50 dark:bg-luxury-950 p-1.5 rounded-2xl border border-gray-200 dark:border-white/5">
                                     {['left', 'right'].map(pos => (
-                                        <button key={pos} onClick={() => setConfig(p => ({...p, position: pos}))} className={`flex-1 py-3 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all ${config.position === pos ? 'bg-white dark:bg-indigo-600 shadow-xl text-indigo-600 dark:text-white' : 'text-gray-400 hover:text-gray-600'}`}>
+                                        <button key={pos} onClick={() => setConfig(p => ({...p, position: pos}))} className={`flex-1 py-3 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all ${config.position === pos ? 'bg-white dark:bg-primary-600 shadow-xl text-primary-600 dark:text-white' : 'text-gray-400 hover:text-gray-600'}`}>
                                             {pos}
                                         </button>
                                     ))}
@@ -194,13 +194,13 @@ const WebPublish: React.FC<{ agent: Agent, showToast: (message: string) => void 
                     <div className="space-y-4">
                          <div className="flex justify-between items-center px-2">
                             <h3 className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em]">HTML Embed Snippet</h3>
-                            <button onClick={() => { navigator.clipboard.writeText(embedCode); showToast('Code copied to clipboard!'); }} className="text-[10px] font-black text-indigo-500 hover:text-indigo-400 transition-all flex items-center gap-2 uppercase tracking-widest">
+                            <button onClick={() => { navigator.clipboard.writeText(embedCode); showToast('Code copied to clipboard!'); }} className="text-[10px] font-black text-primary-500 hover:text-primary-400 transition-all flex items-center gap-2 uppercase tracking-widest">
                                 <CodeIcon className="w-4 h-4" /> Copy Snippet
                             </button>
                          </div>
                         <div className="bg-luxury-950 rounded-[32px] p-4 sm:p-8 relative group overflow-hidden border border-white/5 shadow-2xl">
-                            <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-indigo-600 via-purple-600 to-cyan-400"></div>
-                            <pre className="text-indigo-300 text-[10px] sm:text-xs font-mono overflow-x-auto leading-relaxed opacity-90 scrollbar-thin scrollbar-thumb-indigo-500/30 scrollbar-track-transparent">
+                            <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-primary-600 via-purple-600 to-cyan-400"></div>
+                            <pre className="text-primary-300 text-[10px] sm:text-xs font-mono overflow-x-auto leading-relaxed opacity-90 scrollbar-thin scrollbar-thumb-primary-500/30 scrollbar-track-transparent">
                                 {embedCode}
                             </pre>
                         </div>
@@ -209,14 +209,14 @@ const WebPublish: React.FC<{ agent: Agent, showToast: (message: string) => void 
 
                 {/* Direct Access Sidebar */}
                 <div className="lg:col-span-2 space-y-6">
-                    <div className="bg-gradient-to-br from-indigo-600 to-indigo-900 p-10 rounded-[48px] text-center shadow-float relative overflow-hidden group">
+                    <div className="bg-gradient-to-br from-primary-600 to-primary-900 p-10 rounded-[48px] text-center shadow-float relative overflow-hidden group">
                         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_var(--tw-gradient-stops))] from-white/10 via-transparent to-transparent"></div>
                         
                         <div className="relative z-10 flex flex-col items-center">
                             <h3 className="text-2xl font-black text-white mb-2 uppercase tracking-tighter">Direct Connect</h3>
-                            <p className="text-indigo-100/70 text-xs font-bold mb-8 uppercase tracking-widest">Public Landing Link</p>
+                            <p className="text-primary-100/70 text-xs font-bold mb-8 uppercase tracking-widest">Public Landing Link</p>
                             
-                            <div className="bg-white p-6 rounded-[40px] shadow-2xl mb-8 transform group-hover:scale-105 transition-all duration-700 border-8 border-indigo-400/20">
+                            <div className="bg-white p-6 rounded-[40px] shadow-2xl mb-8 transform group-hover:scale-105 transition-all duration-700 border-8 border-primary-400/20">
                                 <img 
                                     src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(directUrl)}&bgcolor=ffffff&color=4f46e5`} 
                                     alt="QR Access" 
@@ -224,7 +224,7 @@ const WebPublish: React.FC<{ agent: Agent, showToast: (message: string) => void 
                                 />
                             </div>
 
-                            <button onClick={() => { navigator.clipboard.writeText(directUrl); showToast('Link copied!'); }} className="w-full bg-white text-indigo-600 font-black py-4 rounded-[20px] text-[10px] uppercase tracking-[0.2em] shadow-xl hover:bg-gray-50 active:scale-95 transition-all flex items-center justify-center gap-3">
+                            <button onClick={() => { navigator.clipboard.writeText(directUrl); showToast('Link copied!'); }} className="w-full bg-white text-primary-600 font-black py-4 rounded-[20px] text-[10px] uppercase tracking-[0.2em] shadow-xl hover:bg-gray-50 active:scale-95 transition-all flex items-center justify-center gap-3">
                                 <LinkIcon className="w-4 h-4" /> Copy Landing Link
                             </button>
                         </div>
@@ -240,7 +240,7 @@ const WebPublish: React.FC<{ agent: Agent, showToast: (message: string) => void 
                                 { t: 'Lead CRM Active', done: true }
                             ].map((step, i) => (
                                 <div key={i} className="flex items-center gap-4 group">
-                                    <div className={`w-6 h-6 rounded-full flex items-center justify-center border-2 transition-colors ${step.done ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-200 dark:border-gray-800 text-transparent'}`}>
+                                    <div className={`w-6 h-6 rounded-full flex items-center justify-center border-2 transition-colors ${step.done ? 'bg-primary-600 border-primary-600 text-white' : 'border-gray-200 dark:border-gray-800 text-transparent'}`}>
                                         <CheckCircleIcon className="w-3.5 h-3.5" />
                                     </div>
                                     <span className={`text-xs font-bold transition-opacity ${step.done ? 'text-gray-900 dark:text-gray-200' : 'text-gray-400 opacity-50'}`}>{step.t}</span>
@@ -265,8 +265,8 @@ const WhatsAppPublish: React.FC = () => (
         </div>
 
         <div className="bg-white dark:bg-luxury-900 border border-gray-100 dark:border-white/5 rounded-[32px] p-8 space-y-6">
-            <h3 className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span> Setup Steps
+            <h3 className="text-xs font-black text-primary-600 dark:text-primary-400 uppercase tracking-widest flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary-500"></span> Setup Steps
             </h3>
             <ol className="space-y-5">
                 {[
@@ -277,7 +277,7 @@ const WhatsAppPublish: React.FC = () => (
                     { step: '5', title: 'Go Live', desc: 'Click the "Go Live Now" button above to set your agent status to Live. Incoming WhatsApp messages will now be handled by AI automatically.' },
                 ].map(item => (
                     <li key={item.step} className="flex gap-4">
-                        <span className="flex-shrink-0 w-7 h-7 rounded-full bg-indigo-600 text-white text-xs font-black flex items-center justify-center shadow-lg shadow-indigo-500/30">{item.step}</span>
+                        <span className="flex-shrink-0 w-7 h-7 rounded-full bg-primary-600 text-white text-xs font-black flex items-center justify-center shadow-lg shadow-primary-500/30">{item.step}</span>
                         <div>
                             <p className="text-sm font-bold text-gray-900 dark:text-white">{item.title}</p>
                             <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-relaxed">{item.desc}</p>
@@ -317,8 +317,8 @@ const InstagramPublish: React.FC = () => (
         </div>
 
         <div className="bg-white dark:bg-luxury-900 border border-gray-100 dark:border-white/5 rounded-[32px] p-8 space-y-6">
-            <h3 className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span> Setup Steps
+            <h3 className="text-xs font-black text-primary-600 dark:text-primary-400 uppercase tracking-widest flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary-500"></span> Setup Steps
             </h3>
             <ol className="space-y-5">
                 {[
@@ -361,8 +361,8 @@ const FacebookPublish: React.FC = () => (
         </div>
 
         <div className="bg-white dark:bg-luxury-900 border border-gray-100 dark:border-white/5 rounded-[32px] p-8 space-y-6">
-            <h3 className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span> Setup Steps
+            <h3 className="text-xs font-black text-primary-600 dark:text-primary-400 uppercase tracking-widest flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary-500"></span> Setup Steps
             </h3>
             <ol className="space-y-5">
                 {[
@@ -397,16 +397,16 @@ const FacebookPublish: React.FC = () => (
 const VoicePublish: React.FC = () => (
     <div className="max-w-3xl mx-auto zoom-in-95 duration-700 space-y-6 py-6">
         <div className="text-center mb-8">
-            <div className="w-20 h-20 mx-auto bg-indigo-500/10 rounded-[40px] flex items-center justify-center mb-4 shadow-glow shadow-indigo-500/20 border border-indigo-500/20">
-                <PhoneIcon className="w-10 h-10 text-indigo-600" />
+            <div className="w-20 h-20 mx-auto bg-primary-500/10 rounded-[40px] flex items-center justify-center mb-4 shadow-glow shadow-primary-500/20 border border-primary-500/20">
+                <PhoneIcon className="w-10 h-10 text-primary-600" />
             </div>
             <h2 className="text-3xl font-black text-gray-900 dark:text-white mb-2 uppercase tracking-tighter">Voice Agent</h2>
             <p className="text-gray-500 dark:text-gray-400 font-medium">Deploy your AI as a voice assistant for phone calls.</p>
         </div>
 
         <div className="bg-white dark:bg-luxury-900 border border-gray-100 dark:border-white/5 rounded-[32px] p-8 space-y-6">
-            <h3 className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span> Setup Steps
+            <h3 className="text-xs font-black text-primary-600 dark:text-primary-400 uppercase tracking-widest flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary-500"></span> Setup Steps
             </h3>
             <ol className="space-y-5">
                 {[
@@ -417,7 +417,7 @@ const VoicePublish: React.FC = () => (
                     { step: '5', title: 'Test Inbound and Outbound', desc: 'Use the Calls app for outbound tests, then call your number directly to verify the inbound experience handled by this agent.' },
                 ].map(item => (
                     <li key={item.step} className="flex gap-4">
-                        <span className="flex-shrink-0 w-7 h-7 rounded-full bg-indigo-600 text-white text-xs font-black flex items-center justify-center shadow-lg shadow-indigo-500/30">{item.step}</span>
+                        <span className="flex-shrink-0 w-7 h-7 rounded-full bg-primary-600 text-white text-xs font-black flex items-center justify-center shadow-lg shadow-primary-500/30">{item.step}</span>
                         <div>
                             <p className="text-sm font-bold text-gray-900 dark:text-white">{item.title}</p>
                             <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-relaxed">{item.desc}</p>
@@ -439,7 +439,7 @@ const VoicePublish: React.FC = () => (
             href="https://www.twilio.com/docs/voice"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-center gap-3 w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-4 rounded-[20px] text-xs uppercase tracking-[0.2em] shadow-lg active:scale-95 transition-all"
+            className="flex items-center justify-center gap-3 w-full bg-primary-600 hover:bg-primary-700 text-white font-black py-4 rounded-[20px] text-xs uppercase tracking-[0.2em] shadow-lg active:scale-95 transition-all"
         >
             <PhoneIcon className="w-5 h-5" /> Open Twilio Voice Docs
         </a>
@@ -474,12 +474,12 @@ const PublishPanel: React.FC<PublishPanelProps> = ({ agent, selectedChannel, sho
             <div className="max-w-6xl mx-auto p-8 md:p-12">
                 <div className="mb-12 bg-white dark:bg-luxury-900 border border-gray-100 dark:border-white/5 rounded-[40px] p-10 flex items-center justify-between shadow-xl">
                     <div className="flex items-center gap-8">
-                        <div className={`w-16 h-16 rounded-3xl flex items-center justify-center text-xs font-black uppercase tracking-widest border-2 transition-all duration-500 ${currentStatus === 'Live' ? 'bg-indigo-600/10 text-indigo-600 border-indigo-600/20 shadow-glow' : 'bg-gray-100 text-gray-400 border-gray-200'}`}>
+                        <div className={`w-16 h-16 rounded-3xl flex items-center justify-center text-xs font-black uppercase tracking-widest border-2 transition-all duration-500 ${currentStatus === 'Live' ? 'bg-primary-600/10 text-primary-600 border-primary-600/20 shadow-glow' : 'bg-gray-100 text-gray-400 border-gray-200'}`}>
                             {currentStatus === 'Live' ? 'LIVE' : 'OFF'}
                         </div>
                         <div>
                             <h2 className="text-2xl font-black text-gray-900 dark:text-white uppercase tracking-tighter mb-1">
-                                Runtime Status: <span className={currentStatus === 'Live' ? 'text-indigo-600' : 'text-gray-400'}>{currentStatus}</span>
+                                Runtime Status: <span className={currentStatus === 'Live' ? 'text-primary-600' : 'text-gray-400'}>{currentStatus}</span>
                             </h2>
                             <p className="text-sm font-bold text-gray-400 uppercase tracking-widest">
                                 {currentStatus === 'Live' ? 'Cloud services active globally.' : 'Development mode enabled.'}
@@ -489,7 +489,7 @@ const PublishPanel: React.FC<PublishPanelProps> = ({ agent, selectedChannel, sho
                     <button 
                         onClick={handleStatusToggle}
                         disabled={isUpdatingStatus}
-                        className={`px-10 py-4 rounded-2xl font-black text-xs uppercase tracking-[0.2em] transition-all transform active:scale-95 shadow-2xl ${currentStatus === 'Live' ? 'bg-gray-900 text-white hover:bg-black' : 'bg-indigo-600 text-white hover:bg-indigo-500 shadow-indigo-500/20'}`}
+                        className={`px-10 py-4 rounded-2xl font-black text-xs uppercase tracking-[0.2em] transition-all transform active:scale-95 shadow-2xl ${currentStatus === 'Live' ? 'bg-gray-900 text-white hover:bg-black' : 'bg-primary-600 text-white hover:bg-primary-500 shadow-primary-500/20'}`}
                     >
                         {isUpdatingStatus ? 'Syncing...' : (currentStatus === 'Live' ? 'Disable Global Access' : 'Go Live Now')}
                     </button>
@@ -507,7 +507,7 @@ const PublishPanel: React.FC<PublishPanelProps> = ({ agent, selectedChannel, sho
                                     onClick={() => setActiveTab(tab.id)}
                                     className={`flex items-center gap-2 px-6 py-3 rounded-[24px] font-black text-[10px] uppercase tracking-widest transition-all whitespace-nowrap ${
                                         isActive 
-                                            ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/30' 
+                                            ? 'bg-primary-600 text-white shadow-lg shadow-primary-500/30' 
                                             : 'text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-white/5'
                                     }`}
                                 >

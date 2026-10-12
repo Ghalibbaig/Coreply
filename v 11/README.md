@@ -20,6 +20,27 @@ npm install
 npm run dev
 ```
 
+### Full Local Stack
+Required for authenticated dashboard calls and realtime voice during development.
+
+```bash
+cd "c:\Users\user\Downloads\GOOGLE APP\v 11"
+npm install
+npm run dev:stack
+```
+
+Before starting the stack, create these files from the existing templates and fill in real values:
+- `.env`
+- `server/.env`
+- `realtime-voice-server/.env`
+
+Runtime check:
+
+```bash
+cd "c:\Users\user\Downloads\GOOGLE APP\v 11"
+npm run diagnose:runtime
+```
+
 ## Build Validation
 ```bash
 cd "c:\Users\user\Downloads\GOOGLE APP\v 11"
@@ -28,6 +49,72 @@ npm run build
 cd "c:\Users\user\Downloads\GOOGLE APP\v 11\server"
 npm run build
 ```
+
+## VPS Deployment
+
+The repository is connected to the VPS through GitHub Actions. Every push to
+`main` runs the workflow at
+[`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml), which SSHes
+to the VPS, pulls the repository, and runs the canonical build/restart/health
+check flow.
+
+Configure these GitHub repository secrets before using automatic deployment:
+
+- `VPS_HOST`: SSH hostname or IP address (for example `145.79.25.140`)
+- `VPS_USER`: SSH user (for example `u913596589`)
+- `VPS_PORT`: SSH port (for example `65002`; defaults to `22`)
+- `VPS_SSH_KEY`: private SSH key accepted by the VPS
+- `APP_DIR`: repository checkout directory (optional; defaults to `/var/www/coreply`)
+- `VPS_DOMAIN`: public domain (optional; defaults to `coreply.my`)
+
+The server must have the repository checked out at `$APP_DIR`, with the deploy
+key configured for `git pull`. The root-only
+[`deploy/server-setup.sh`](./deploy/server-setup.sh) is intended only for a
+root Ubuntu VPS; do not run it on a restricted website-hosting account.
+
+For a website-hosting account, confirm that Node.js, npm, a writable app
+directory, and a supported process manager are available before enabling the
+workflow. The existing Nginx/PM2 scripts require server-level access and may
+not be available on shared hosting.
+
+The current `coreply.my` hosting account does not have Node.js/npm. Deploy its
+static frontend by building locally and uploading `dist/`:
+
+```powershell
+.\deploy\upload-website.ps1
+```
+
+This uploads to `/home/u913596589/domains/coreply.my/public_html`. Backend API
+and realtime voice services must run on a separate server, such as the root
+VPS, and the frontend build must use the correct production backend URL.
+
+For a root Ubuntu VPS, complete the one-time setup with
+[`deploy/server-setup.sh`](./deploy/server-setup.sh). Keep runtime secrets
+only in the VPS environment files; never add them to GitHub or the repository.
+
+### Manual VPS build and verification
+
+Run this on the VPS after syncing code:
+
+```bash
+cd "/var/www/coreply/v 11"
+DOMAIN=coreply.my bash deploy/vps-build-deploy-check.sh
+```
+
+This command performs:
+- app sync and full build/restart (`deploy/start.sh`)
+- production health verification (`deploy/post-deploy-check.sh`)
+
+### Manual Windows fallback
+
+If GitHub Actions is unavailable, upload the source directly from Windows:
+
+```powershell
+.\deploy\upload-to-vps.ps1
+```
+
+Then SSH to the VPS and run the manual build command above. This fallback
+does not replace the GitHub Actions deployment path.
 
 ## Notes
 - Keep secrets in environment files only.

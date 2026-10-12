@@ -43,7 +43,7 @@ export const Card: React.FC<CardProps> = ({
       'rounded-2xl transition-all duration-200',
       variantClasses[variant],
       paddingClasses[padding],
-      hoverable || onClick ? 'cursor-pointer hover:border-indigo-500/30 hover:shadow-md hover:shadow-indigo-500/10' : '',
+      hoverable || onClick ? 'cursor-pointer hover:border-primary-500/30 hover:shadow-md hover:shadow-primary-500/10' : '',
       className,
     ].join(' ')}
   >

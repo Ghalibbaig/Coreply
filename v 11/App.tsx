@@ -8,6 +8,9 @@ import ErrorBoundary from './components/ErrorBoundary';
 import LoadingSpinner from './components/LoadingSpinner';
 import { Toast } from './components/Toast';
 import { AlertTriangleIcon } from './components/icons/AlertTriangleIcon';
+import { ThemeProvider } from './context/ThemeContext';
+import { PWAInstallBanner } from './components/PWAInstallBanner';
+import { AppShell, useCommandPalette } from './components/layouts';
 
 const queryClient = new QueryClient({
     defaultOptions: {
@@ -35,6 +38,7 @@ const PublicAgentChat = lazy(() => import('./components/PublicAgentChat'));
 const AppInner: React.FC = () => {
     const navigate = useNavigate();
     const location = useLocation();
+    const { open: openCommandPalette } = useCommandPalette();
 
     const [currentUser, setCurrentUser] = useState<User | null>(null);
     const [appState, setAppStateRaw] = useState<'landing' | 'auth' | 'billing' | 'dashboard'>('landing');
@@ -49,6 +53,29 @@ const AppInner: React.FC = () => {
     const authRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const authRetryAttemptRef = useRef(0);
     const currentUserRef = useRef<User | null>(null);
+
+    // DEV HELPERS: auto-login a demo user when running in local dev for QA flows
+    useEffect(() => {
+        // Vite sets import.meta.env.DEV during local dev
+        // Only enable when no user is already set to avoid clobbering real sessions
+        try {
+            if ((import.meta as any).env?.DEV && !currentUser) {
+                const demo: User = {
+                    id: 'user-dev-demo',
+                    name: 'Demo User',
+                    email: 'demo@local',
+                    avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=dev-demo`,
+                    role: 'user',
+                    planId: 'pro',
+                    joinDate: new Date().toISOString(),
+                };
+                setCurrentUser(demo);
+                setAppStateRaw('dashboard');
+            }
+        } catch (e) {
+            // swallow - shouldn't block app
+        }
+    }, []);
 
     useEffect(() => {
         currentUserRef.current = currentUser;
@@ -329,7 +356,7 @@ const AppInner: React.FC = () => {
     if (publicAgentId) {
         return (
             <Suspense fallback={<LoadingSpinner message="Loading chat..." />}>
-                <div className="h-screen w-screen bg-transparent font-sans text-gray-900 dark:text-gray-200">
+                <div className="w-full min-h-screen bg-transparent font-sans text-gray-900 dark:text-gray-200" style={{ minHeight: '100dvh' }}>
                     <PublicAgentChat agentId={publicAgentId} />
                 </div>
             </Suspense>
@@ -338,10 +365,10 @@ const AppInner: React.FC = () => {
 
     if (isLoading) {
         return (
-            <div className="h-screen w-screen bg-[#020617] flex flex-col items-center justify-center text-white gap-6">
+            <div className="w-full min-h-screen bg-[#020617] flex flex-col items-center justify-center text-white gap-6" style={{ minHeight: '100dvh' }}>
                 <div className="relative">
-                    <div className="w-16 h-16 border-4 border-indigo-500/20 rounded-full"></div>
-                    <div className="absolute top-0 left-0 w-16 h-16 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+                    <div className="w-16 h-16 border-4 border-primary-500/20 rounded-full"></div>
+                    <div className="absolute top-0 left-0 w-16 h-16 border-4 border-primary-500 border-t-transparent rounded-full animate-spin"></div>
                 </div>
                 <p className="text-white font-bold tracking-widest uppercase text-xs animate-pulse">{loadingMessage}</p>
             </div>
@@ -350,7 +377,7 @@ const AppInner: React.FC = () => {
 
     if (connectionError) {
         return (
-            <div className="h-screen w-screen bg-[#020617] flex flex-col items-center justify-center p-6 text-center">
+            <div className="w-full min-h-screen bg-[#020617] flex flex-col items-center justify-center p-6 text-center" style={{ minHeight: '100dvh' }}>
                 <div className="glass-panel p-10 rounded-[40px] max-w-lg border-red-500/20 shadow-glow shadow-red-500/10 scale-in bg-gray-900">
                     <div className="w-20 h-20 bg-red-500/10 rounded-3xl flex items-center justify-center text-red-500 mx-auto mb-8">
                         <AlertTriangleIcon className="w-10 h-10" />
@@ -387,15 +414,19 @@ const AppInner: React.FC = () => {
     };
 
     return (
-        <div className="h-screen w-screen bg-white dark:bg-[#020617] font-sans text-gray-900 dark:text-gray-200 transition-colors duration-300">
+        <AppShell
+            className="font-sans transition-colors duration-300"
+            contentClassName="h-full"
+            onCommandPaletteToggle={openCommandPalette}
+            toastHost={<Toast message={toastMessage} isVisible={isToastVisible} onClose={() => setIsToastVisible(false)} />}
+        >
             <a href="#main-content" className="skip-to-content">Skip to content</a>
-            <Toast message={toastMessage} isVisible={isToastVisible} onClose={() => setIsToastVisible(false)} />
             <Suspense fallback={<LoadingSpinner message="Loading module..." />}>
-                <main id="main-content" role="main" className="h-full">
+                <div id="main-content" className="h-full min-h-0 w-full overflow-hidden">
                     {renderContent()}
-                </main>
+                </div>
             </Suspense>
-        </div>
+        </AppShell>
     );
 };
 
@@ -413,7 +444,7 @@ const PublicChatRoute: React.FC = () => {
     if (!agentId) return <div className="h-screen flex items-center justify-center text-gray-400">No agent specified.</div>;
     return (
         <Suspense fallback={<LoadingSpinner message="Loading chat..." />}>
-            <div className="h-screen w-screen bg-transparent font-sans text-gray-900 dark:text-gray-200">
+            <div className="w-full min-h-screen bg-transparent font-sans text-gray-900 dark:text-gray-200" style={{ minHeight: '100dvh' }}>
                 <PublicAgentChat agentId={agentId} />
             </div>
         </Suspense>
@@ -424,18 +455,21 @@ const PublicChatRoute: React.FC = () => {
 // Root — BrowserRouter wraps everything for URL-based navigation
 // ──────────────────────────────────────────────────────────────────────────────
 const App: React.FC = () => (
-    <BrowserRouter>
-        <QueryClientProvider client={queryClient}>
+    <ThemeProvider>
+        <BrowserRouter>
             <ErrorBoundary>
-                <Routes>
-                    {/* Standalone public widget — transparent background */}
-                    <Route path="/chat/:agentId" element={<PublicChatRoute />} />
-                    {/* All other paths handled by AppInner (auth-aware) */}
-                    <Route path="*" element={<AppInner />} />
-                </Routes>
+                <PWAInstallBanner />
+                <QueryClientProvider client={queryClient}>
+                    <Routes>
+                        {/* Standalone public widget — transparent background */}
+                        <Route path="/chat/:agentId" element={<PublicChatRoute />} />
+                        {/* All other paths handled by AppInner (auth-aware) */}
+                        <Route path="*" element={<AppInner />} />
+                    </Routes>
+                </QueryClientProvider>
             </ErrorBoundary>
-        </QueryClientProvider>
-    </BrowserRouter>
+        </BrowserRouter>
+    </ThemeProvider>
 );
 
 export default App;

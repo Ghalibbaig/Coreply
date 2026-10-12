@@ -109,7 +109,7 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ workspaceId }) => {
         channelCounts[ch] = (channelCounts[ch] ?? 0) + 1;
       }
       const CHANNEL_COLORS: Record<string, string> = {
-        whatsapp:'bg-green-500', instagram:'bg-pink-500', facebook:'bg-indigo-500',
+        whatsapp:'bg-green-500', instagram:'bg-pink-500', facebook:'bg-primary-500',
         website:'bg-blue-500', telegram:'bg-sky-500', tiktok:'bg-purple-500',
       };
       const topChannels = Object.entries(channelCounts)
@@ -212,7 +212,7 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ workspaceId }) => {
               { label: 'Resolution',    value: `${kpi.resolutionRate}%` },
               { label: 'Active Agents', value: kpi.activeAgents.toString() },
             ].map((k, i) => (
-              <div key={i} className="bg-white dark:bg-white/[0.03] border border-gray-200 dark:border-white/[0.06] rounded-2xl p-5 hover:border-indigo-500/30 transition-all">
+              <div key={i} className="bg-white dark:bg-white/[0.03] border border-gray-200 dark:border-white/[0.06] rounded-2xl p-5 hover:border-primary-500/30 transition-all">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">{k.label}</p>
                 <p className={`text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white ${isLoadingKpi ? 'blur-sm' : ''}`}>{k.value}</p>
               </div>
@@ -226,7 +226,7 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ workspaceId }) => {
                 {kpi.weeklyTrend.map((day, i) => (
                   <div key={i} className="flex-1 flex flex-col items-center gap-2">
                     <span className="text-[10px] font-bold text-gray-500">{day.value || ''}</span>
-                    <div className="w-full bg-gradient-to-t from-indigo-500 to-indigo-400 rounded-lg transition-all duration-700 hover:from-indigo-600 hover:to-indigo-500"
+                    <div className="w-full bg-gradient-to-t from-primary-500 to-primary-400 rounded-lg transition-all duration-700 hover:from-primary-600 hover:to-primary-500"
                       style={{ height: `${(day.value / maxWeekly) * 100}%`, minHeight: '4px' }} />
                     <span className="text-[10px] font-bold text-gray-400">{day.label}</span>
                   </div>
@@ -317,7 +317,7 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ workspaceId }) => {
             <h3 className="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wider">How costs are calculated</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm text-gray-600 dark:text-gray-400">
               {[
-                { dot: 'bg-indigo-400', title: 'Input tokens', desc: 'User messages + agent system prompt. Charged at Gemini Pro input rate.' },
+                { dot: 'bg-primary-400', title: 'Input tokens', desc: 'User messages + agent system prompt. Charged at Gemini Pro input rate.' },
                 { dot: 'bg-purple-400', title: 'Output tokens', desc: 'AI-generated reply text. Charged at Gemini Pro output rate (~2 input).' },
                 { dot: 'bg-green-400',  title: 'BYOK discount', desc: 'Bring Your Own Key users pay only the raw API cost (no markup).' },
                 { dot: 'bg-amber-400',  title: 'Usage limits', desc: 'Each plan includes a monthly token budget. Overages billed at $0.002/1k tokens.' },
@@ -332,12 +332,12 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ workspaceId }) => {
               ))}
             </div>
           </div>
-          <div className="bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-700/40 rounded-2xl p-6">
-            <p className="text-xs font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400 mb-1">Monthly Projection</p>
-            <p className="text-3xl font-extrabold text-indigo-700 dark:text-indigo-300">
+          <div className="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-700/40 rounded-2xl p-6">
+            <p className="text-xs font-black uppercase tracking-widest text-primary-600 dark:text-primary-400 mb-1">Monthly Projection</p>
+            <p className="text-3xl font-extrabold text-primary-700 dark:text-primary-300">
               ${(kpi.totalCost * (timeRange === '7d' ? 4.3 : timeRange === '30d' ? 1 : 0.33)).toFixed(2)}
             </p>
-            <p className="text-sm text-indigo-600/70 dark:text-indigo-400/70 mt-1">
+            <p className="text-sm text-primary-600/70 dark:text-primary-400/70 mt-1">
               Extrapolated from {timeRange} actual usage at current message rate.
             </p>
           </div>
@@ -349,7 +349,7 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ workspaceId }) => {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <p className="text-xs text-gray-400 font-bold uppercase tracking-widest">Last 50 events</p>
-            <button onClick={fetchActivity} className="text-xs font-black text-indigo-500 hover:underline no-min">Refresh</button>
+            <button onClick={fetchActivity} className="text-xs font-black text-primary-500 hover:underline no-min">Refresh</button>
           </div>
           {isLoadingActivity ? (
             <div className="space-y-3 animate-pulse">
@@ -364,8 +364,8 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ workspaceId }) => {
           ) : (
             <div className="space-y-2">
               {activity.map(entry => (
-                <div key={entry.id} className="flex items-start gap-4 bg-white dark:bg-white/[0.03] border border-gray-200 dark:border-white/[0.06] rounded-2xl p-4 hover:border-indigo-300 dark:hover:border-indigo-500/30 transition-all">
-                  <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 flex items-center justify-center shrink-0 text-sm no-min">
+                <div key={entry.id} className="flex items-start gap-4 bg-white dark:bg-white/[0.03] border border-gray-200 dark:border-white/[0.06] rounded-2xl p-4 hover:border-primary-300 dark:hover:border-primary-500/30 transition-all">
+                  <div className="w-9 h-9 rounded-xl bg-primary-50 dark:bg-primary-500/10 flex items-center justify-center shrink-0 text-sm no-min">
                     {entry.action === 'MEMBER_INVITED' ? '' : entry.action === 'MEMBER_REMOVED' ? '' : entry.action === 'ROLE_CHANGED' ? '' : entry.action === 'AGENT_CREATED' ? '' : entry.action === 'AGENT_DELETED' ? '' : entry.action === 'BRANDING_UPDATED' ? '' : ''}
                   </div>
                   <div className="flex-1 min-w-0">

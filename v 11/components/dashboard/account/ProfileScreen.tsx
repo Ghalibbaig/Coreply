@@ -49,7 +49,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ showToast, userProfile, s
                             <div className="p-6 space-y-4">
                                 <div>
                                     <label htmlFor="fullName" className="text-sm font-medium text-gray-700 dark:text-gray-300">Full Name</label>
-                                    <input type="text" id="fullName" value={userProfile.name} onChange={handleNameChange} className="mt-1 w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md p-2 text-sm focus:ring-indigo-500 focus:border-indigo-500" />
+                                    <input type="text" id="fullName" value={userProfile.name} onChange={handleNameChange} className="mt-1 w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md p-2 text-sm focus:ring-primary-500 focus:border-primary-500" />
                                 </div>
                                 <div>
                                     <label htmlFor="email" className="text-sm font-medium text-gray-700 dark:text-gray-300">Email Address</label>
@@ -67,7 +67,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ showToast, userProfile, s
                                 </div>
                             </div>
                             <div className="bg-gray-50 dark:bg-gray-800 px-6 py-4 rounded-b-xl flex justify-end">
-                                <button onClick={() => showToast("Profile updated successfully!")} className="font-semibold bg-indigo-600 text-white px-5 py-2 rounded-lg hover:bg-indigo-700 transition-colors text-sm shadow-sm">Save Changes</button>
+                                <button onClick={() => showToast("Profile updated successfully!")} className="font-semibold bg-primary-600 text-white px-5 py-2 rounded-lg hover:bg-primary-700 transition-colors text-sm shadow-sm">Save Changes</button>
                             </div>
                         </div>
                     </section>
@@ -82,19 +82,19 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ showToast, userProfile, s
                             <div className="p-6 space-y-4">
                                 <div>
                                     <label htmlFor="currentPassword"  className="text-sm font-medium text-gray-700 dark:text-gray-300">Current Password</label>
-                                    <input type="password" id="currentPassword" placeholder="••••••••" className="mt-1 w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md p-2 text-sm focus:ring-indigo-500 focus:border-indigo-500" />
+                                    <input type="password" id="currentPassword" placeholder="••••••••" className="mt-1 w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md p-2 text-sm focus:ring-primary-500 focus:border-primary-500" />
                                 </div>
                                 <div>
                                     <label htmlFor="newPassword"  className="text-sm font-medium text-gray-700 dark:text-gray-300">New Password</label>
-                                    <input type="password" id="newPassword" placeholder="••••••••" className="mt-1 w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md p-2 text-sm focus:ring-indigo-500 focus:border-indigo-500" />
+                                    <input type="password" id="newPassword" placeholder="••••••••" className="mt-1 w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md p-2 text-sm focus:ring-primary-500 focus:border-primary-500" />
                                 </div>
                                 <div>
                                     <label htmlFor="confirmPassword"  className="text-sm font-medium text-gray-700 dark:text-gray-300">Confirm New Password</label>
-                                    <input type="password" id="confirmPassword" placeholder="••••••••" className="mt-1 w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md p-2 text-sm focus:ring-indigo-500 focus:border-indigo-500" />
+                                    <input type="password" id="confirmPassword" placeholder="••••••••" className="mt-1 w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md p-2 text-sm focus:ring-primary-500 focus:border-primary-500" />
                                 </div>
                             </div>
                              <div className="bg-gray-50 dark:bg-gray-800 px-6 py-4 rounded-b-xl flex justify-end">
-                                <button onClick={() => showToast("Password updated!")} className="font-semibold bg-indigo-600 text-white px-5 py-2 rounded-lg hover:bg-indigo-700 transition-colors text-sm shadow-sm">Update Password</button>
+                                <button onClick={() => showToast("Password updated!")} className="font-semibold bg-primary-600 text-white px-5 py-2 rounded-lg hover:bg-primary-700 transition-colors text-sm shadow-sm">Update Password</button>
                             </div>
                         </div>
                     </section>

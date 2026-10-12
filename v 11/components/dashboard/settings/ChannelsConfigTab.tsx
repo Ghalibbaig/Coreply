@@ -89,7 +89,14 @@ const ChannelsConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: strin
           'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session?.access_token || ''}`
         }
       });
-      const data = await response.json();
+
+      const raw = await response.text();
+      const data = raw ? JSON.parse(raw) : {};
+
+      if (!response.ok) {
+        throw new Error((data as any)?.error || 'Failed to load channel configs');
+      }
+
       if (data.success) {
         setConfigs(data.channels || []);
       }
@@ -137,7 +144,11 @@ const ChannelsConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: strin
         })
       });
 
-      const data = await response.json();
+      const raw = await response.text();
+      const data = raw ? JSON.parse(raw) : {};
+      if (!response.ok) {
+        throw new Error((data as any)?.error || 'Failed to validate channel configuration');
+      }
       if (data.valid) {
         showToast('✅ Channel credentials are valid!');
       } else {
@@ -247,7 +258,7 @@ const ChannelsConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: strin
         </div>
         <button
           onClick={() => setIsModalOpen(true)}
-          className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg flex items-center gap-2"
+          className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg flex items-center gap-2"
         >
           <span>+</span> Add Channel
         </button>
@@ -442,7 +453,7 @@ const ChannelsConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: strin
                 </button>
                 <button
                   onClick={handleSave}
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg"
+                  className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg"
                 >
                   💾 Save
                 </button>

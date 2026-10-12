@@ -400,7 +400,7 @@ const handleConfirmConnection = async (e: React.FormEvent) => {
                                             <p className="text-sm text-gray-500 dark:text-gray-400 mb-6 h-10 line-clamp-2">{integration.description}</p>
                                             <button 
                                                 onClick={() => handleIntegrationClick(integration)}
-                                                className={`w-full py-2.5 rounded-xl text-sm font-bold tracking-wide transition-colors ${isConnected ? 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:text-red-500' : 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-lg shadow-indigo-500/20'}`}
+                                                className={`w-full py-2.5 rounded-xl text-sm font-bold tracking-wide transition-colors ${isConnected ? 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:text-red-500' : 'bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-500/20'}`}
                                             >
                                                 {isConnected ? 'Disconnect' : 'Connect'}
                                             </button>
@@ -434,8 +434,8 @@ const handleConfirmConnection = async (e: React.FormEvent) => {
                         
                         <div className="p-8 overflow-y-auto custom-scrollbar">
                             <div className="mb-8">
-                                <h4 className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest mb-4 flex items-center gap-2">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span> Setup Instructions
+                                <h4 className="text-xs font-black text-primary-600 dark:text-primary-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-primary-500"></span> Setup Instructions
                                 </h4>
                                 <ol className="space-y-4">
                                     {selectedIntegration.steps.map((step, idx) => (
@@ -463,8 +463,8 @@ const handleConfirmConnection = async (e: React.FormEvent) => {
                             )}
 
                             <form id="integration-form" onSubmit={handleConfirmConnection} className="space-y-5">
-                                <h4 className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest mb-2 flex items-center gap-2">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span> Configuration
+                                <h4 className="text-xs font-black text-primary-600 dark:text-primary-400 uppercase tracking-widest mb-2 flex items-center gap-2">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-primary-500"></span> Configuration
                                 </h4>
                                 {selectedIntegration.fields.map((field) => (
                                     <div key={field.key}>
@@ -472,7 +472,7 @@ const handleConfirmConnection = async (e: React.FormEvent) => {
                                         <input
                                             type={field.type}
                                             required={field.required !== false}
-                                            className="w-full bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-sm font-medium text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all placeholder:text-gray-400"
+                                            className="w-full bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-sm font-medium text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 outline-none transition-all placeholder:text-gray-400"
                                             placeholder={field.placeholder}
                                             value={formValues[field.key] || ''}
                                             onChange={(e) => setFormValues(prev => ({ ...prev, [field.key]: e.target.value }))}
@@ -493,7 +493,7 @@ const handleConfirmConnection = async (e: React.FormEvent) => {
                                 type="submit" 
                                 form="integration-form"
                                 disabled={isSaving}
-                                className="px-8 py-3 rounded-xl text-xs font-bold uppercase tracking-wider bg-indigo-600 text-white hover:bg-indigo-700 shadow-xl shadow-indigo-500/20 transition-all active:scale-95 disabled:opacity-60 flex items-center gap-2"
+                                className="px-8 py-3 rounded-xl text-xs font-bold uppercase tracking-wider bg-primary-600 text-white hover:bg-primary-700 shadow-xl shadow-primary-500/20 transition-all active:scale-95 disabled:opacity-60 flex items-center gap-2"
                             >
                                 {isSaving ? (
                                     <><div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" /> Saving...</>

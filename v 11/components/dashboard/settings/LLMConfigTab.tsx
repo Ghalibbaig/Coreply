@@ -40,6 +40,12 @@ const LLMConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: string) =>
   const [apiKey, setApiKey] = useState('');
   const [modelName, setModelName] = useState('');
   const [isValidating, setIsValidating] = useState(false);
+  const [dynamicModels, setDynamicModels] = useState<Array<{ id: string; displayName: string; recommended: boolean }>>([]);
+  const [isFetchingModels, setIsFetchingModels] = useState(false);
+  const [modelFetchError, setModelFetchError] = useState<string | null>(null);
+  const [modelSource, setModelSource] = useState<'static' | 'fetched' | 'fallback'>('static');
+  const [fetchedAt, setFetchedAt] = useState<number | null>(null);
+  const fetchTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
 
   const llmProvidersList: LLMProvider[] = [
     {
@@ -104,7 +110,14 @@ const LLMConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: string) =>
       const response = await fetch(`/api/llm/config`, {
         headers: await buildApiHeaders(workspaceId)
       });
-      const data = await response.json();
+
+      const raw = await response.text();
+      const data = raw ? JSON.parse(raw) : {};
+
+      if (!response.ok) {
+        throw new Error((data as any)?.error || 'Failed to load LLM configs');
+      }
+
       const configsFromProviders = Array.isArray(data.providers)
         ? data.providers.map((p: any, idx: number) => ({
             id: `${p.provider}-${idx}`,
@@ -119,6 +132,93 @@ const LLMConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: string) =>
       console.error('Error fetching LLM configs:', error);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+const fetchModelsForKey = async (key: string, provider: string) => {
+    if (!key || !provider) {
+      setDynamicModels([]);
+      setModelFetchError(null);
+      setModelSource('static');
+      return;
+    }
+
+    setIsFetchingModels(true);
+    setModelFetchError(null);
+    
+    try {
+      const response = await fetch(`/api/llm/models`, {
+        method: 'POST',
+        headers: await buildApiHeaders(workspaceId, true),
+        body: JSON.stringify({
+          provider,
+          api_key: key
+        })
+      });
+
+      const data = await response.json();
+      
+      if (data.success && data.models && data.models.length > 0) {
+        setDynamicModels(data.models);
+        setModelSource(data.source || 'fetched');
+        setFetchedAt(Date.now());
+        
+        // Auto-select first model (recommended one if available)
+        const recommendedModel = data.models.find((m: any) => m.recommended);
+        const firstModel = recommendedModel || data.models[0];
+        if (firstModel) {
+          setModelName(firstModel.id);
+        }
+      } else {
+        setDynamicModels([]);
+        setModelSource('fallback');
+        if (data.error) {
+          setModelFetchError(data.error);
+        }
+      }
+    } catch (error: any) {
+      console.error('Error fetching models:', error);
+      setDynamicModels([]);
+      setModelFetchError(error.message || 'Failed to fetch models');
+      setModelSource('fallback');
+    } finally {
+      setIsFetchingModels(false);
+    }
+  };
+
+  const handleApiKeyChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newKey = e.target.value;
+    setApiKey(newKey);
+    
+    if (fetchTimeoutRef.current) {
+      clearTimeout(fetchTimeoutRef.current);
+    }
+    
+    fetchTimeoutRef.current = setTimeout(() => {
+      if (newKey && selectedProvider) {
+        fetchModelsForKey(newKey, selectedProvider);
+      }
+    }, 500);
+  };
+
+  const handleProviderChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const newProvider = e.target.value;
+    setSelectedProvider(newProvider);
+    setModelName('');
+    setDynamicModels([]);
+    setModelFetchError(null);
+    setModelSource('static');
+    
+    if (apiKey) {
+      setTimeout(() => {
+        fetchModelsForKey(apiKey, newProvider);
+      }, 100);
+    }
+  };
+
+  const handleRefreshModels = () => {
+    if (apiKey && selectedProvider) {
+      fetchModelsForKey(apiKey, selectedProvider);
     }
   };
 
@@ -153,8 +253,17 @@ const LLMConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: string) =>
   };
 
   const handleSave = async () => {
-    if (!apiKey || !modelName) {
-      showToast('Please fill all fields');
+    if (!apiKey) {
+      showToast('Please enter an API key');
+      return;
+    }
+    // Use auto-discovered model or first static option as fallback
+    const modelToSave = modelName ||
+      (dynamicModels.length > 0 ? dynamicModels[0].id : null) ||
+      (selectedProviderData?.model_options?.[0]) ||
+      '';
+    if (!modelToSave) {
+      showToast('Could not determine a model — please paste the API key first');
       return;
     }
 
@@ -164,7 +273,7 @@ const LLMConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: string) =>
         headers: await buildApiHeaders(workspaceId, true),
         body: JSON.stringify({
           provider: selectedProvider,
-          model_name: modelName,
+          model_name: modelToSave,
           api_key: apiKey
         })
       });
@@ -201,7 +310,10 @@ const LLMConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: string) =>
   };
 
   const selectedProviderData = providers.find(p => p.type === selectedProvider);
-  const modelOptions = selectedProviderData?.model_options || [];
+  const staticModelOptions = selectedProviderData?.model_options || [];
+  const modelOptions = modelSource === 'fetched' && dynamicModels.length > 0
+    ? dynamicModels.map(m => m.id)
+    : staticModelOptions;
 
   return (
     <div className="space-y-6">
@@ -214,7 +326,7 @@ const LLMConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: string) =>
         </div>
         <button
           onClick={() => setIsModalOpen(true)}
-          className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg flex items-center gap-2"
+          className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg flex items-center gap-2"
         >
           <span>+</span> Add LLM
         </button>
@@ -277,10 +389,7 @@ const LLMConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: string) =>
                 </label>
                 <select
                   value={selectedProvider}
-                  onChange={(e) => {
-                    setSelectedProvider(e.target.value);
-                    setModelName('');
-                  }}
+                  onChange={handleProviderChange}
                   className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                 >
                   {providers.map(p => (
@@ -292,26 +401,7 @@ const LLMConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: string) =>
                 )}
               </div>
 
-              {/* Model Selection */}
-              {modelOptions.length > 0 && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Model
-                  </label>
-                  <select
-                    value={modelName}
-                    onChange={(e) => setModelName(e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                  >
-                    <option value="">Select a model</option>
-                    {modelOptions.map(model => (
-                      <option key={model} value={model}>{model}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {/* API Key Input */}
+              {/* API Key — shown FIRST so model auto-discovers on paste */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   API Key
@@ -319,8 +409,8 @@ const LLMConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: string) =>
                 <input
                   type="password"
                   value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                  placeholder="Paste your API key here"
+                  onChange={handleApiKeyChange}
+                  placeholder="Paste your API key here — models auto-discover"
                   className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500"
                 />
                 <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
@@ -329,11 +419,38 @@ const LLMConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: string) =>
                     href={selectedProviderData?.setup_guide}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-indigo-600 dark:text-indigo-400 hover:underline"
+                    className="text-primary-600 dark:text-primary-400 hover:underline"
                   >
                     {selectedProviderData?.name} Console
                   </a>
                 </p>
+              </div>
+
+              {/* Model — auto-discovered, shown as read-only status */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  Model {isFetchingModels && <span className="text-blue-500 text-xs ml-1">Discovering...</span>}
+                </label>
+
+                {isFetchingModels && (
+                  <div className="p-2 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded text-xs text-blue-700 dark:text-blue-300">
+                    🔍 Discovering available models...
+                  </div>
+                )}
+
+                {!isFetchingModels && modelName && (
+                  <div className="p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded text-sm text-green-700 dark:text-green-300 flex items-center gap-2">
+                    <span>✅</span>
+                    <span className="font-medium">{dynamicModels.find(m => m.id === modelName)?.displayName || modelName}</span>
+                    <span className="text-xs opacity-70">auto-selected</span>
+                  </div>
+                )}
+
+                {!isFetchingModels && !modelName && (
+                  <div className="p-3 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded text-sm text-gray-500 dark:text-gray-400">
+                    Paste your API key above — models auto-discover
+                  </div>
+                )}
               </div>
 
               {/* Action Buttons */}
@@ -353,7 +470,7 @@ const LLMConfigTab: React.FC<{ workspaceId?: string; showToast: (msg: string) =>
                 </button>
                 <button
                   onClick={handleSave}
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg"
+                  className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg"
                 >
                   💾 Save
                 </button>

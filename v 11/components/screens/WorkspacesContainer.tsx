@@ -70,7 +70,7 @@ export const WorkspacesContainer: React.FC<WorkspacesContainerProps> = ({
         </div>
         <button
           onClick={invalidate}
-          className="px-4 py-2 bg-indigo-600 text-white text-xs font-black uppercase tracking-widest rounded-xl hover:bg-indigo-700 transition-colors"
+          className="px-4 py-2 bg-primary-600 text-white text-xs font-black uppercase tracking-widest rounded-xl hover:bg-primary-700 transition-colors"
         >
           Retry
         </button>
@@ -82,12 +82,10 @@ export const WorkspacesContainer: React.FC<WorkspacesContainerProps> = ({
     <Suspense fallback={<WorkspacesSkeleton />}>
       <WorkspacesScreen
         workspaces={workspacesWithCounts}
-        user={user}
         onOpenWorkspace={onOpenWorkspace}
         onNewWorkspace={onNewWorkspace}
         onEditWorkspace={onEditWorkspace}
         onDeleteWorkspace={onDeleteWorkspace}
-        showToast={showToast}
       />
     </Suspense>
   );

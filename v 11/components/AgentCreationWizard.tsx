@@ -238,70 +238,70 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
     };
 
     return (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-xl p-3 md:p-4 fade-in duration-300">
-            <div className="w-full max-w-4xl max-h-[94vh] bg-white dark:bg-[#0B0C10] rounded-[24px] md:rounded-[32px] shadow-[0_40px_100px_rgba(99,102,241,0.4)] border border-gray-100 dark:border-white/10 overflow-hidden zoom-in-95 duration-300 flex flex-col">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-xl p-1 sm:p-3 md:p-4 fade-in duration-300">
+            <div className="w-full max-w-xs sm:max-w-2xl md:max-w-4xl max-h-[94vh] bg-white dark:bg-[#0B0C10] rounded-xl sm:rounded-[24px] md:rounded-[32px] shadow-[0_40px_100px_rgba(99,102,241,0.4)] border border-gray-100 dark:border-white/10 overflow-hidden zoom-in-95 duration-300 flex flex-col">
                 {/* Progress Bar */}
                 <div className="h-1 bg-gray-100 dark:bg-white/5">
-                    <div className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-500" style={{ width: `${progress}%` }} />
+                    <div className="h-full bg-gradient-to-r from-primary-500 to-purple-500 transition-all duration-500" style={{ width: `${progress}%` }} />
                 </div>
 
                 {/* Header */}
-                <div className="px-5 md:px-8 py-4 md:py-6 border-b border-gray-100 dark:border-white/10 flex items-center justify-between bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-950/20 dark:to-purple-950/20">
+                <div className="px-2 sm:px-5 md:px-8 py-2 sm:py-4 md:py-6 border-b border-gray-100 dark:border-white/10 flex items-center justify-between bg-gradient-to-r from-primary-50 to-purple-50 dark:from-indigo-950/20 dark:to-purple-950/20">
                     <div>
-                        <h2 className="text-xl font-black text-gray-900 dark:text-white uppercase tracking-tight">Create New Agent</h2>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 font-bold uppercase tracking-wider mt-1">Step {step} of 4</p>
+                        <h2 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white uppercase tracking-tight">Create New Agent</h2>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 font-bold uppercase tracking-wider mt-0.5 sm:mt-1">Step {step} of 4</p>
                     </div>
-                    <button onClick={onCancel} className="min-w-[44px] min-h-[44px] p-2 rounded-xl hover:bg-white dark:hover:bg-white/10 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-all">
+                    <button onClick={onCancel} className="min-w-[44px] min-h-[44px] p-1 sm:p-2 rounded-xl hover:bg-white dark:hover:bg-white/10 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-all">
                         <CloseIcon className="w-5 h-5" />
                     </button>
                 </div>
 
                 {/* Content */}
-                <div className="p-5 md:p-8 overflow-y-auto">
+                <div className="p-2 sm:p-5 md:p-8 overflow-y-auto">
                     {/* Step 1: Agent Identity */}
                     {step === 1 && (
-                        <div className="space-y-6 md:space-y-8 fade-in duration-300">
-                            <div className="text-center mb-8">
-                                <div className="w-16 h-16 bg-gradient-to-br from-indigo-500 to-purple-500 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
-                                    <BotIcon className="w-8 h-8 text-white" />
+                        <div className="space-y-4 sm:space-y-6 md:space-y-8 fade-in duration-300">
+                            <div className="text-center mb-4 sm:mb-8">
+                                <div className="w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-br from-primary-500 to-purple-500 rounded-2xl flex items-center justify-center mx-auto mb-2 sm:mb-4 shadow-lg">
+                                    <BotIcon className="w-6 h-6 sm:w-8 sm:h-8 text-white" />
                                 </div>
-                                <h3 className="text-2xl font-black text-gray-900 dark:text-white mb-2">Agent Identity</h3>
-                                <p className="text-gray-500 dark:text-gray-400">Give your AI assistant a name and personality</p>
+                                <h3 className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white mb-1 sm:mb-2">Agent Identity</h3>
+                                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">Give your AI assistant a name and personality</p>
                             </div>
 
                             <div>
-                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block">Agent Name <span className="text-red-500">*</span></label>
+                                <label className="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 block">Agent Name <span className="text-red-500">*</span></label>
                                 <input 
                                     type="text" 
                                     value={name} 
                                     onChange={e => handleNameChange(e.target.value)}
                                     placeholder="e.g., Sarah, Support Bot, AI Assistant"
-                                    className={`w-full bg-white dark:bg-white/5 border-2 rounded-2xl p-4 text-base font-bold outline-none dark:text-white transition-all ${
+                                    className={`w-full bg-white dark:bg-white/5 border-2 rounded-2xl p-3 sm:p-4 text-base font-bold outline-none dark:text-white transition-all min-h-[44px] ${
                                         nameError
                                             ? 'border-red-500 focus:ring-2 focus:ring-red-500/20'
-                                            : 'border-gray-200 dark:border-white/10 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20'
+                                            : 'border-gray-200 dark:border-white/10 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
                                     }`}
                                     autoFocus
                                 />
                                 {nameError && (
-                                    <div className="mt-2 p-2.5 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg flex items-start gap-2">
-                                        <span className="text-red-500 dark:text-red-400 text-[9px] font-black mt-0.5">!</span>
-                                        <p className="text-red-700 dark:text-red-400 text-[9px] font-semibold">{nameError}</p>
+                                    <div className="mt-2 p-2 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg flex items-start gap-2">
+                                        <span className="text-red-500 dark:text-red-400 text-xs font-black mt-0.5">!</span>
+                                        <p className="text-red-700 dark:text-red-400 text-xs font-semibold">{nameError}</p>
                                     </div>
                                 )}
                             </div>
 
                             <div>
-                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block">Role</label>
-                                <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+                                <label className="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 block">Role</label>
+                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
                                     {AGENT_ROLES.map(r => (
                                         <button
                                             key={r.value}
                                             onClick={() => setRole(r.value)}
-                                            className={`p-4 rounded-2xl border-2 transition-all text-left ${
+                                            className={`p-3 sm:p-4 rounded-2xl border-2 transition-all text-left min-h-[44px] ${
                                                 role === r.value 
-                                                    ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/10 shadow-lg' 
-                                                    : 'border-gray-200 dark:border-white/10 hover:border-indigo-300 dark:hover:border-indigo-500/40'
+                                                    ? 'border-primary-500 bg-primary-50 dark:bg-primary-500/10 shadow-lg' 
+                                                    : 'border-gray-200 dark:border-white/10 hover:border-primary-300 dark:hover:border-primary-500/40'
                                             }`}
                                         >
                                             <div className="text-2xl mb-2">{r.icon}</div>
@@ -312,15 +312,15 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
                             </div>
 
                             <div>
-                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block">Choose Avatar</label>
-                                <div className="grid grid-cols-4 lg:grid-cols-8 gap-3">
+                                <label className="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 block">Choose Avatar</label>
+                                <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 sm:gap-3">
                                     {avatarOptions.map(url => (
                                         <button
                                             key={url}
                                             onClick={() => setAvatarUrl(url)}
-                                            className={`aspect-square rounded-2xl overflow-hidden border-4 transition-all hover:scale-105 ${
+                                            className={`aspect-square rounded-2xl overflow-hidden border-4 transition-all hover:scale-105 min-h-[44px] ${
                                                 avatarUrl === url 
-                                                    ? 'border-indigo-500 shadow-lg' 
+                                                    ? 'border-primary-500 shadow-lg' 
                                                     : 'border-transparent hover:border-gray-300'
                                             }`}
                                         >
@@ -329,22 +329,22 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
                                     ))}
                                 </div>
                                 {isLoadingAvatars && (
-                                    <p className="mt-2 text-[10px] font-semibold text-gray-400">Loading avatar gallery...</p>
+                                    <p className="mt-2 text-xs font-semibold text-gray-400">Loading avatar gallery...</p>
                                 )}
-                                <div className="mt-3 flex flex-col md:flex-row gap-2">
+                                <div className="mt-2 flex flex-col sm:flex-row gap-1 sm:gap-2">
                                     <input
                                         type="url"
                                         value={customAvatarUrl}
                                         onChange={e => setCustomAvatarUrl(e.target.value)}
                                         placeholder="Or paste your avatar URL"
-                                        className="flex-1 bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm font-semibold outline-none dark:text-white focus:border-indigo-500"
+                                        className="flex-1 bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-2 sm:p-3 text-sm font-semibold outline-none dark:text-white focus:border-primary-500 min-h-[44px]"
                                     />
                                     <button
                                         onClick={() => {
                                             if (!customAvatarUrl.trim()) return;
                                             setAvatarUrl(customAvatarUrl.trim());
                                         }}
-                                        className="px-4 py-3 bg-indigo-600 text-white text-xs font-black uppercase tracking-wider rounded-xl hover:bg-indigo-700 transition-colors"
+                                        className="px-3 sm:px-4 py-2 sm:py-3 bg-primary-600 text-white text-xs font-black uppercase tracking-wider rounded-xl hover:bg-primary-700 transition-colors min-h-[44px]"
                                     >
                                         Use URL
                                     </button>
@@ -352,36 +352,36 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
                             </div>
 
                             <div>
-                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block">Voice</label>
-                                <p className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 mb-3">Gemini TTS voices available in free tier limits: {VOICE_OPTIONS.length}</p>
-                                <div className="flex flex-col md:flex-row gap-2 mb-3">
+                                <label className="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 block">Voice</label>
+                                <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-2">Gemini TTS voices available in free tier limits: {VOICE_OPTIONS.length}</p>
+                                <div className="flex flex-col sm:flex-row gap-1 sm:gap-2 mb-2 sm:mb-3">
                                     <input
                                         type="text"
                                         value={voiceSearch}
                                         onChange={(e) => setVoiceSearch(e.target.value)}
                                         placeholder="Search voice by name or style"
-                                        className="flex-1 bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm font-semibold outline-none dark:text-white focus:border-indigo-500"
+                                        className="flex-1 bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-2 sm:p-3 text-sm font-semibold outline-none dark:text-white focus:border-primary-500 min-h-[44px]"
                                     />
                                     {voiceSearch.trim() && (
                                         <button
                                             onClick={() => setVoiceSearch('')}
-                                            className="px-4 py-3 bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-200 text-xs font-black uppercase tracking-wider rounded-xl hover:bg-gray-200 dark:hover:bg-white/20 transition-colors"
+                                            className="px-3 sm:px-4 py-2 sm:py-3 bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-200 text-xs font-black uppercase tracking-wider rounded-xl hover:bg-gray-200 dark:hover:bg-white/20 transition-colors min-h-[44px]"
                                         >
                                             Clear
                                         </button>
                                     )}
                                 </div>
                                 {favoriteVoices.length > 0 && (
-                                    <div className="mb-3">
-                                        <p className="text-[10px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-widest mb-2">Favorites</p>
-                                        <div className="flex flex-wrap gap-2">
+                                    <div className="mb-2 sm:mb-3">
+                                        <p className="text-xs font-black text-amber-600 dark:text-amber-400 uppercase tracking-widest mb-1 sm:mb-2">Favorites</p>
+                                        <div className="flex flex-wrap gap-1 sm:gap-2">
                                             {favoriteVoices.map((fav) => (
                                                 <button
                                                     key={`fav-${fav}`}
                                                     onClick={() => setVoice(fav)}
-                                                    className={`px-3 py-2 rounded-xl border text-xs font-black transition-colors ${
+                                                    className={`px-2 sm:px-3 py-2 rounded-xl border text-xs font-black transition-colors min-h-[44px] ${
                                                         voice === fav
-                                                            ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300'
+                                                            ? 'border-primary-500 bg-primary-50 dark:bg-primary-500/10 text-primary-700 dark:text-primary-300'
                                                             : 'border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/20'
                                                     }`}
                                                 >
@@ -391,7 +391,7 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
                                         </div>
                                     </div>
                                 )}
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[280px] overflow-y-auto pr-1">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 sm:gap-3 max-h-[280px] overflow-y-auto pr-1">
                                     {filteredVoiceOptions.map(v => {
                                         const isFavorite = favoriteVoices.includes(v.value);
                                         return (
@@ -406,13 +406,13 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
                                                         setVoice(v.value);
                                                     }
                                                 }}
-                                                className={`p-4 rounded-2xl border-2 transition-all flex items-center gap-3 cursor-pointer ${
+                                                className={`p-3 sm:p-4 rounded-2xl border-2 transition-all flex items-center gap-2 sm:gap-3 cursor-pointer min-h-[44px] ${
                                                     voice === v.value
-                                                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/10'
-                                                        : 'border-gray-200 dark:border-white/10 hover:border-indigo-300'
+                                                        ? 'border-primary-500 bg-primary-50 dark:bg-primary-500/10'
+                                                        : 'border-gray-200 dark:border-white/10 hover:border-primary-300'
                                                 }`}
                                             >
-                                                <span className="text-2xl">{v.demo}</span>
+                                                <span className="text-lg sm:text-2xl">{v.demo}</span>
                                                 <div className="flex-1 min-w-0">
                                                     <span className="text-xs font-bold text-gray-900 dark:text-white block truncate">{v.label}</span>
                                                 </div>
@@ -422,7 +422,7 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
                                                         e.stopPropagation();
                                                         toggleFavoriteVoice(v.value);
                                                     }}
-                                                    className={`text-lg leading-none transition-colors ${
+                                                    className={`text-base sm:text-lg leading-none transition-colors ${
                                                         isFavorite ? 'text-amber-500' : 'text-gray-300 hover:text-amber-400'
                                                     }`}
                                                     aria-label={isFavorite ? `Remove ${v.value} from favorites` : `Add ${v.value} to favorites`}
@@ -434,40 +434,40 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
                                     })}
                                 </div>
                                 {filteredVoiceOptions.length === 0 && (
-                                    <p className="mt-3 text-[10px] font-semibold text-gray-500 dark:text-gray-400">No voices matched your search.</p>
+                                    <p className="mt-2 text-xs font-semibold text-gray-500 dark:text-gray-400">No voices matched your search.</p>
                                 )}
-                                <p className="mt-3 text-[10px] font-semibold text-gray-500 dark:text-gray-400">Tip: star voices to pin them on top for faster setup.</p>
+                                <p className="mt-2 text-xs font-semibold text-gray-500 dark:text-gray-400">Tip: star voices to pin them on top for faster setup.</p>
                             </div>
                         </div>
                     )}
 
                     {/* Step 2: Knowledge Base */}
                     {step === 2 && (
-                        <div className="space-y-8 fade-in duration-300">
-                            <div className="text-center mb-8">
-                                <div className="w-16 h-16 bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
-                                    <UploadIcon className="w-8 h-8 text-white" />
+                        <div className="space-y-4 sm:space-y-8 fade-in duration-300">
+                            <div className="text-center mb-4 sm:mb-8">
+                                <div className="w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl flex items-center justify-center mx-auto mb-2 sm:mb-4 shadow-lg">
+                                    <UploadIcon className="w-6 h-6 sm:w-8 sm:h-8 text-white" />
                                 </div>
-                                <h3 className="text-2xl font-black text-gray-900 dark:text-white mb-2">Knowledge Base</h3>
-                                <p className="text-gray-500 dark:text-gray-400">Train your agent with your content (optional)</p>
+                                <h3 className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white mb-1 sm:mb-2">Knowledge Base</h3>
+                                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">Train your agent with your content (optional)</p>
                             </div>
 
                             <div>
-                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block">Upload Files</label>
-                                <div className="border-2 border-dashed border-gray-300 dark:border-white/20 rounded-2xl p-8 text-center hover:border-indigo-400 transition-colors">
+                                <label className="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 block">Upload Files</label>
+                                <div className="border-2 border-dashed border-gray-300 dark:border-white/20 rounded-2xl p-4 sm:p-8 text-center hover:border-primary-400 transition-colors">
                                     <input type="file" id="file-upload" multiple onChange={handleFileUpload} className="hidden" accept=".pdf,.doc,.docx,.txt,.csv" />
                                     <label htmlFor="file-upload" className="cursor-pointer">
-                                        <UploadIcon className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-                                        <p className="text-sm font-bold text-gray-600 dark:text-gray-300 mb-1">Drag & drop or click to upload</p>
+                                        <UploadIcon className="w-8 h-8 sm:w-12 sm:h-12 text-gray-400 mx-auto mb-2 sm:mb-3" />
+                                        <p className="text-xs sm:text-sm font-bold text-gray-600 dark:text-gray-300 mb-1">Drag & drop or click to upload</p>
                                         <p className="text-xs text-gray-400">PDF, DOC, TXT, CSV supported</p>
                                     </label>
                                 </div>
                                 {knowledgeFiles.length > 0 && (
-                                    <div className="mt-4 space-y-2">
+                                    <div className="mt-2 sm:mt-4 space-y-1 sm:space-y-2">
                                         {knowledgeFiles.map((file, i) => (
-                                            <div key={i} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-white/5 rounded-xl">
-                                                <span className="text-sm font-bold text-gray-900 dark:text-white">{file.name}</span>
-                                                <button onClick={() => removeFile(i)} className="text-red-500 hover:text-red-700 transition-colors">
+                                            <div key={i} className="flex items-center justify-between p-2 sm:p-3 bg-gray-50 dark:bg-white/5 rounded-xl">
+                                                <span className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white">{file.name}</span>
+                                                <button onClick={() => removeFile(i)} className="text-red-500 hover:text-red-700 transition-colors min-h-[44px]">
                                                     <CloseIcon className="w-4 h-4" />
                                                 </button>
                                             </div>
@@ -477,26 +477,26 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
                             </div>
 
                             <div>
-                                <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block">Website URLs to Scrape</label>
-                                <div className="flex gap-2">
+                                <label className="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 block">Website URLs to Scrape</label>
+                                <div className="flex gap-1 sm:gap-2">
                                     <input 
                                         type="url" 
                                         value={newUrl}
                                         onChange={e => setNewUrl(e.target.value)}
                                         onKeyDown={e => e.key === 'Enter' && handleAddUrl()}
                                         placeholder="https://yourwebsite.com/help"
-                                        className="flex-1 bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm font-bold outline-none dark:text-white focus:border-indigo-500"
+                                        className="flex-1 bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-2 sm:p-3 text-sm font-bold outline-none dark:text-white focus:border-primary-500 min-h-[44px]"
                                     />
-                                    <button onClick={handleAddUrl} className="px-6 py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 transition-colors">
+                                    <button onClick={handleAddUrl} className="px-3 sm:px-6 py-2 sm:py-3 bg-primary-600 text-white font-bold rounded-xl hover:bg-primary-700 transition-colors min-h-[44px]">
                                         Add
                                     </button>
                                 </div>
                                 {websiteUrls.length > 0 && (
-                                    <div className="mt-4 space-y-2">
+                                    <div className="mt-2 sm:mt-4 space-y-1 sm:space-y-2">
                                         {websiteUrls.map((url, i) => (
-                                            <div key={i} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-white/5 rounded-xl">
-                                                <span className="text-sm font-bold text-gray-900 dark:text-white truncate flex-1">{url}</span>
-                                                <button onClick={() => removeUrl(i)} className="text-red-500 hover:text-red-700 transition-colors ml-2">
+                                            <div key={i} className="flex items-center justify-between p-2 sm:p-3 bg-gray-50 dark:bg-white/5 rounded-xl">
+                                                <span className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white truncate flex-1">{url}</span>
+                                                <button onClick={() => removeUrl(i)} className="text-red-500 hover:text-red-700 transition-colors ml-2 min-h-[44px]">
                                                     <CloseIcon className="w-4 h-4" />
                                                 </button>
                                             </div>
@@ -505,7 +505,7 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
                                 )}
                             </div>
 
-                            <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-500/30 rounded-2xl p-4">
+                            <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-500/30 rounded-2xl p-2 sm:p-4">
                                 <p className="text-xs font-bold text-blue-700 dark:text-blue-300">
                                     💡 <strong>Tip:</strong> You can skip this step and add knowledge later in the Train tab.
                                 </p>
@@ -515,40 +515,40 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
 
                     {/* Step 3: Primary Channel */}
                     {step === 3 && (
-                        <div className="space-y-8 fade-in duration-300">
-                            <div className="text-center mb-8">
-                                <div className="w-16 h-16 bg-gradient-to-br from-pink-500 to-red-500 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
-                                    <MonitorIcon className="w-8 h-8 text-white" />
+                        <div className="space-y-4 sm:space-y-8 fade-in duration-300">
+                            <div className="text-center mb-4 sm:mb-8">
+                                <div className="w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-br from-pink-500 to-red-500 rounded-2xl flex items-center justify-center mx-auto mb-2 sm:mb-4 shadow-lg">
+                                    <MonitorIcon className="w-6 h-6 sm:w-8 sm:h-8 text-white" />
                                 </div>
-                                <h3 className="text-2xl font-black text-gray-900 dark:text-white mb-2">Primary Channel</h3>
-                                <p className="text-gray-500 dark:text-gray-400">Where will your agent work?</p>
+                                <h3 className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white mb-1 sm:mb-2">Primary Channel</h3>
+                                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">Where will your agent work?</p>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-4">
                                 {CHANNELS.map(ch => (
                                     <button
                                         key={ch.value}
                                         onClick={() => setPrimaryChannel(ch.value)}
-                                        className={`p-6 rounded-2xl border-2 transition-all text-left relative ${
+                                        className={`p-3 sm:p-6 rounded-2xl border-2 transition-all text-left relative min-h-[44px] ${
                                             primaryChannel === ch.value 
-                                                ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/10 shadow-xl' 
-                                                : 'border-gray-200 dark:border-white/10 hover:border-indigo-300 dark:hover:border-indigo-500/40'
+                                                ? 'border-primary-500 bg-primary-50 dark:bg-primary-500/10 shadow-xl' 
+                                                : 'border-gray-200 dark:border-white/10 hover:border-primary-300 dark:hover:border-primary-500/40'
                                         }`}
                                     >
                                         {ch.popular && (
-                                            <span className="absolute top-3 right-3 text-[7px] font-black uppercase tracking-widest px-2 py-1 bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300 rounded-full">
+                                            <span className="absolute top-2 sm:top-3 right-2 sm:right-3 text-[8px] sm:text-[7px] font-black uppercase tracking-widest px-2 py-1 bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300 rounded-full">
                                                 Popular
                                             </span>
                                         )}
-                                        <ch.icon className="w-8 h-8 text-indigo-600 dark:text-indigo-400 mb-3" />
-                                        <div className="text-base font-black text-gray-900 dark:text-white mb-1">{ch.label}</div>
+                                        <ch.icon className="w-6 h-6 sm:w-8 sm:h-8 text-primary-600 dark:text-primary-400 mb-2 sm:mb-3" />
+                                        <div className="text-sm sm:text-base font-black text-gray-900 dark:text-white mb-1">{ch.label}</div>
                                         <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">{ch.desc}</p>
                                     </button>
                                 ))}
                             </div>
 
-                            <div className="bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-500/30 rounded-2xl p-4">
-                                <p className="text-xs font-bold text-indigo-700 dark:text-indigo-300">
+                            <div className="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-500/30 rounded-2xl p-2 sm:p-4">
+                                <p className="text-xs font-bold text-primary-700 dark:text-primary-300">
                                     ℹ️ <strong>Note:</strong> You can add more channels later in the Integrations tab.
                                 </p>
                             </div>
@@ -557,22 +557,22 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
 
                     {/* Step 4: Review & Launch */}
                     {step === 4 && (
-                        <div className="space-y-8 fade-in duration-300">
-                            <div className="text-center mb-8">
-                                <div className="w-16 h-16 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
-                                    <CheckCircleIcon className="w-8 h-8 text-white" />
+                        <div className="space-y-4 sm:space-y-8 fade-in duration-300">
+                            <div className="text-center mb-4 sm:mb-8">
+                                <div className="w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl flex items-center justify-center mx-auto mb-2 sm:mb-4 shadow-lg">
+                                    <CheckCircleIcon className="w-6 h-6 sm:w-8 sm:h-8 text-white" />
                                 </div>
-                                <h3 className="text-2xl font-black text-gray-900 dark:text-white mb-2">Review & Launch</h3>
-                                <p className="text-gray-500 dark:text-gray-400">Everything looks good? Let's create your agent!</p>
+                                <h3 className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white mb-1 sm:mb-2">Review & Launch</h3>
+                                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">Everything looks good? Let's create your agent!</p>
                             </div>
 
-                            <div className="bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-950/20 dark:to-purple-950/20 border border-indigo-100 dark:border-indigo-500/20 rounded-3xl p-8">
+                            <div className="bg-gradient-to-br from-primary-50 to-purple-50 dark:from-indigo-950/20 dark:to-purple-950/20 border border-primary-100 dark:border-primary-500/20 rounded-3xl p-8">
                                 <div className="flex items-start gap-6">
                                     {avatarUrl ? (
                                         <img src={avatarUrl} alt="Avatar" className="w-24 h-24 rounded-2xl shadow-xl border-4 border-white dark:border-white/10 object-cover" />
                                     ) : (
-                                        <div className="w-24 h-24 rounded-2xl shadow-xl border-4 border-white dark:border-white/10 bg-indigo-100 dark:bg-indigo-500/20 flex items-center justify-center">
-                                            <BotIcon className="w-10 h-10 text-indigo-600 dark:text-indigo-300" />
+                                        <div className="w-24 h-24 rounded-2xl shadow-xl border-4 border-white dark:border-white/10 bg-primary-100 dark:bg-primary-500/20 flex items-center justify-center">
+                                            <BotIcon className="w-10 h-10 text-primary-600 dark:text-primary-300" />
                                         </div>
                                     )}
                                     <div className="flex-1">
@@ -629,7 +629,7 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
                             <div 
                                 key={s} 
                                 className={`w-2 h-2 rounded-full transition-all ${
-                                    s === step ? 'bg-indigo-600 w-8' : s < step ? 'bg-indigo-300' : 'bg-gray-300 dark:bg-gray-600'
+                                    s === step ? 'bg-primary-600 w-8' : s < step ? 'bg-primary-300' : 'bg-gray-300 dark:bg-gray-600'
                                 }`} 
                             />
                         ))}
@@ -642,7 +642,7 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
                             className={`px-8 py-3 font-bold rounded-xl transition-all shadow-lg flex items-center gap-2 ${
                                 step === 1 && !name.trim()
                                     ? 'bg-gray-300 dark:bg-gray-600 text-gray-500 dark:text-gray-400 cursor-not-allowed'
-                                    : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-500/30'
+                                    : 'bg-primary-600 hover:bg-primary-700 text-white shadow-primary-500/30'
                             }`}
                             title={step === 1 && !name.trim() ? 'Please enter an agent name' : 'Continue to next step'}
                         >
@@ -652,7 +652,7 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
                     ) : (
                         <button 
                             onClick={handleFinish}
-                            className="px-8 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-bold rounded-xl transition-all shadow-lg shadow-indigo-500/30 flex items-center gap-2"
+                            className="px-8 py-3 bg-gradient-to-r from-primary-600 to-purple-600 hover:from-primary-700 hover:to-purple-700 text-white font-bold rounded-xl transition-all shadow-lg shadow-primary-500/30 flex items-center gap-2"
                         >
                             <CheckCircleIcon className="w-5 h-5" />
                             Create Agent

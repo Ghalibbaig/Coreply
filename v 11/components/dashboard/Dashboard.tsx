@@ -1,11 +1,12 @@
 
 import React, { useState, useEffect, useCallback, Suspense, lazy, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { supabase, isBrowserOnline } from '../../lib/supabase';
 import { Toast } from '../Toast';
 import LoadingSpinner from '../LoadingSpinner';
 import { Agent, Workspace, User, ChatbotConfig, AgentTemplate } from '../../types';
 import ProfileScreen from './account/ProfileScreen';
-import SettingsScreen from './account/SettingsScreen';
+// import SettingsScreen from './account/SettingsScreen';
 import { WorkspaceDataProvider } from '../../context/WorkspaceDataContext';
 import { CloseIcon } from '../icons/CloseIcon';
 import { TrashIcon } from '../icons/TrashIcon';
@@ -15,6 +16,7 @@ import { setActiveWorkspaceId as persistActiveWorkspaceId } from '../../lib/work
 
 import OnboardingWizard, { OnboardingData } from '../OnboardingWizard';
 import AgentCreationWizard, { AgentCreationData } from '../AgentCreationWizard';
+import agentTemplates from '../../lib/mock/templates';
 import NotificationCenter from '../NotificationCenter';
 import { useNotifications } from '../../hooks/useNotifications';
 import ErrorBoundary from '../ErrorBoundary';
@@ -26,6 +28,8 @@ import { SettingsIcon } from '../icons/SettingsIcon';
 import { UserIcon } from '../icons/UserIcon';
 import { MoonIcon } from '../icons/MoonIcon';
 import { SunIcon } from '../icons/SunIcon';
+import { useTheme } from '../../context/ThemeContext';
+import { AsyncStateFrame, PageShell } from '../layouts';
 
 // Code-split screens still used for workspace detail + agent builder paths
 const WorkspaceDetailScreen = lazy(() => import('./WorkspaceDetailScreen'));
@@ -53,12 +57,22 @@ const WORKSPACE_LIMITS: Record<string, number> = {
     'enterprise': 50
 };
 
+// Generate a stable-ish id for demo/mock agents; prefer UUID when available
+const genDemoAgentId = () => {
+    try {
+        // use browser crypto if available for proper UUIDs
+        if (typeof globalThis?.crypto?.randomUUID === 'function') return (globalThis.crypto as any).randomUUID();
+    } catch (e) { /* ignore */ }
+    return `mock-agent-${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
+};
+
 const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLogout }) => {
     const [dashboardUser, setDashboardUser] = useState<User>(user);
     const [mainView, setMainView] = useState<MainView>('workspaces');
     const [workspaceScreen, setWorkspaceScreen] = useState<'list' | 'detail' | 'builder' | 'create'>('list');
     const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
     const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
+    const [builderInitialChannel, setBuilderInitialChannel] = useState<any | undefined>(undefined);
     const [isToastVisible, setIsToastVisible] = useState(false);
     const [toastMessage, setToastMessage] = useState('');
     const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -67,6 +81,12 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
     const [agentToDelete, setAgentToDelete] = useState<string | null>(null);
     
     const [themeMode, setThemeMode] = useState<'light' | 'dark'>(() => (localStorage.getItem('themeMode') as 'light' | 'dark') || 'light');
+    const { theme, setTheme: setContextTheme, isDark } = useTheme();
+    // Sync themeMode state with ThemeProvider for components that still use it as prop
+    useEffect(() => {
+        const next = isDark ? 'dark' : 'light';
+        if (next !== themeMode) setThemeMode(next);
+    }, [isDark]); // eslint-disable-line react-hooks/exhaustive-deps
     const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [showOnboarding, setShowOnboarding] = useState(false);
@@ -132,6 +152,46 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
     const fetchDashboardData = useCallback(async () => {
         setIsLoading(true);
         try {
+            // DEV: when running locally, skip Supabase and seed a demo workspace so the builder can be explored without auth/backends
+            if ((import.meta as any).env?.DEV) {
+                const demoAgents = (agentTemplates || []).slice(0, 8).map((t, i) => ({
+                    id: genDemoAgentId(),
+                    name: t.name,
+                    category: (t.industry || 'Demo') as any,
+                    status: 'Draft' as const,
+                    channels: (t.channels || []).map((c: any) => {
+                        const map: Record<string, string> = {
+                            web_chat: 'web',
+                            gmail: 'gmail',
+                            facebook_messenger: 'facebook',
+                            instagram_dm: 'instagram',
+                            whatsapp: 'whatsapp',
+                            sms: 'sms',
+                            voice: 'voice',
+                            telegram: 'telegram',
+                            facebook_comments: 'facebook_comments'
+                        };
+                        return (map[c] || c) as any;
+                    }),
+                    config: { ...DEFAULT_CONFIG, assistantName: t.name, systemPrompt: t.instructions || t.description, headerColor: t.color || DEFAULT_CONFIG.headerColor }
+                }));
+
+                const mockWs = {
+                    id: 'mock-ws',
+                    name: 'Demo Workspace',
+                    logo: null,
+                    color: PRESET_COLORS[0],
+                    currentPlanId: 'pro',
+                    role: 'Admin' as any,
+                    agents: demoAgents,
+                    channelsConnected: 0
+                };
+
+                setWorkspaces([mockWs]);
+                setShowOnboarding(false);
+                setIsLoading(false);
+                return;
+            }
             const { data: workspacesData, error: wsError } = await supabase
                 .from('workspaces')
                 .select(`id, name, logo_url, accent_color, workspace_members!inner(role)`)
@@ -163,8 +223,43 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
             setWorkspaces(formattedWorkspaces);
             
             // Show onboarding for first-time users with no workspaces
-            if (formattedWorkspaces.length === 0 && !localStorage.getItem('onboarding_completed')) {
-                setShowOnboarding(true);
+            if (formattedWorkspaces.length === 0) {
+                // Seed a client-side demo workspace using template seeds so the builder UI can be explored without a backend.
+                const demoAgents = (agentTemplates || []).slice(0, 8).map((t, i) => ({
+                    id: genDemoAgentId(),
+                    name: t.name,
+                    category: (t.industry || 'Demo') as any,
+                    status: 'Draft' as const,
+                    channels: (t.channels || []).map((c: any) => {
+                        const map: Record<string, string> = {
+                            web_chat: 'web',
+                            gmail: 'gmail',
+                            facebook_messenger: 'facebook',
+                            instagram_dm: 'instagram',
+                            whatsapp: 'whatsapp',
+                            sms: 'sms',
+                            voice: 'voice',
+                            telegram: 'telegram',
+                            facebook_comments: 'facebook_comments'
+                        };
+                        return (map[c] || c) as any;
+                    }),
+                    config: { ...DEFAULT_CONFIG, assistantName: t.name, systemPrompt: t.instructions || t.description, headerColor: t.color || DEFAULT_CONFIG.headerColor }
+                }));
+
+                const mockWs = {
+                    id: 'mock-ws',
+                    name: 'Demo Workspace',
+                    logo: null,
+                    color: PRESET_COLORS[0],
+                    currentPlanId: 'pro',
+                    role: 'Admin' as any,
+                    agents: demoAgents,
+                    channelsConnected: 0
+                };
+
+                setWorkspaces([mockWs]);
+                setShowOnboarding(false);
             }
         } catch (error: any) {
             console.error("Dashboard Sync Error:", error.message || error);
@@ -177,15 +272,60 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
 
     useEffect(() => { if (user?.id) fetchDashboardData(); }, [user.id, fetchDashboardData]);
 
+    const location = useLocation();
+
+    // Deep-link handling for /agents paths
     useEffect(() => {
-        if (themeMode === 'dark') {
-            document.documentElement.classList.add('dark');
-            localStorage.setItem('themeMode', 'dark');
-        } else {
-            document.documentElement.classList.remove('dark');
-            localStorage.setItem('themeMode', 'light');
+        if (!workspaces || workspaces.length === 0) return;
+        const path = location.pathname;
+        // /agents/new -> open wizard for first workspace
+        if (path === '/agents/new') {
+            setMainView('agents');
+            setWorkspaceScreen('list');
+            setShowAgentWizard(true);
+            setWizardWorkspaceId(workspaces[0]?.id || null);
+            return;
         }
-    }, [themeMode]);
+
+        // /agents -> open agents list
+        if (path === '/agents' || path === '/agents/') {
+            setMainView('agents');
+            setWorkspaceScreen('list');
+            return;
+        }
+
+        // /agents/:agentId or /agents/:agentId/deploy/:channel
+        const deployMatch = path.match(/^\/agents\/([^\/]+)\/deploy\/([^\/]+)/i);
+        const agentMatch = path.match(/^\/agents\/([^\/]+)/i);
+
+        if (deployMatch) {
+            const agentId = deployMatch[1];
+            const channel = deployMatch[2];
+            // find workspace that contains this agent
+            const foundWs = workspaces.find(ws => (ws.agents||[]).some(a => a.id === agentId));
+            if (foundWs) {
+                setSelectedWorkspaceId(foundWs.id);
+                setSelectedAgentId(agentId);
+                setWorkspaceScreen('builder');
+                setMainView('agents');
+                setBuilderInitialChannel(channel as any);
+            }
+            return;
+        }
+
+        if (agentMatch) {
+            const agentId = agentMatch[1];
+            const foundWs = workspaces.find(ws => (ws.agents||[]).some(a => a.id === agentId));
+            if (foundWs) {
+                setSelectedWorkspaceId(foundWs.id);
+                setSelectedAgentId(agentId);
+                setWorkspaceScreen('builder');
+                setMainView('agents');
+                setBuilderInitialChannel(undefined);
+            }
+            return;
+        }
+    }, [location.pathname, workspaces]);
 
     // Fetch initial inbox unread count from DB
     useEffect(() => {
@@ -309,10 +449,9 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
     }, []);
 
     const toggleTheme = () => {
-        const next = themeMode === 'dark' ? 'light' : 'dark';
+        const next = isDark ? 'light' : 'dark';
         setThemeMode(next);
-        localStorage.setItem('themeMode', next);
-        document.documentElement.classList.toggle('dark', next === 'dark');
+        setContextTheme(next);
     };
 
     const topNavItems: { view: MainView; label: string; Icon: React.FC<any> }[] = [
@@ -401,6 +540,14 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         setIsSubmitting(true);
         try {
             let agentConfig = { ...DEFAULT_CONFIG };
+            // If a template was supplied, merge relevant fields into the default config
+            if (template) {
+                agentConfig.assistantName = template.name || agentConfig.assistantName;
+                agentConfig.role = template.role || agentConfig.role;
+                agentConfig.systemPrompt = template.instructions || agentConfig.systemPrompt;
+                agentConfig.headerColor = template.color || agentConfig.headerColor;
+                agentConfig.previewTheme = 'jotform';
+            }
             let agentName = 'New Assistant';
             let agentCategory = 'Customer Support';
             let agentChannels: string[] = ['web'];
@@ -449,6 +596,26 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                 channels: agentChannels,
                 config: agentConfig
             };
+
+            // If this is the demo/mock workspace, create the agent locally without hitting the API
+            if (workspaceId === 'mock-ws') {
+                const createdAgent = {
+                    id: genDemoAgentId(),
+                    workspace_id: workspaceId,
+                    name: agentName,
+                    status: 'Draft' as const,
+                    category: agentCategory as any,
+                    channels: agentChannels as any,
+                    config: agentConfig
+                };
+
+                setWorkspaces(prev => prev.map(ws => ws.id === workspaceId ? { ...ws, agents: [...(ws.agents || []), createdAgent] } : ws));
+                showToast('Agent created (demo mode).');
+                setSelectedWorkspaceId(workspaceId);
+                setSelectedAgentId(createdAgent.id);
+                setWorkspaceScreen('builder');
+                return;
+            }
 
             const headers = await getAuthHeaders(workspaceId);
             const response = await fetch('/api/agents', {
@@ -643,6 +810,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                 onBack={() => setWorkspaceScreen('detail')} 
                 showToast={showToast} 
                 onUpdateAgent={fetchDashboardData} 
+                initialChannel={builderInitialChannel}
             />;
         }
         
@@ -696,36 +864,49 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
             case 'profile':
                 return <ProfileScreen showToast={showToast} userProfile={{name: dashboardUser.name, avatar: dashboardUser.avatar}} setUserProfile={() => {}} />;
             case 'settings':
-                return <SettingsScreen showToast={showToast} themeMode={themeMode} setThemeMode={setThemeMode} user={dashboardUser} onUpdatePlan={() => {}} />;
+                return (
+                    <PageShell title="Settings">
+                        <div className="flex flex-col items-center justify-center h-full p-4 sm:p-12 text-center">
+                            <h2 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white mb-2 sm:mb-3">Settings screen is unavailable.</h2>
+                            <p className="text-gray-500 dark:text-gray-400 max-w-xs sm:max-w-sm text-xs sm:text-sm leading-relaxed">
+                                The settings module is not available in this build.
+                            </p>
+                        </div>
+                    </PageShell>
+                );
             case 'affiliate':
                 return (
-                    <div className="flex flex-col items-center justify-center h-full p-12 text-center">
-                        <div className="w-20 h-20 bg-indigo-100 dark:bg-indigo-900/30 rounded-3xl flex items-center justify-center mb-6">
-                            <span className="text-4xl">🤝</span>
+                    <PageShell title="Affiliate Program" subtitle="Earn commission by referring new customers to Coreply.">
+                        <div className="flex flex-col items-center justify-center h-full p-4 sm:p-12 text-center">
+                            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-primary-100 dark:bg-primary-900/30 rounded-3xl flex items-center justify-center mb-4 sm:mb-6">
+                                <span className="text-2xl sm:text-4xl">🤝</span>
+                            </div>
+                            <h2 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white mb-2 sm:mb-3">Affiliate Program</h2>
+                            <p className="text-gray-500 dark:text-gray-400 max-w-xs sm:max-w-sm text-xs sm:text-sm leading-relaxed">
+                                The affiliate portal is coming soon. Check back shortly for referral links and commissions.
+                            </p>
                         </div>
-                        <h2 className="text-2xl font-black text-gray-900 dark:text-white mb-3">Affiliate Program</h2>
-                        <p className="text-gray-500 dark:text-gray-400 max-w-sm text-sm leading-relaxed">
-                            Earn commission by referring new customers to Coreply. The affiliate portal is coming soon — check back shortly.
-                        </p>
-                    </div>
+                    </PageShell>
                 );
             case 'workspaces':
             default:
-                return workspaceScreen === 'create'
-                    ? <CreateWorkspaceScreen onBack={() => setWorkspaceScreen('list')} onCreate={handleCreateWorkspace} isLoading={isSubmitting} />
-                    : <WorkspacesScreen
-                        user={dashboardUser}
-                        workspaces={workspaces}
-                        onOpenWorkspace={(id) => { setSelectedWorkspaceId(id); setWorkspaceScreen('detail'); }}
-                        onNewWorkspace={() => setWorkspaceScreen('create')}
-                        onEditWorkspace={(ws) => {
-                            setEditingWorkspace(ws);
-                            setEditedWorkspaceName(ws.name);
-                            setEditedWorkspaceColor(ws.color || PRESET_COLORS[0]);
-                        }}
-                        onDeleteWorkspace={(ws) => handleDeleteWorkspace(ws)}
-                        showToast={showToast}
-                    />;
+                return (
+                    <AsyncStateFrame isLoading={isLoading} isEmpty={!isLoading && workspaceScreen !== 'create' && workspaces.length === 0}>
+                        {workspaceScreen === 'create'
+                            ? <CreateWorkspaceScreen onBack={() => setWorkspaceScreen('list')} onCreate={handleCreateWorkspace} isLoading={isSubmitting} />
+                            : <WorkspacesScreen
+                                workspaces={workspaces}
+                                onOpenWorkspace={(id: string) => { setSelectedWorkspaceId(id); setWorkspaceScreen('detail'); }}
+                                onNewWorkspace={() => setWorkspaceScreen('create')}
+                                onEditWorkspace={(ws: Workspace) => {
+                                    setEditingWorkspace(ws);
+                                    setEditedWorkspaceName(ws.name);
+                                    setEditedWorkspaceColor(ws.color || PRESET_COLORS[0]);
+                                }}
+                                onDeleteWorkspace={(ws: Workspace) => handleDeleteWorkspace(ws)}
+                            />}
+                    </AsyncStateFrame>
+                );
         }
     };
 
@@ -734,12 +915,13 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         : null;
 
     return (
-        <div className="fixed inset-0 bg-white dark:bg-[#020617] flex flex-col overflow-hidden text-gray-900 dark:text-gray-100 transition-colors duration-300">
+        <div className="w-full min-h-screen bg-white dark:bg-[#020617] flex flex-col overflow-x-hidden text-gray-900 dark:text-gray-100 transition-colors duration-300" style={{ minHeight: '100dvh' }}>
              <Toast message={toastMessage} isVisible={isToastVisible} onClose={() => setIsToastVisible(false)} />
              {/* ── Slim top navigation bar — hidden inside inbox ── */}
-             <header className={`shrink-0 flex items-center justify-between px-3 border-b border-gray-100 dark:border-white/5 bg-white dark:bg-[#0A0B0F] z-50 ${(mainView === 'inbox' || isWorkspaceInboxActive) ? 'hidden' : 'h-10'}`}>
+            {(mainView === 'workspaces' && workspaceScreen === 'list') && (
+                <header className="shrink-0 flex items-center justify-between px-2 sm:px-3 border-b border-gray-100 dark:border-white/5 bg-white dark:bg-[#0A0B0F] z-50 h-10">
                  {/* Left: logo */}
-                 <button onClick={() => handleSetActiveView('workspaces')} className="w-7 h-7 bg-indigo-600 rounded-lg flex items-center justify-center shadow shrink-0">
+                 <button onClick={() => handleSetActiveView('workspaces')} className="w-7 h-7 bg-primary-600 rounded-lg flex items-center justify-center shadow shrink-0">
                      <span className="font-black text-sm text-white leading-none">C</span>
                  </button>
                  {/* Center: nav items */}
@@ -748,9 +930,9 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                          <button
                              key={view}
                              onClick={() => handleSetActiveView(view)}
-                             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wide transition-all ${
+                             className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] sm:text-[10px] font-black uppercase tracking-wide transition-all ${
                                  mainView === view
-                                     ? 'bg-indigo-600 text-white shadow'
+                                     ? 'bg-primary-600 text-white shadow'
                                      : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5'
                              }`}
                          >
@@ -761,63 +943,71 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                  </nav>
                  {/* Right: theme + notifications + avatar */}
                  <div className="flex items-center gap-1">
-                     <button onClick={toggleTheme} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
+                     <button onClick={toggleTheme} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
                          {themeMode === 'dark' ? <SunIcon className="w-4 h-4" /> : <MoonIcon className="w-4 h-4" />}
                      </button>
-                     <button onClick={() => setNotifOpen(true)} className="relative p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
+                     <button onClick={() => setNotifOpen(true)} className="relative p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
                          {(unreadCount > 0 || inboxUnreadCount > 0) && (
                              <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-red-500 text-white text-[7px] font-bold rounded-full flex items-center justify-center">{Math.max(unreadCount, inboxUnreadCount) > 9 ? '9+' : Math.max(unreadCount, inboxUnreadCount)}</span>
                          )}
                      </button>
                      <div className="relative" ref={navProfileRef}>
-                         <button onClick={() => setIsNavProfileOpen(p => !p)} className="flex items-center gap-1.5 p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
+                         <button onClick={() => setIsNavProfileOpen(p => !p)} className="flex items-center gap-1 p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
                              <img src={dashboardUser.avatar} className="w-6 h-6 rounded-full object-cover border border-white/10" alt="" />
                          </button>
                          {isNavProfileOpen && (
-                             <div className="absolute top-full right-0 mt-1 w-44 bg-white dark:bg-[#1A1D23] border border-gray-100 dark:border-white/10 rounded-xl shadow-2xl py-1 z-[200] fade-in zoom-in-95 origin-top-right">
-                                 <button onClick={() => { handleSetActiveView('profile'); setIsNavProfileOpen(false); }} className="w-full text-left px-3 py-2 text-[10px] font-black uppercase tracking-widest text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-2"><UserIcon className="w-3.5 h-3.5 text-indigo-400" /> Profile</button>
-                                 <button onClick={() => { handleSetActiveView('settings'); setIsNavProfileOpen(false); }} className="w-full text-left px-3 py-2 text-[10px] font-black uppercase tracking-widest text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-2"><SettingsIcon className="w-3.5 h-3.5 text-indigo-400" /> Settings</button>
+                             <div className="absolute top-full right-0 mt-1 w-40 sm:w-44 bg-white dark:bg-[#1A1D23] border border-gray-100 dark:border-white/10 rounded-xl shadow-2xl py-1 z-[200] fade-in zoom-in-95 origin-top-right">
+                                 <button onClick={() => { handleSetActiveView('profile'); setIsNavProfileOpen(false); }} className="w-full text-left px-2 py-2 text-xs font-black uppercase tracking-widest text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-2"><UserIcon className="w-3.5 h-3.5 text-primary-400" /> Profile</button>
+                                 <button onClick={() => { handleSetActiveView('settings'); setIsNavProfileOpen(false); }} className="w-full text-left px-2 py-2 text-xs font-black uppercase tracking-widest text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-2"><SettingsIcon className="w-3.5 h-3.5 text-primary-400" /> Settings</button>
                                  <div className="h-px bg-gray-100 dark:bg-white/5 my-0.5" />
-                                 <button onClick={onLogout} className="w-full text-left px-3 py-2 text-[10px] font-black uppercase tracking-widest text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2">Logout</button>
+                                 <button onClick={onLogout} className="w-full text-left px-2 py-2 text-xs font-black uppercase tracking-widest text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2">Logout</button>
                              </div>
                          )}
                      </div>
                  </div>
-             </header>
-                 <div className="flex-1 min-h-0 flex flex-col overflow-hidden relative">
-                <WorkspaceDataProvider workspaceId={selectedWorkspaceId}>
-                    <Suspense fallback={<LoadingSpinner message="Loading workspace..." />}>
-                        <ErrorBoundary>
-                            {renderMainContent()}
-                        </ErrorBoundary>
-                    </Suspense>
-                </WorkspaceDataProvider>
+                </header>
+            )}
+                 <div className="flex-1 min-h-0 flex flex-row overflow-hidden relative">
+                {/* Sidebar */}
+                <aside className="h-full min-h-0 w-56 bg-white dark:bg-[#0A0B0F] border-r border-gray-100 dark:border-white/5 flex-shrink-0 overflow-y-auto custom-scrollbar">
+                    {/* ...sidebar content here (nav, logo, etc.)... */}
+                </aside>
+                {/* Main Content */}
+                <main className="flex-1 min-h-0 h-full overflow-y-auto">
+                    <WorkspaceDataProvider workspaceId={selectedWorkspaceId}>
+                        <Suspense fallback={<LoadingSpinner message="Loading workspace..." />}>
+                            <ErrorBoundary>
+                                {renderMainContent()}
+                            </ErrorBoundary>
+                        </Suspense>
+                    </WorkspaceDataProvider>
+                </main>
              </div>
 
              {editingWorkspace && (
-                 <div className="fixed inset-0 z-[999] flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-md sm:p-4 animate-in fade-in">
-                     <div className="bg-white dark:bg-[#0F1115] rounded-t-[32px] sm:rounded-[40px] shadow-[0_40px_100px_-20px_rgba(0,0,0,0.5)] w-full sm:max-w-md p-6 sm:p-10 border border-gray-100 dark:border-white/10 animate-in slide-in-from-bottom sm:zoom-in-95 pointer-events-auto max-h-[90vh] overflow-y-auto">
+                 <div className="fixed inset-0 z-[999] flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-md p-2 sm:p-4 animate-in fade-in">
+                     <div className="bg-white dark:bg-[#0F1115] rounded-t-[24px] sm:rounded-[40px] shadow-[0_40px_100px_-20px_rgba(0,0,0,0.5)] w-full max-w-xs sm:max-w-md p-4 sm:p-10 border border-gray-100 dark:border-white/10 animate-in slide-in-from-bottom sm:zoom-in-95 pointer-events-auto max-h-[90vh] overflow-y-auto">
                          {/* Drag handle on mobile */}
-                         <div className="w-10 h-1 bg-gray-300 dark:bg-white/20 rounded-full mx-auto mb-6 sm:hidden" />
-                         <div className="flex justify-between items-center mb-8">
-                             <h2 className="text-2xl font-black text-gray-900 dark:text-white uppercase tracking-tight">Settings</h2>
-                             <button onClick={() => setEditingWorkspace(null)} className="p-2 hover:bg-gray-100 dark:hover:bg-white/5 rounded-full transition-colors no-min"><CloseIcon className="w-6 h-6 text-gray-500" /></button>
+                         <div className="w-10 h-1 bg-gray-300 dark:bg-white/20 rounded-full mx-auto mb-4 sm:mb-6" />
+                         <div className="flex justify-between items-center mb-4 sm:mb-8">
+                             <h2 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white uppercase tracking-tight">Settings</h2>
+                             <button onClick={() => setEditingWorkspace(null)} className="p-1 sm:p-2 hover:bg-gray-100 dark:hover:bg-white/5 rounded-full transition-colors no-min"><CloseIcon className="w-6 h-6 text-gray-500" /></button>
                          </div>
-                         <div className="space-y-8">
+                         <div className="space-y-4 sm:space-y-8">
                              <div>
-                                 <label className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] mb-3 block px-1">Display Name</label>
-                                 <input type="text" value={editedWorkspaceName} onChange={e => setEditedWorkspaceName(e.target.value)} className="w-full bg-gray-50 dark:bg-white/5 border border-transparent dark:border-white/5 rounded-2xl p-5 text-sm font-bold text-gray-900 dark:text-white focus:ring-4 focus:ring-indigo-500/10 outline-none ring-0" />
+                                 <label className="text-xs font-black text-gray-500 uppercase tracking-[0.2em] mb-2 block px-1">Display Name</label>
+                                 <input type="text" value={editedWorkspaceName} onChange={e => setEditedWorkspaceName(e.target.value)} className="w-full bg-gray-50 dark:bg-white/5 border border-transparent dark:border-white/5 rounded-2xl p-3 sm:p-5 text-sm font-bold text-gray-900 dark:text-white focus:ring-4 focus:ring-primary-500/10 outline-none ring-0 min-h-[44px]" />
                              </div>
                              <div>
-                                 <label className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] mb-4 block px-1">Brand Palette</label>
-                                 <div className="flex gap-3 flex-wrap">
+                                 <label className="text-xs font-black text-gray-500 uppercase tracking-[0.2em] mb-2 sm:mb-4 block px-1">Brand Palette</label>
+                                 <div className="flex gap-2 sm:gap-3 flex-wrap">
                                      {PRESET_COLORS.map(c => (
-                                         <button key={c} onClick={() => setEditedWorkspaceColor(c)} className={`w-8 h-8 rounded-full transition-all no-min ${editedWorkspaceColor === c ? 'ring-2 ring-indigo-500 ring-offset-4 ring-offset-white dark:ring-offset-[#0F1115] scale-110' : 'hover:scale-105'}`} style={{ backgroundColor: c }} />
+                                         <button key={c} onClick={() => setEditedWorkspaceColor(c)} className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full transition-all no-min ${editedWorkspaceColor === c ? 'ring-2 ring-primary-500 ring-offset-4 ring-offset-white dark:ring-offset-[#0F1115] scale-110' : 'hover:scale-105'}`} style={{ backgroundColor: c }} />
                                      ))}
                                  </div>
                              </div>
-                             <button onClick={handleUpdateWorkspace} disabled={isSubmitting} className="w-full bg-indigo-600 text-white font-black py-5 rounded-2xl hover:bg-indigo-700 transition-all shadow-xl shadow-indigo-500/30 uppercase tracking-[0.2em] text-xs active:scale-95 disabled:opacity-50">
+                             <button onClick={handleUpdateWorkspace} disabled={isSubmitting} className="w-full bg-primary-600 text-white font-black py-3 sm:py-5 rounded-2xl hover:bg-primary-700 transition-all shadow-xl shadow-primary-500/30 uppercase tracking-[0.2em] text-xs active:scale-95 disabled:opacity-50 min-h-[44px]">
                                  {isSubmitting ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mx-auto"></div> : 'Save Changes'}
                              </button>
                          </div>
@@ -826,41 +1016,41 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
              )}
 
              {agentToDelete && (
-                <div className="fixed inset-0 z-[1000] flex items-end sm:items-center justify-center bg-black/95 backdrop-blur-2xl sm:p-4 animate-in fade-in duration-300">
-                    <div className="bg-white dark:bg-[#0B0C10] w-full sm:max-w-md rounded-t-[40px] sm:rounded-[48px] shadow-[0_40px_100px_rgba(239,68,68,0.3)] border-t-2 sm:border-2 border-red-500/40 p-6 sm:p-10 relative overflow-hidden text-center animate-in slide-in-from-bottom sm:zoom-in-95 duration-300 max-h-[90vh] overflow-y-auto">
+                <div className="fixed inset-0 z-[1000] flex items-end sm:items-center justify-center bg-black/95 backdrop-blur-2xl p-2 sm:p-4 animate-in fade-in duration-300">
+                    <div className="bg-white dark:bg-[#0B0C10] w-full max-w-xs sm:max-w-md rounded-t-[32px] sm:rounded-[48px] shadow-[0_40px_100px_rgba(239,68,68,0.3)] border-t-2 sm:border-2 border-red-500/40 p-4 sm:p-10 relative overflow-hidden text-center animate-in slide-in-from-bottom sm:zoom-in-95 duration-300 max-h-[90vh] overflow-y-auto">
                         {/* Drag handle on mobile */}
-                        <div className="w-10 h-1 bg-red-300/30 rounded-full mx-auto mb-4 sm:hidden" />
+                        <div className="w-10 h-1 bg-red-300/30 rounded-full mx-auto mb-2 sm:mb-4" />
                         <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-b from-red-600/10 to-transparent pointer-events-none"></div>
                         
                         <div className="relative z-10">
-                            <div className="w-24 h-24 bg-red-500/10 rounded-full flex items-center justify-center mx-auto mb-8 text-red-500 border-2 border-red-500/20 animate-pulse">
+                            <div className="w-16 h-16 sm:w-24 sm:h-24 bg-red-500/10 rounded-full flex items-center justify-center mx-auto mb-4 sm:mb-8 text-red-500 border-2 border-red-500/20 animate-pulse">
                                 <AlertTriangleIcon className="w-12 h-12" />
                             </div>
                             
-                            <h3 className="text-3xl font-black text-gray-900 dark:text-white mb-4 uppercase tracking-tighter">Purge Agent?</h3>
+                            <h3 className="text-xl sm:text-3xl font-black text-gray-900 dark:text-white mb-2 sm:mb-4 uppercase tracking-tighter">Purge Agent?</h3>
                             
-                            <div className="space-y-4 mb-10 text-gray-500 dark:text-gray-400 font-black uppercase tracking-widest text-[10px]">
-                                <div className="p-5 bg-red-600/5 dark:bg-red-500/5 rounded-3xl border border-red-500/10 text-red-600 dark:text-red-400 font-bold leading-relaxed">
+                            <div className="space-y-2 sm:space-y-4 mb-6 sm:mb-10 text-gray-500 dark:text-gray-400 font-black uppercase tracking-widest text-xs">
+                                <div className="p-3 sm:p-5 bg-red-600/5 dark:bg-red-500/5 rounded-2xl sm:rounded-3xl border border-red-500/10 text-red-600 dark:text-red-400 font-bold leading-relaxed">
                                     You are about to delete this agent identity forever. 
                                     This action is <span className="underline decoration-2">irreversible</span>.
                                 </div>
-                                <div className="flex flex-col gap-3 px-2">
-                                    <p className="flex items-center justify-start gap-3">
+                                <div className="flex flex-col gap-2 sm:gap-3 px-1 sm:px-2">
+                                    <p className="flex items-center justify-start gap-2 sm:gap-3">
                                         <div className="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]"></div>
-                                        <span className="text-green-600 dark:text-green-400">All Inbox Chats will remain available</span>
+                                        <span className="text-green-600 dark:text-green-400 text-xs">All Inbox Chats will remain available</span>
                                     </p>
-                                    <p className="flex items-center justify-start gap-3">
+                                    <p className="flex items-center justify-start gap-2 sm:gap-3">
                                         <div className="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]"></div>
-                                        <span className="text-green-600 dark:text-green-400">All Calendar Bookings will remain available</span>
+                                        <span className="text-green-600 dark:text-green-400 text-xs">All Calendar Bookings will remain available</span>
                                     </p>
                                 </div>
                             </div>
 
-                            <div className="flex flex-col gap-3">
+                            <div className="flex flex-col gap-2 sm:gap-3">
                                 <button 
                                     onClick={confirmDeleteAgent}
                                     disabled={isSubmitting}
-                                    className="w-full bg-red-600 hover:bg-red-700 text-white font-black py-5 rounded-[24px] transition-all shadow-2xl shadow-red-500/40 uppercase tracking-[0.2em] text-xs active:scale-95 disabled:opacity-50 flex items-center justify-center gap-3"
+                                    className="w-full bg-red-600 hover:bg-red-700 text-white font-black py-3 sm:py-5 rounded-2xl sm:rounded-[24px] transition-all shadow-2xl shadow-red-500/40 uppercase tracking-[0.2em] text-xs active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2 sm:gap-3 min-h-[44px]"
                                 >
                                     {isSubmitting ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : <TrashIcon className="w-4 h-4" />}
                                     {isSubmitting ? 'PURGING AGENT...' : 'CONFIRM PURGE'}
@@ -869,7 +1059,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                                 <button 
                                     onClick={() => setAgentToDelete(null)}
                                     disabled={isSubmitting}
-                                    className="w-full text-gray-500 hover:text-gray-900 dark:hover:text-white font-black py-4 rounded-[24px] transition-all text-[10px] uppercase tracking-widest disabled:opacity-50"
+                                    className="w-full text-gray-500 hover:text-gray-900 dark:hover:text-white font-black py-3 sm:py-4 rounded-2xl sm:rounded-[24px] transition-all text-xs uppercase tracking-widest disabled:opacity-50 min-h-[44px]"
                                 >
                                     KEEP AGENT IDENTITY
                                 </button>

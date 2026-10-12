@@ -96,7 +96,7 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({
                   <div
                     key={notification.id}
                     className={`p-4 hover:bg-gray-50 dark:hover:bg-white/[0.02] transition-colors cursor-pointer ${
-                      !notification.read ? 'bg-indigo-50/50 dark:bg-indigo-500/5' : ''
+                      !notification.read ? 'bg-primary-50/50 dark:bg-primary-500/5' : ''
                     }`}
                     onClick={() => onMarkRead(notification.id)}
                   >
@@ -107,7 +107,7 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">
                           <h4 className="text-sm font-bold text-gray-900 dark:text-white truncate">{notification.title}</h4>
-                          {!notification.read && <span className="w-2 h-2 bg-indigo-500 rounded-full shrink-0"></span>}
+                          {!notification.read && <span className="w-2 h-2 bg-primary-500 rounded-full shrink-0"></span>}
                         </div>
                         <p className="text-xs text-gray-500 dark:text-gray-400 mb-2 line-clamp-2">{notification.message}</p>
                         <div className="flex items-center justify-between">
@@ -117,7 +117,7 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({
                           {notification.action && (
                             <button
                               onClick={(e) => { e.stopPropagation(); notification.action!.onClick(); }}
-                              className="text-[10px] font-bold text-indigo-500 hover:text-indigo-600 uppercase tracking-wider transition-colors"
+                              className="text-[10px] font-bold text-primary-500 hover:text-primary-600 uppercase tracking-wider transition-colors"
                             >
                               {notification.action.label}
                             </button>

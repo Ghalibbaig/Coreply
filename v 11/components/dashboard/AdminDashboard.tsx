@@ -99,9 +99,9 @@ const SimpleBarChart: React.FC<{ data: number[]; labels: string[] }> = ({ data, 
             {data.map((val, i) => (
                 <div key={i} className="flex flex-col items-center gap-2 flex-1 group cursor-pointer">
                     <div className="relative w-full flex justify-end flex-col h-full">
-                        <div className="w-full bg-indigo-100 dark:bg-indigo-900/30 rounded-t-md overflow-hidden relative h-full">
+                        <div className="w-full bg-primary-100 dark:bg-primary-900/30 rounded-t-md overflow-hidden relative h-full">
                              <div 
-                                className="absolute bottom-0 left-0 right-0 bg-indigo-500 rounded-t-md transition-all duration-500 ease-out group-hover:bg-indigo-400"
+                                className="absolute bottom-0 left-0 right-0 bg-primary-500 rounded-t-md transition-all duration-500 ease-out group-hover:bg-primary-400"
                                 style={{ height: `${max > 0 ? (val / max) * 100 : 0}%` }}
                              />
                         </div>
@@ -125,7 +125,7 @@ const StatCard: React.FC<{ title: string; value: string; icon: React.FC<any>; tr
                 <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{title}</p>
                 <h3 className="text-2xl font-bold text-gray-900 dark:text-white mt-1">{value}</h3>
             </div>
-            <div className="w-10 h-10 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+            <div className="w-10 h-10 bg-primary-50 dark:bg-primary-900/30 rounded-lg flex items-center justify-center text-primary-600 dark:text-primary-400">
                 <Icon className="w-5 h-5" />
             </div>
         </div>
@@ -236,7 +236,7 @@ const WorkspaceUsageView: React.FC<{ showToast: (m: string) => void }> = ({ show
                         placeholder="Search workspace or plan..."
                         value={search}
                         onChange={e => setSearch(e.target.value)}
-                        className="w-full pl-9 pr-4 py-2 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full pl-9 pr-4 py-2 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-sm outline-none focus:ring-2 focus:ring-primary-500"
                     />
                     <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
                 </div>
@@ -251,7 +251,7 @@ const WorkspaceUsageView: React.FC<{ showToast: (m: string) => void }> = ({ show
                 return (
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                         {[
-                            { label: 'Total Messages', value: totalMsg.toLocaleString(), color: 'text-indigo-600', bg: 'bg-indigo-50 dark:bg-indigo-900/20' },
+                            { label: 'Total Messages', value: totalMsg.toLocaleString(), color: 'text-primary-600', bg: 'bg-primary-50 dark:bg-primary-900/20' },
                             { label: 'Voice Minutes', value: totalVoice.toLocaleString(), color: 'text-blue-600', bg: 'bg-blue-50 dark:bg-blue-900/20' },
                             { label: 'API Calls', value: totalApi.toLocaleString(), color: 'text-purple-600', bg: 'bg-purple-50 dark:bg-purple-900/20' },
                             { label: 'Near Limit', value: `${nearLimit} workspace${nearLimit !== 1 ? 's' : ''}`, color: nearLimit > 0 ? 'text-red-600' : 'text-green-600', bg: nearLimit > 0 ? 'bg-red-50 dark:bg-red-900/20' : 'bg-green-50 dark:bg-green-900/20' },
@@ -306,7 +306,7 @@ const WorkspaceUsageView: React.FC<{ showToast: (m: string) => void }> = ({ show
                                         </td>
                                         <td className="px-5 py-3">
                                             <div className="text-xs text-gray-500 mb-0.5">{r.messages_used.toLocaleString()} / {r.max_messages === -1 ? '∞' : r.max_messages.toLocaleString()}</div>
-                                            <UsageMiniBar used={r.messages_used} max={r.max_messages} color="bg-indigo-500" />
+                                            <UsageMiniBar used={r.messages_used} max={r.max_messages} color="bg-primary-500" />
                                         </td>
                                         <td className="px-5 py-3">
                                             <div className="text-xs text-gray-500 mb-0.5">{r.voice_minutes_used} / {r.max_voice_minutes === -1 ? '∞' : r.max_voice_minutes} min</div>
@@ -730,7 +730,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
 
     const renderContent = () => {
         if (isLoading) {
-            return <div className="flex justify-center p-20"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-indigo-600"></div></div>;
+            return <div className="flex justify-center p-20"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary-600"></div></div>;
         }
 
         switch (activeView) {
@@ -755,12 +755,12 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                     placeholder="Search users by name or email..."
                                     value={searchTerm}
                                     onChange={e => setSearchTerm(e.target.value)}
-                                    className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg pl-9 pr-4 py-2 text-sm focus:ring-indigo-500 focus:border-indigo-500"
+                                    className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg pl-9 pr-4 py-2 text-sm focus:ring-primary-500 focus:border-primary-500"
                                 />
                             </div>
                             <div className="flex gap-1 p-1 bg-gray-100 dark:bg-gray-900 rounded-lg shrink-0">
                                 {(['all', 'user', 'agency', 'influencer', 'admin'] as const).map(role => (
-                                     <button key={role} onClick={() => setRoleFilter(role)} className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all capitalize ${roleFilter === role ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'}`}>
+                                     <button key={role} onClick={() => setRoleFilter(role)} className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all capitalize ${roleFilter === role ? 'bg-white dark:bg-gray-700 text-primary-600 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'}`}>
                                         {role}
                                     </button>
                                 ))}
@@ -769,7 +769,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                 <button onClick={handleExportUsers} className="bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center gap-2">
                                     <DownloadIcon className="w-4 h-4" /> Export
                                 </button>
-                                <button onClick={handleAddUserClick} className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-indigo-700 transition-colors flex items-center gap-2">
+                                <button onClick={handleAddUserClick} className="bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-primary-700 transition-colors flex items-center gap-2">
                                     <PlusIcon className="w-4 h-4" /> Add User
                                 </button>
                             </div>
@@ -804,7 +804,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                                 <td className="px-6 py-4">{new Date(u.joinDate).toLocaleDateString()}</td>
                                                 <td className="px-6 py-4 text-right">
                                                     <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                        <button onClick={() => onLoginAs(u)} className="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-lg transition-colors" title="Login as User">
+                                                        <button onClick={() => onLoginAs(u)} className="p-2 text-gray-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/30 rounded-lg transition-colors" title="Login as User">
                                                             <LockIcon className="w-4 h-4" />
                                                         </button>
                                                         <button onClick={() => handleEditUser(u)} className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors" title="Edit User">
@@ -868,7 +868,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                 </div>
                                 <div className="pt-4 flex justify-end gap-2">
                                     <button type="button" onClick={() => setIsEditUserModalOpen(false)} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">Cancel</button>
-                                    <button type="submit" className="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">{modalMode === 'create' ? 'Create User' : 'Save Changes'}</button>
+                                    <button type="submit" className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700">{modalMode === 'create' ? 'Create User' : 'Save Changes'}</button>
                                 </div>
                             </form>
                         </Modal>
@@ -882,7 +882,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                 <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Subscription Plans</h2>
                                 <p className="text-gray-500 dark:text-gray-400 text-sm">Manage pricing tiers and features.</p>
                             </div>
-                             <button onClick={handleAddPlanClick} className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-indigo-700 transition-colors flex items-center gap-2">
+                             <button onClick={handleAddPlanClick} className="bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-primary-700 transition-colors flex items-center gap-2">
                                 <PlusIcon className="w-4 h-4" /> Add Plan
                             </button>
                         </div>
@@ -891,7 +891,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                 <div key={plan.id} className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 flex flex-col">
                                     <div className="flex justify-between items-start mb-4">
                                         <h3 className="font-bold text-lg">{plan.name}</h3>
-                                        <button onClick={() => handleEditPlan(plan)} className="text-gray-400 hover:text-indigo-600"><EditIcon className="w-4 h-4" /></button>
+                                        <button onClick={() => handleEditPlan(plan)} className="text-gray-400 hover:text-primary-600"><EditIcon className="w-4 h-4" /></button>
                                     </div>
                                     <div className="text-3xl font-bold mb-6">{plan.price}<span className="text-sm font-normal text-gray-500">/mo</span></div>
                                     <ul className="space-y-3 flex-grow mb-6">
@@ -929,7 +929,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                 </div>
                                  <div className="pt-4 flex justify-end gap-2">
                                     <button type="button" onClick={() => setIsEditPlanModalOpen(false)} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">Cancel</button>
-                                    <button type="submit" className="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">{modalMode === 'create' ? 'Create Plan' : 'Save Plan'}</button>
+                                    <button type="submit" className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700">{modalMode === 'create' ? 'Create Plan' : 'Save Plan'}</button>
                                 </div>
                             </form>
                         </Modal>
@@ -943,15 +943,15 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                 <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Agent Templates</h2>
                                 <p className="text-gray-500 dark:text-gray-400 text-sm">Manage starter templates for your users.</p>
                             </div>
-                             <button onClick={() => { setEditingTemplate({ id: '', name: '', description: '', category: 'Custom', icon: 'internal' }); setModalMode('create'); setIsTemplateModalOpen(true); }} className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-indigo-700 transition-colors flex items-center gap-2">
+                             <button onClick={() => { setEditingTemplate({ id: '', name: '', description: '', category: 'Custom', icon: 'internal' }); setModalMode('create'); setIsTemplateModalOpen(true); }} className="bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-primary-700 transition-colors flex items-center gap-2">
                                 <PlusIcon className="w-4 h-4" /> New Template
                             </button>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                             {templates.map(template => (
-                                <div key={template.id} className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 flex flex-col hover:border-indigo-500 dark:hover:border-indigo-500 transition-colors">
+                                <div key={template.id} className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 flex flex-col hover:border-primary-500 dark:hover:border-primary-500 transition-colors">
                                     <div className="flex items-center gap-3 mb-4">
-                                        <div className="w-10 h-10 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+                                        <div className="w-10 h-10 bg-primary-50 dark:bg-primary-900/30 rounded-lg flex items-center justify-center text-primary-600 dark:text-primary-400">
                                             {template.icon === 'support' ? <MessageSquareIcon className="w-5 h-5" /> : template.icon === 'sales' ? <BotIcon className="w-5 h-5" /> : <FileIcon className="w-5 h-5" />}
                                         </div>
                                         <div>
@@ -961,7 +961,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                     </div>
                                     <p className="text-sm text-gray-600 dark:text-gray-300 mb-6 flex-grow">{template.description}</p>
                                     <div className="flex justify-end gap-2">
-                                        <button onClick={() => { setEditingTemplate(template); setModalMode('edit'); setIsTemplateModalOpen(true); }} className="p-2 text-gray-400 hover:text-indigo-600 bg-gray-50 dark:bg-gray-700/50 rounded-lg transition-colors"><EditIcon className="w-4 h-4" /></button>
+                                        <button onClick={() => { setEditingTemplate(template); setModalMode('edit'); setIsTemplateModalOpen(true); }} className="p-2 text-gray-400 hover:text-primary-600 bg-gray-50 dark:bg-gray-700/50 rounded-lg transition-colors"><EditIcon className="w-4 h-4" /></button>
                                         <button onClick={() => handleDeleteTemplate(template.id)} className="p-2 text-gray-400 hover:text-red-600 bg-gray-50 dark:bg-gray-700/50 rounded-lg transition-colors"><TrashIcon className="w-4 h-4" /></button>
                                     </div>
                                 </div>
@@ -991,7 +991,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Icon</label>
                                     <div className="flex gap-4">
                                         {(['support', 'sales', 'internal'] as TemplateIcon[]).map(icon => (
-                                            <button type="button" key={icon} onClick={() => setEditingTemplate(prev => prev ? {...prev, icon} : null)} className={`p-3 rounded-lg border ${editingTemplate?.icon === icon ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600' : 'border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'}`}>
+                                            <button type="button" key={icon} onClick={() => setEditingTemplate(prev => prev ? {...prev, icon} : null)} className={`p-3 rounded-lg border ${editingTemplate?.icon === icon ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/30 text-primary-600' : 'border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'}`}>
                                                 {icon === 'support' ? <MessageSquareIcon className="w-5 h-5" /> : icon === 'sales' ? <BotIcon className="w-5 h-5" /> : <FileIcon className="w-5 h-5" />}
                                             </button>
                                         ))}
@@ -999,7 +999,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                 </div>
                                 <div className="pt-4 flex justify-end gap-2">
                                     <button type="button" onClick={() => setIsTemplateModalOpen(false)} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">Cancel</button>
-                                    <button type="submit" className="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Save Template</button>
+                                    <button type="submit" className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700">Save Template</button>
                                 </div>
                              </form>
                         </Modal>
@@ -1013,7 +1013,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                 <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Global Announcements</h2>
                                 <p className="text-gray-500 dark:text-gray-400 text-sm">Broadcast messages to all users on their dashboards.</p>
                             </div>
-                             <button onClick={() => { setEditingAnnouncement({ id: '', title: '', message: '', type: 'info', active: true, date: new Date().toISOString().split('T')[0] }); setModalMode('create'); setIsAnnouncementModalOpen(true); }} className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-indigo-700 transition-colors flex items-center gap-2">
+                             <button onClick={() => { setEditingAnnouncement({ id: '', title: '', message: '', type: 'info', active: true, date: new Date().toISOString().split('T')[0] }); setModalMode('create'); setIsAnnouncementModalOpen(true); }} className="bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-primary-700 transition-colors flex items-center gap-2">
                                 <PlusIcon className="w-4 h-4" /> New Announcement
                             </button>
                         </div>
@@ -1038,7 +1038,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                          <button onClick={() => handleToggleAnnouncement(ann.id)} className={`text-sm font-medium px-3 py-1.5 rounded-lg transition-colors ${ann.active ? 'text-red-600 hover:bg-red-50' : 'text-green-600 hover:bg-green-50'}`}>
                                             {ann.active ? 'Deactivate' : 'Activate'}
                                         </button>
-                                        <button onClick={() => { setEditingAnnouncement(ann); setModalMode('edit'); setIsAnnouncementModalOpen(true); }} className="p-2 text-gray-400 hover:text-indigo-600 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg">
+                                        <button onClick={() => { setEditingAnnouncement(ann); setModalMode('edit'); setIsAnnouncementModalOpen(true); }} className="p-2 text-gray-400 hover:text-primary-600 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg">
                                             <EditIcon className="w-4 h-4" />
                                         </button>
                                     </div>
@@ -1066,7 +1066,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                 </div>
                                 <div className="pt-4 flex justify-end gap-2">
                                     <button type="button" onClick={() => setIsAnnouncementModalOpen(false)} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">Cancel</button>
-                                    <button type="submit" className="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Post Announcement</button>
+                                    <button type="submit" className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700">Post Announcement</button>
                                 </div>
                              </form>
                         </Modal>
@@ -1116,7 +1116,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                         
                         <div className="space-y-4">
                             {tickets.map(ticket => (
-                                <div key={ticket.id} className={`bg-white dark:bg-gray-800 p-5 rounded-xl shadow-sm border ${ticket.status === 'resolved' ? 'border-gray-200 dark:border-gray-700 opacity-75' : 'border-indigo-200 dark:border-indigo-900 ring-1 ring-indigo-100 dark:ring-indigo-900/50'}`}>
+                                <div key={ticket.id} className={`bg-white dark:bg-gray-800 p-5 rounded-xl shadow-sm border ${ticket.status === 'resolved' ? 'border-gray-200 dark:border-gray-700 opacity-75' : 'border-primary-200 dark:border-primary-900 ring-1 ring-primary-100 dark:ring-primary-900/50'}`}>
                                     <div className="flex justify-between items-start mb-2">
                                         <div className="flex items-center gap-2">
                                             <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${ticket.status === 'resolved' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>{ticket.status}</span>
@@ -1149,7 +1149,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                 <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Avatar Gallery</h2>
                                 <p className="text-gray-500 dark:text-gray-400 text-sm">Manage avatars available in the builder panel and for users.</p>
                             </div>
-                            <button onClick={() => setIsAddingAvatar(true)} className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors text-sm font-medium shadow-lg">
+                            <button onClick={() => setIsAddingAvatar(true)} className="flex items-center gap-2 bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors text-sm font-medium shadow-lg">
                                 <PlusIcon className="w-4 h-4" /> Add Avatar
                             </button>
                         </div>
@@ -1157,27 +1157,27 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                         {isAddingAvatar && (
                             <div className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 space-y-4">
                                 <h3 className="font-bold text-gray-900 dark:text-white">Add New Avatar</h3>
-                                <input type="text" value={newAvatarName} onChange={e => setNewAvatarName(e.target.value)} placeholder="Avatar name (e.g., 'Business Woman')" className="w-full px-4 py-2.5 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+                                <input type="text" value={newAvatarName} onChange={e => setNewAvatarName(e.target.value)} placeholder="Avatar name (e.g., 'Business Woman')" className="w-full px-4 py-2.5 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white text-sm outline-none focus:ring-2 focus:ring-primary-500" />
 
                                 {/* ── File upload area ── */}
                                 <div
                                     onClick={() => adminAvatarRef.current?.click()}
-                                    className="relative flex flex-col items-center justify-center gap-3 border-2 border-dashed border-indigo-300 dark:border-indigo-700 rounded-xl p-8 cursor-pointer hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/10 transition-all"
+                                    className="relative flex flex-col items-center justify-center gap-3 border-2 border-dashed border-primary-300 dark:border-primary-700 rounded-xl p-8 cursor-pointer hover:border-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/10 transition-all"
                                 >
                                     {isUploadingAvatar ? (
                                         <>
-                                            <div className="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-                                            <p className="text-sm font-semibold text-indigo-600">{uploadProgress || 'Uploading...'}</p>
+                                            <div className="w-10 h-10 border-4 border-primary-600 border-t-transparent rounded-full animate-spin" />
+                                            <p className="text-sm font-semibold text-primary-600">{uploadProgress || 'Uploading...'}</p>
                                         </>
                                     ) : newAvatarUrl ? (
                                         <>
-                                            <img src={newAvatarUrl} alt="Preview" className="w-20 h-20 rounded-full object-cover border-4 border-indigo-500 shadow-lg" />
+                                            <img src={newAvatarUrl} alt="Preview" className="w-20 h-20 rounded-full object-cover border-4 border-primary-500 shadow-lg" />
                                             <p className="text-xs text-gray-500">Click to change image</p>
                                         </>
                                     ) : (
                                         <>
-                                            <div className="w-14 h-14 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center">
-                                                <svg className="w-6 h-6 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
+                                            <div className="w-14 h-14 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
+                                                <svg className="w-6 h-6 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
                                             </div>
                                             <div className="text-center">
                                                 <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">Click to upload photo</p>
@@ -1277,7 +1277,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                         } else {
                                             showToast('Failed to add avatar. Make sure avatar_gallery table exists.');
                                         }
-                                    }} disabled={!newAvatarUrl.trim() || !newAvatarName.trim() || isUploadingAvatar} className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors text-sm font-medium disabled:opacity-40">Save Avatar</button>
+                                    }} disabled={!newAvatarUrl.trim() || !newAvatarName.trim() || isUploadingAvatar} className="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors text-sm font-medium disabled:opacity-40">Save Avatar</button>
                                     <button onClick={() => { setIsAddingAvatar(false); setNewAvatarUrl(''); setNewAvatarName(''); }} className="text-gray-500 px-4 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-sm">Cancel</button>
                                 </div>
                             </div>
@@ -1325,19 +1325,19 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                             <div className="px-6 py-5 grid grid-cols-1 md:grid-cols-2 gap-5">
                                 <div>
                                     <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Platform Name</label>
-                                    <input defaultValue="Chatbot Platform" className="w-full px-3 py-2.5 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500" />
+                                    <input defaultValue="Chatbot Platform" className="w-full px-3 py-2.5 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-primary-500" />
                                 </div>
                                 <div>
                                     <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Support Email</label>
-                                    <input defaultValue="support@example.com" type="email" className="w-full px-3 py-2.5 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500" />
+                                    <input defaultValue="support@example.com" type="email" className="w-full px-3 py-2.5 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-primary-500" />
                                 </div>
                                 <div>
                                     <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Platform URL</label>
-                                    <input defaultValue="https://app.example.com" className="w-full px-3 py-2.5 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500" />
+                                    <input defaultValue="https://app.example.com" className="w-full px-3 py-2.5 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-primary-500" />
                                 </div>
                                 <div>
                                     <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Default Language</label>
-                                    <select className="w-full px-3 py-2.5 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                                    <select className="w-full px-3 py-2.5 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-primary-500">
                                         <option>English</option>
                                         <option>Spanish</option>
                                         <option>French</option>
@@ -1367,7 +1367,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                         </div>
                                         <button
                                             onClick={() => setOn(v => !v)}
-                                            className={`relative inline-flex w-11 h-6 shrink-0 rounded-full transition-colors duration-200 ${on ? 'bg-indigo-600' : 'bg-gray-300 dark:bg-gray-600'}`}
+                                            className={`relative inline-flex w-11 h-6 shrink-0 rounded-full transition-colors duration-200 ${on ? 'bg-primary-600' : 'bg-gray-300 dark:bg-gray-600'}`}
                                         >
                                             <span className={`inline-block w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-200 m-0.5 ${on ? 'translate-x-5' : 'translate-x-0'}`} />
                                         </button>
@@ -1396,7 +1396,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                         </div>
 
                         <div className="flex justify-end">
-                            <button onClick={() => showToast('Settings saved!')} className="bg-indigo-600 text-white px-6 py-2.5 rounded-lg hover:bg-indigo-700 transition-colors text-sm font-medium shadow-lg">Save Changes</button>
+                            <button onClick={() => showToast('Settings saved!')} className="bg-primary-600 text-white px-6 py-2.5 rounded-lg hover:bg-primary-700 transition-colors text-sm font-medium shadow-lg">Save Changes</button>
                         </div>
                     </div>
                 );
@@ -1468,7 +1468,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                         </li>
                                     ))}
                                 </ul>
-                                <button onClick={() => setActiveView('users')} className="mt-4 w-full text-center text-sm text-indigo-600 dark:text-indigo-400 hover:underline">View All Activity</button>
+                                <button onClick={() => setActiveView('users')} className="mt-4 w-full text-center text-sm text-primary-600 dark:text-primary-400 hover:underline">View All Activity</button>
                             </div>
                         </div>
                     </div>
@@ -1481,7 +1481,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
             onClick={() => setActiveView(view)} 
             className={`
                 w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors 
-                ${activeView === view ? 'bg-indigo-50 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50'}
+                ${activeView === view ? 'bg-primary-50 dark:bg-primary-900/50 text-primary-700 dark:text-primary-300' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50'}
                 ${isCollapsed ? 'justify-center' : ''}
             `}
             title={isCollapsed ? label : ''}

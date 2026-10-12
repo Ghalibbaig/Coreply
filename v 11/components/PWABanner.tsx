@@ -16,12 +16,12 @@ export const PWABanner: React.FC = () => {
   // Update-ready banner — always show (dismissable)
   if (updateReady) {
     return (
-      <div className="fixed top-0 inset-x-0 z-[900] flex items-center justify-between gap-3 px-4 py-2 bg-indigo-600 text-white text-xs font-bold shadow-xl animate-slide-in-bottom">
+      <div className="fixed top-0 inset-x-0 z-[900] flex items-center justify-between gap-3 px-4 py-2 bg-primary-600 text-white text-xs font-bold shadow-xl animate-slide-in-bottom">
         <span>⚡ New version available</span>
         <div className="flex gap-2">
           <button
             onClick={applyUpdate}
-            className="px-3 py-1 rounded-lg bg-white text-indigo-700 font-black uppercase tracking-widest hover:bg-indigo-50 transition-colors"
+            className="px-3 py-1 rounded-lg bg-white text-primary-700 font-black uppercase tracking-widest hover:bg-primary-50 transition-colors"
           >
             Reload
           </button>
@@ -38,7 +38,7 @@ export const PWABanner: React.FC = () => {
 
   return (
     <div className="fixed bottom-20 md:bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-80 z-[900] flex items-center gap-3 px-4 py-3 bg-[#0D1117] border border-white/10 rounded-2xl shadow-2xl animate-spring-pop">
-      <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center shrink-0 shadow-lg">
+      <div className="w-10 h-10 bg-primary-600 rounded-xl flex items-center justify-center shrink-0 shadow-lg">
         <span className="font-black text-lg text-white">C</span>
       </div>
       <div className="flex-1 min-w-0">
@@ -51,7 +51,7 @@ export const PWABanner: React.FC = () => {
             const outcome = await install();
             if (outcome === 'accepted') dismiss();
           }}
-          className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-black uppercase tracking-widest transition-colors no-min"
+          className="px-3 py-1.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-[10px] font-black uppercase tracking-widest transition-colors no-min"
         >
           Add
         </button>

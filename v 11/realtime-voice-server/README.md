@@ -24,6 +24,8 @@ cp .env.example .env
 # Edit .env and set GEMINI_API_KEY, SUPABASE_URL, and SUPABASE_SERVICE_KEY
 ```
 
+Production deployments should keep `ALLOWED_ORIGINS` aligned with the live app host. The example includes both `https://coreply.my` and `https://app.coreply.com` so the websocket remains reachable during hostname migrations.
+
 The voice server now authorizes every `start` request before opening a Gemini Live session:
 - Authenticated app sessions must send a Supabase access token plus `workspaceId` and `agentId`.
 - Public widget sessions must send `workspaceId` and `agentId`, and the agent must be published (`Live`/`live`).

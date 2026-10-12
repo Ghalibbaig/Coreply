@@ -19,6 +19,7 @@ import { GlobeIcon } from '../../icons/GlobeIcon';
 import { ClockIcon } from '../../icons/ClockIcon';
 // Fix: Added missing import for MessageSquareIcon
 import { MessageSquareIcon } from '../../icons/MessageSquareIcon';
+import ConfirmDialog from '../../atoms/ConfirmDialog';
 
 interface ContactsTabProps { 
     showToast?: (msg: string) => void;
@@ -48,6 +49,11 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
     const [newContactCompany, setNewContactCompany] = useState('');
     const [newContactLocation, setNewContactLocation] = useState('');
     const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
+    const [confirmState, setConfirmState] = useState<{
+        title: string;
+        message: string;
+        onConfirm: () => void | Promise<void>;
+    } | null>(null);
 
     useEffect(() => {
         const onResize = () => setIsMobile(window.innerWidth < 768);
@@ -64,7 +70,7 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
 
     const notify = (msg: string) => {
         if (showToast) showToast(msg);
-        else alert(msg);
+        else console.info(msg);
     };
 
     const toggleSelect = (id: string) => {
@@ -90,31 +96,34 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
     };
 
     const handleBulkDelete = async () => {
-        if (!confirm(`Are you sure you want to delete ${selectedContactIds.size} contacts? This cannot be undone.`)) return;
-        
-        setIsSyncing(true); // Reuse syncing spinner for feedback
-        try {
-            const idsToDelete = Array.from(selectedContactIds);
-            
-            // Delete from Supabase
-            const { error } = await supabase
-                .from('contacts')
-                .delete()
-                .in('id', idsToDelete);
+        if (selectedContactIds.size === 0) return;
 
-            if (error) throw error;
+        setConfirmState({
+            title: 'Delete Contacts',
+            message: `Delete ${selectedContactIds.size} selected contacts? This cannot be undone.`,
+            onConfirm: async () => {
+                setIsSyncing(true);
+                try {
+                    const idsToDelete = Array.from(selectedContactIds);
+                    const { error } = await supabase
+                        .from('contacts')
+                        .delete()
+                        .in('id', idsToDelete);
 
-            // Refresh data to sync local state
-            await refreshData();
-            
-            notify(`Successfully deleted ${idsToDelete.length} contacts.`);
-            setSelectedContactIds(new Set());
-        } catch (err: any) {
-            console.error("Bulk delete error:", err);
-            notify("Failed to delete contacts: " + err.message);
-        } finally {
-            setIsSyncing(false);
-        }
+                    if (error) throw error;
+
+                    await refreshData();
+                    notify(`Successfully deleted ${idsToDelete.length} contacts.`);
+                    setSelectedContactIds(new Set());
+                } catch (err: any) {
+                    console.error('Bulk delete error:', err);
+                    notify('Failed to delete contacts. Please try again.');
+                } finally {
+                    setIsSyncing(false);
+                    setConfirmState(null);
+                }
+            },
+        });
     };
 
     const handleDownloadCSV = () => {
@@ -316,10 +325,15 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
     };
 
     const handleDeleteContact = (id: string) => {
-        if (confirm("Delete this contact permanently?")) {
-            deleteContact(id);
-            notify("Contact deleted.");
-        }
+        setConfirmState({
+            title: 'Delete Contact',
+            message: 'Delete this contact permanently? This action cannot be undone.',
+            onConfirm: () => {
+                deleteContact(id);
+                notify('Contact deleted.');
+                setConfirmState(null);
+            },
+        });
     };
 
     const handleSaveContact = (e: React.FormEvent) => {
@@ -427,12 +441,12 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
                         <button 
                             onClick={handleSyncFromInbox} 
                             disabled={isSyncing}
-                            className="bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-300 px-4 py-2 rounded-lg text-sm font-semibold border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors flex items-center gap-2 disabled:opacity-50"
+                            className="bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-300 px-4 py-2 rounded-lg text-sm font-semibold border border-primary-200 dark:border-primary-800 hover:bg-primary-100 dark:hover:bg-primary-900/50 transition-colors flex items-center gap-2 disabled:opacity-50"
                         >
                             <SyncIcon className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
                             {isSyncing ? 'Syncing...' : 'Sync from Inbox'}
                         </button>
-                        <button onClick={openAddModal} className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2">
+                        <button onClick={openAddModal} className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2">
                             <PlusIcon className="w-4 h-4" /> Add Contact
                         </button>
                     </div>
@@ -446,7 +460,7 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
                             placeholder="Search contacts..."
                             value={search}
                             onChange={e => setSearch(e.target.value)}
-                            className="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg pl-9 pr-4 py-2 text-sm focus:ring-indigo-500 focus:border-indigo-500"
+                            className="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg pl-9 pr-4 py-2 text-sm focus:ring-primary-500 focus:border-primary-500"
                         />
                     </div>
                     <button className="flex items-center gap-2 px-3 py-2 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 rounded-lg text-sm hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
@@ -456,13 +470,13 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
 
                 <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 flex-1 overflow-hidden flex flex-col relative">
                     {selectedContactIds.size > 0 && (
-                        <div className="absolute top-0 left-0 right-0 bg-indigo-600 text-white p-3 z-20 flex items-center justify-between slide-in-from-top-2 duration-200">
+                        <div className="absolute top-0 left-0 right-0 bg-primary-600 text-white p-3 z-20 flex items-center justify-between slide-in-from-top-2 duration-200">
                             <div className="flex items-center gap-4 px-4">
                                 <span className="font-bold">{selectedContactIds.size} Selected</span>
-                                <div className="h-4 w-px bg-indigo-400"></div>
-                                <button onClick={() => handleBulkAction('Campaign')} className="flex items-center gap-1.5 text-xs font-semibold hover:bg-indigo-500 px-2 py-1 rounded transition-colors"><PhoneOutgoingIcon className="w-4 h-4" /> AI Auto-Dial</button>
-                                <button onClick={() => handleBulkAction('Broadcast')} className="flex items-center gap-1.5 text-xs font-semibold hover:bg-indigo-500 px-2 py-1 rounded transition-colors"><WhatsAppIcon className="w-4 h-4" /> Broadcast</button>
-                                <button onClick={() => handleBulkAction('Email')} className="flex items-center gap-1.5 text-xs font-semibold hover:bg-indigo-500 px-2 py-1 rounded transition-colors"><InboxIcon className="w-4 h-4" /> Email Blast</button>
+                                <div className="h-4 w-px bg-primary-400"></div>
+                                <button onClick={() => handleBulkAction('Campaign')} className="flex items-center gap-1.5 text-xs font-semibold hover:bg-primary-500 px-2 py-1 rounded transition-colors"><PhoneOutgoingIcon className="w-4 h-4" /> AI Auto-Dial</button>
+                                <button onClick={() => handleBulkAction('Broadcast')} className="flex items-center gap-1.5 text-xs font-semibold hover:bg-primary-500 px-2 py-1 rounded transition-colors"><WhatsAppIcon className="w-4 h-4" /> Broadcast</button>
+                                <button onClick={() => handleBulkAction('Email')} className="flex items-center gap-1.5 text-xs font-semibold hover:bg-primary-500 px-2 py-1 rounded transition-colors"><InboxIcon className="w-4 h-4" /> Email Blast</button>
                             </div>
                             <div className="flex items-center gap-2 px-4">
                                 <button onClick={handleBulkDelete} className="flex items-center gap-1.5 text-xs font-bold bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded transition-colors shadow-sm">
@@ -479,7 +493,7 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
                                 <tr>
                                     <th scope="col" className="p-4">
                                         <div className="flex items-center">
-                                            <input type="checkbox" className="w-4 h-4 text-indigo-600 bg-gray-100 border-gray-300 rounded focus:ring-indigo-500 dark:focus:ring-indigo-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600" checked={selectedContactIds.size === filteredContacts.length && filteredContacts.length > 0} onChange={toggleSelectAll} />
+                                            <input type="checkbox" className="w-4 h-4 text-primary-600 bg-gray-100 border-gray-300 rounded focus:ring-primary-500 dark:focus:ring-primary-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600" checked={selectedContactIds.size === filteredContacts.length && filteredContacts.length > 0} onChange={toggleSelectAll} />
                                         </div>
                                     </th>
                                     <th scope="col" className="px-6 py-3">Name</th>
@@ -495,7 +509,7 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
                                     <tr key={contact.id} onClick={() => handleSelectContact(contact)} className="bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors group cursor-pointer">
                                         <td className="w-4 p-4">
                                             <div className="flex items-center">
-                                                <input type="checkbox" className="w-4 h-4 text-indigo-600 bg-gray-100 border-gray-300 rounded focus:ring-indigo-500 dark:focus:ring-indigo-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600" checked={selectedContactIds.has(contact.id)} onChange={(e) => {e.stopPropagation(); toggleSelect(contact.id);}} />
+                                                <input type="checkbox" className="w-4 h-4 text-primary-600 bg-gray-100 border-gray-300 rounded focus:ring-primary-500 dark:focus:ring-primary-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600" checked={selectedContactIds.has(contact.id)} onChange={(e) => {e.stopPropagation(); toggleSelect(contact.id);}} />
                                             </div>
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap">
@@ -530,7 +544,7 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
                                         <td className="px-6 py-4 text-xs text-gray-500">{contact.lastContacted}</td>
                                         <td className="px-6 py-4 text-right">
                                             <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                <button onClick={(e) => {e.stopPropagation(); openEditModal(contact);}} className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-lg transition-colors" title="Edit Contact">
+                                                <button onClick={(e) => {e.stopPropagation(); openEditModal(contact);}} className="p-1.5 text-gray-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/30 rounded-lg transition-colors" title="Edit Contact">
                                                     <EditIcon className="w-4 h-4" />
                                                 </button>
                                                 <button onClick={(e) => {e.stopPropagation(); handleDeleteContact(contact.id);}} className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors" title="Delete Contact">
@@ -576,7 +590,7 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
                             </div>
                             <div className="flex justify-end gap-2 mt-6">
                                 <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">Cancel</button>
-                                <button type="submit" className="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">
+                                <button type="submit" className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700">
                                     {editingId ? 'Save Changes' : 'Create Contact'}
                                 </button>
                             </div>
@@ -590,7 +604,7 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
                 <div className={`fixed inset-0 ${isMobile ? '' : 'md:top-[60px] md:right-0 md:bottom-0 md:left-auto md:w-[360px]'} bg-white dark:bg-[#0F1115] border-l border-gray-200 dark:border-white/10 shadow-2xl flex flex-col z-50 animate-in slide-in-from-right duration-300`}>
                     <div className="p-5 border-b border-gray-100 dark:border-white/5 flex items-center justify-between shrink-0">
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 font-black text-sm uppercase">
+                            <div className="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center text-primary-600 font-black text-sm uppercase">
                                 {selectedContact.name[0]}
                             </div>
                             <div>
@@ -625,7 +639,7 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
                             <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1">Conversation History</h4>
                             {isLoadingContactHistory ? (
                                 <div className="text-center py-6">
-                                    <div className="w-6 h-6 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
+                                    <div className="w-6 h-6 border-2 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
                                     <p className="text-xs text-gray-400">Loading conversations...</p>
                                 </div>
                             ) : contactConversations.length > 0 ? (
@@ -634,13 +648,13 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
                                         <button 
                                             key={conv.id} 
                                             onClick={() => onOpenConversationInInbox && onOpenConversationInInbox(conv.id)}
-                                            className="w-full text-left p-3 bg-gray-50 dark:bg-white/5 rounded-xl hover:bg-indigo-50 dark:hover:bg-indigo-900/20 cursor-pointer border border-transparent hover:border-indigo-100 dark:hover:border-indigo-500/20 transition-all group"
+                                            className="w-full text-left p-3 bg-gray-50 dark:bg-white/5 rounded-xl hover:bg-primary-50 dark:hover:bg-primary-900/20 cursor-pointer border border-transparent hover:border-primary-100 dark:hover:border-primary-500/20 transition-all group"
                                         >
                                             <div className="flex justify-between items-center mb-1">
                                                 <span className="text-[10px] font-bold text-gray-500 uppercase">{new Date(conv.created_at).toLocaleDateString()}</span>
                                                 <span className="text-[8px] px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-gray-600 dark:text-gray-300 font-bold uppercase">{conv.status}</span>
                                             </div>
-                                            <p className="text-xs text-gray-700 dark:text-gray-300 truncate font-medium group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+                                            <p className="text-xs text-gray-700 dark:text-gray-300 truncate font-medium group-hover:text-primary-600 dark:group-hover:text-primary-400">
                                                 {conv.title || conv.last_message_preview || "Conversation"}
                                             </p>
                                         </button>
@@ -657,7 +671,7 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
 
                         {/* Actions */}
                         <div className="pt-4 border-t border-gray-100 dark:border-white/5 flex flex-col gap-2">
-                            <button onClick={() => openEditModal(selectedContact)} className="w-full text-sm font-semibold bg-indigo-600 text-white px-4 py-2.5 rounded-xl hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2">
+                            <button onClick={() => openEditModal(selectedContact)} className="w-full text-sm font-semibold bg-primary-600 text-white px-4 py-2.5 rounded-xl hover:bg-primary-700 transition-colors flex items-center justify-center gap-2">
                                 <EditIcon className="w-4 h-4" /> Edit Contact
                             </button>
                             <button onClick={() => handleDeleteContact(selectedContact.id)} className="w-full text-sm font-semibold bg-red-500 text-white px-4 py-2.5 rounded-xl hover:bg-red-600 transition-colors flex items-center justify-center gap-2">
@@ -667,6 +681,20 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
                     </div>
                 </div>
             )}
+
+            <ConfirmDialog
+                isOpen={!!confirmState}
+                title={confirmState?.title || 'Confirm Action'}
+                message={confirmState?.message || ''}
+                confirmLabel="Delete"
+                isDestructive
+                isLoading={isSyncing}
+                onConfirm={async () => {
+                    if (!confirmState) return;
+                    await confirmState.onConfirm();
+                }}
+                onClose={() => setConfirmState(null)}
+            />
         </div>
     );
 };

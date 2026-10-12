@@ -61,14 +61,14 @@ export const Tabs: React.FC<TabsProps> = ({
           const tabCls = [
             'inline-flex items-center font-black uppercase tracking-widest whitespace-nowrap',
             'transition-all duration-200 cursor-pointer select-none',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/60',
             sizeMap[size],
             fullWidth ? 'flex-1 justify-center' : '',
 
-            isUnderline && isActive  ? 'text-white border-b-2 border-indigo-500 -mb-px' : '',
+            isUnderline && isActive  ? 'text-white border-b-2 border-primary-500 -mb-px' : '',
             isUnderline && !isActive ? 'text-gray-400 hover:text-gray-200 border-b-2 border-transparent -mb-px' : '',
 
-            isPill && isActive  ? 'bg-indigo-600 text-white rounded-xl shadow-lg shadow-indigo-500/25' : '',
+            isPill && isActive  ? 'bg-primary-600 text-white rounded-xl shadow-lg shadow-primary-500/25' : '',
             isPill && !isActive ? 'text-gray-400 hover:text-gray-200 hover:bg-white/5 rounded-xl' : '',
 
             isSegment && isActive  ? 'bg-white/10 text-white rounded-xl shadow-sm' : '',

@@ -74,8 +74,8 @@ const BillingTab: React.FC<BillingTabProps> = ({ currentPlanId, onUpgrade }) => 
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
                 {plans.map(plan => (
-                    <div key={plan.id} className={`bg-white dark:bg-gray-800/50 rounded-xl shadow-sm border ${plan.isCurrent ? 'border-indigo-500 ring-2 ring-indigo-500/50' : 'border-gray-200 dark:border-gray-700'} p-6 flex flex-col transition-all hover:shadow-md`}>
-                        <h3 className={`text-lg font-bold ${plan.isCurrent ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-800 dark:text-gray-100'}`}>{plan.name}</h3>
+                    <div key={plan.id} className={`bg-white dark:bg-gray-800/50 rounded-xl shadow-sm border ${plan.isCurrent ? 'border-primary-500 ring-2 ring-primary-500/50' : 'border-gray-200 dark:border-gray-700'} p-6 flex flex-col transition-all hover:shadow-md`}>
+                        <h3 className={`text-lg font-bold ${plan.isCurrent ? 'text-primary-600 dark:text-primary-400' : 'text-gray-800 dark:text-gray-100'}`}>{plan.name}</h3>
                         <p className="text-gray-500 dark:text-gray-400 text-sm mb-4">For growing businesses</p>
                         <p className="text-4xl font-bold text-gray-900 dark:text-white mb-6">{plan.price}<span className="text-base font-normal text-gray-500 dark:text-gray-400">/mo</span></p>
 
@@ -90,7 +90,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ currentPlanId, onUpgrade }) => 
                         <button
                             onClick={() => handleUpgrade(plan.id)}
                             disabled={plan.isCurrent || upgradingPlanId !== null}
-                            className={`w-full mt-8 font-semibold py-3 rounded-lg transition-colors flex items-center justify-center ${plan.isCurrent ? 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed' : 'bg-indigo-600 text-white hover:bg-indigo-700'}`}>
+                            className={`w-full mt-8 font-semibold py-3 rounded-lg transition-colors flex items-center justify-center ${plan.isCurrent ? 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed' : 'bg-primary-600 text-white hover:bg-primary-700'}`}>
                             {upgradingPlanId === plan.id ? (
                                 <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
                             ) : (

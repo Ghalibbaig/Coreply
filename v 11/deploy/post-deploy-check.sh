@@ -10,6 +10,7 @@ DOMAIN="${DOMAIN:-coreply.my}"
 ROOT_URL="https://${DOMAIN}"
 HEALTH_URL="${ROOT_URL}/api/health"
 VOICE_WS_URL="wss://${DOMAIN}/ws/voice"
+VOICE_ORIGIN="https://${DOMAIN}"
 
 fail() {
   echo "[FAIL] $1"
@@ -78,7 +79,7 @@ pass "Backend/voice ports are listening"
   cd /var/www/coreply/realtime-voice-server
   node --input-type=module -e "
 import WebSocket from 'ws';
-const ws = new WebSocket('${VOICE_WS_URL}');
+const ws = new WebSocket('${VOICE_WS_URL}', { origin: '${VOICE_ORIGIN}' });
 const done = (code, msg) => { console.log(msg); process.exit(code); };
 ws.on('open', () => { ws.close(); done(0, 'WSS_OPEN'); });
 ws.on('unexpected-response', (_req, res) => done(2, 'WSS_STATUS_' + res.statusCode));

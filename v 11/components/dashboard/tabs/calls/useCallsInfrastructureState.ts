@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { type Agent } from '../../../../types';
 import {
+  type VoiceDiagnosticsCheck,
   type VoiceSettingsRecord,
   getVoiceConfig,
+  getVoiceDiagnostics,
   saveVoiceConfig,
   startVoiceCall,
   validateVoiceConfig,
@@ -71,6 +73,8 @@ export function useCallsInfrastructureState({
   const [isSaving, setIsSaving] = useState(false);
   const [isValidating, setIsValidating] = useState(false);
   const [isCalling, setIsCalling] = useState(false);
+  const [isLoadingDiagnostics, setIsLoadingDiagnostics] = useState(false);
+  const [diagnosticsChecks, setDiagnosticsChecks] = useState<VoiceDiagnosticsCheck[]>([]);
   const [selectedProvider, setSelectedProvider] = useState('twilio');
   const [credentials, setCredentials] = useState<Record<string, string>>({});
   const [greetingMessage, setGreetingMessage] = useState(DEFAULT_GREETING);
@@ -109,6 +113,20 @@ export function useCallsInfrastructureState({
       showToast('Failed to load call settings');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const fetchDiagnostics = async () => {
+    try {
+      setIsLoadingDiagnostics(true);
+      const diagnostics = await getVoiceDiagnostics(workspaceId);
+      setDiagnosticsChecks(Array.isArray(diagnostics.checks) ? diagnostics.checks : []);
+    } catch (error) {
+      console.error('Error loading voice diagnostics:', error);
+      setDiagnosticsChecks([]);
+      showToast('Unable to load runtime diagnostics right now.');
+    } finally {
+      setIsLoadingDiagnostics(false);
     }
   };
 
@@ -159,13 +177,14 @@ export function useCallsInfrastructureState({
       }, workspaceId);
       if (data.valid) {
         showToast('Voice credentials are valid');
+        await fetchDiagnostics();
         return;
       }
 
       showToast(data.error || 'Voice credentials are invalid');
     } catch (error) {
       console.error('Error validating voice credentials:', error);
-      showToast('Error validating voice credentials');
+      showToast('Could not validate credentials. Please verify and retry.');
     } finally {
       setIsValidating(false);
     }
@@ -188,10 +207,10 @@ export function useCallsInfrastructureState({
 
       showToast('Calls settings saved');
       setCredentials({});
-      await fetchVoiceSettings();
+      await Promise.all([fetchVoiceSettings(), fetchDiagnostics()]);
     } catch (error) {
       console.error('Error saving calls settings:', error);
-      showToast('Error saving calls settings');
+      showToast('Could not save call settings. Please retry.');
     } finally {
       setIsSaving(false);
     }
@@ -222,7 +241,7 @@ export function useCallsInfrastructureState({
       await refetchCallHistory();
     } catch (error) {
       console.error('Error starting outbound call:', error);
-      showToast('Error starting outbound call');
+      showToast('Could not start outbound call. Check number, provider health, and try again.');
     } finally {
       setIsCalling(false);
     }
@@ -235,6 +254,8 @@ export function useCallsInfrastructureState({
     isSaving,
     isValidating,
     isCalling,
+    isLoadingDiagnostics,
+    diagnosticsChecks,
     selectedProvider,
     credentials,
     greetingMessage,
@@ -254,6 +275,7 @@ export function useCallsInfrastructureState({
     setFromNumber,
     setInfraTab,
     fetchVoiceSettings,
+    fetchDiagnostics,
     handleCredentialChange,
     handleValidate,
     handleSave,

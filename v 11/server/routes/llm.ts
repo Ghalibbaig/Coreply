@@ -305,4 +305,131 @@ router.get(
   }
 );
 
+/**
+ * POST /api/llm/models
+ * Fetch available models for a provider given an API key.
+ * Does NOT persist the API key; purely for UX model discovery.
+ */
+router.post(
+  '/models',
+  verifyAuth,
+  async (req: Request, res: Response) => {
+    try {
+      const { provider, api_key } = req.body;
+      
+      if (!provider || !api_key) {
+        return res.status(400).json({ 
+          error: 'Missing required fields: provider, api_key' 
+        });
+      }
+      
+      if (!req.user?.workspace_id) {
+        return res.status(403).json({ error: 'Workspace not found' });
+      }
+      
+      // Validate provider
+      const validProviders: LLMProvider[] = ['openai', 'google', 'anthropic', 'mistral', 'groq', 'openrouter'];
+      if (!validProviders.includes(provider as LLMProvider)) {
+        return res.status(400).json({ 
+          error: `Invalid provider. Must be one of: ${validProviders.join(', ')}` 
+        });
+      }
+      
+      let result;
+      
+      // Route to provider-specific fetch
+      switch (provider as LLMProvider) {
+        case 'google':
+          result = await LLMKeyManager.fetchGoogleModels(api_key);
+          break;
+        
+        case 'openai':
+          result = await LLMKeyManager.fetchOpenAIModels(api_key);
+          break;
+        
+        default:
+          // For other providers, return empty list with fallback
+          result = {
+            models: [],
+            error: `Model discovery not yet supported for ${provider}`,
+            source: 'fallback'
+          };
+          break;
+      }
+      
+      res.json({
+        success: true,
+        provider,
+        models: result.models,
+        source: result.source,
+        error: result.error || null
+      });
+      
+    } catch (error: any) {
+      console.error('Fetch models error:', error);
+      res.status(500).json({ 
+        error: 'Failed to fetch models',
+        details: error.message 
+      });
+    }
+  }
+);
+
+/**
+ * GET /api/llm/available-models
+ * Returns all models available across all configured providers for this workspace.
+ * Used by the Agent Builder to populate the Brain Model fallback chain checklist.
+ */
+router.get(
+  '/available-models',
+  verifyAuth,
+  async (req: Request, res: Response) => {
+    try {
+      if (!req.user?.workspace_id) {
+        return res.status(403).json({ error: 'Workspace not found' });
+      }
+
+      const workspaceId = req.user.workspace_id;
+      const allModels: Array<{
+        provider: string;
+        model_id: string;
+        displayName: string;
+        isRecommended: boolean;
+      }> = [];
+
+      const activeProviders: LLMProvider[] = ['google', 'openai', 'anthropic', 'groq', 'mistral', 'openrouter'];
+
+      for (const provider of activeProviders) {
+        const config = await LLMKeyManager.getAPIKey(workspaceId, provider);
+        if (!config) continue;
+
+        if (provider === 'google') {
+          const result = await LLMKeyManager.fetchGoogleModels(config.apiKey);
+          for (const m of result.models) {
+            allModels.push({ provider, model_id: m.id, displayName: m.displayName, isRecommended: m.recommended });
+          }
+        } else if (provider === 'openai') {
+          const result = await LLMKeyManager.fetchOpenAIModels(config.apiKey);
+          for (const m of result.models) {
+            allModels.push({ provider, model_id: m.id, displayName: m.displayName, isRecommended: m.recommended });
+          }
+        } else {
+          // For providers without dynamic discovery, use the stored model_name as a single option
+          allModels.push({
+            provider,
+            model_id: config.modelName,
+            displayName: config.modelName,
+            isRecommended: true,
+          });
+        }
+      }
+
+      res.json({ success: true, models: allModels });
+    } catch (error: any) {
+      console.error('Available models error:', error);
+      res.status(500).json({ error: 'Failed to fetch available models', details: error.message });
+    }
+  }
+);
+
 export default router;

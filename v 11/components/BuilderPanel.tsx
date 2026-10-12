@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useConfig } from '../context/ConfigContext';
+import { useWorkspaceData } from '../context/WorkspaceDataContext';
 import { AgentNode, FlowEdge, NODE_TEMPLATE_REGISTRY, createNodeFromTemplate } from '../utils/flowTypes';
 import { PlusIcon } from './icons/PlusIcon';
 import { ChevronDownIcon } from './icons/ChevronDownIcon';
@@ -149,7 +150,7 @@ const AccordionSection: React.FC<{ title: string, children: React.ReactNode, ico
         <div className="border-b border-gray-100 dark:border-white/5 pb-4 mb-4 last:border-none last:pb-0 last:mb-0">
             <button onClick={() => setIsOpen(!isOpen)} className="w-full flex justify-between items-center py-2 group">
                 <div className="flex items-center gap-3">
-                    {icon && <div className="text-gray-400 group-hover:text-indigo-600 transition-all">{icon}</div>}
+                    {icon && <div className="text-gray-400 group-hover:text-primary-600 transition-all">{icon}</div>}
                     <h3 className="text-[10px] font-black text-gray-500 dark:text-gray-400 uppercase tracking-[0.2em] group-hover:text-gray-900 dark:group-hover:text-white">{title}</h3>
                 </div>
                 <ChevronDownIcon className={`w-3.5 h-3.5 text-gray-300 transition-transform duration-500 ${isOpen ? 'rotate-180' : ''}`} />
@@ -164,7 +165,7 @@ const ToggleRow: React.FC<{ label: string; checked: boolean; onChange: (val: boo
         <span className="text-[10px] font-black text-gray-700 dark:text-gray-300 uppercase tracking-widest">{label}</span>
         <button 
             onClick={() => onChange(!checked)} 
-            className={`relative w-11 h-6 rounded-full p-[3px] transition-colors duration-300 focus:outline-none ${checked ? 'bg-indigo-600' : 'bg-gray-300 dark:bg-gray-600'}`}
+            className={`relative w-11 h-6 rounded-full p-[3px] transition-colors duration-300 focus:outline-none ${checked ? 'bg-primary-600' : 'bg-gray-300 dark:bg-gray-600'}`}
             role="switch"
             aria-checked={checked}
         >
@@ -276,7 +277,7 @@ const WebDesigner: React.FC = () => {
                         className={`w-full bg-gray-50 dark:bg-[#1A1D23] border-2 rounded-2xl p-4 text-xs font-bold outline-none placeholder-gray-400 transition ${
                           validationErrors.websiteUrl
                             ? 'border-red-500 focus:ring-2 focus:ring-red-500/20'
-                            : 'border-gray-200 dark:border-white/5 focus:ring-2 focus:ring-indigo-500/20'
+                            : 'border-gray-200 dark:border-white/5 focus:ring-2 focus:ring-primary-500/20'
                         }`}
                         placeholder="https://yourwebsite.com" 
                     />
@@ -298,7 +299,7 @@ const WebDesigner: React.FC = () => {
                         <div className="flex items-center gap-4 mb-4">
                             <button
                                 onClick={() => avatarRef.current?.click()}
-                                className="relative w-20 h-20 rounded-full overflow-hidden border-4 border-indigo-200 dark:border-indigo-800 shadow-xl hover:border-indigo-500 transition-all group shrink-0"
+                                className="relative w-20 h-20 rounded-full overflow-hidden border-4 border-primary-200 dark:border-primary-800 shadow-xl hover:border-primary-500 transition-all group shrink-0"
                                 title="Click to upload your photo"
                             >
                                 <img src={config.avatarUrl} className="w-full h-full object-cover" alt="Current portrait" />
@@ -314,7 +315,7 @@ const WebDesigner: React.FC = () => {
                                 <button
                                     onClick={() => avatarRef.current?.click()}
                                     disabled={uploadingAvatar}
-                                    className="mt-2 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 hover:bg-indigo-700 transition-colors disabled:opacity-50"
+                                    className="mt-2 px-3 py-1.5 rounded-lg bg-primary-600 text-white text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 hover:bg-primary-700 transition-colors disabled:opacity-50"
                                 >
                                     {uploadingAvatar ? <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <UploadIcon className="w-3 h-3" />}
                                     {uploadingAvatar ? 'Uploading...' : 'Upload Photo'}
@@ -326,11 +327,11 @@ const WebDesigner: React.FC = () => {
                         {/* ── Preset gallery grid ── */}
                         <div className="grid grid-cols-5 gap-2">
                             {galleryUrls.slice(0, 4).map((url, i) => (
-                                <button key={i} onClick={() => handleAvatarUrlChange(url)} className={`aspect-square rounded-xl overflow-hidden border-2 transition-all ${config.avatarUrl === url ? 'border-indigo-500 scale-105 shadow-lg' : 'border-transparent opacity-60 hover:opacity-100'}`}>
+                                <button key={i} onClick={() => handleAvatarUrlChange(url)} className={`aspect-square rounded-xl overflow-hidden border-2 transition-all ${config.avatarUrl === url ? 'border-primary-500 scale-105 shadow-lg' : 'border-transparent opacity-60 hover:opacity-100'}`}>
                                     <img src={url} className="w-full h-full object-cover" alt="avatar" />
                                 </button>
                             ))}
-                            <button onClick={() => setShowFullGallery(true)} className="aspect-square rounded-xl bg-indigo-50 dark:bg-indigo-900/20 border-2 border-dashed border-indigo-200 dark:border-indigo-800 flex flex-col items-center justify-center text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 transition-colors">
+                            <button onClick={() => setShowFullGallery(true)} className="aspect-square rounded-xl bg-primary-50 dark:bg-primary-900/20 border-2 border-dashed border-primary-200 dark:border-primary-800 flex flex-col items-center justify-center text-primary-600 dark:text-primary-400 hover:bg-primary-100 transition-colors">
                                 <span className="text-[8px] font-black uppercase">+ All</span>
                             </button>
                         </div>
@@ -339,7 +340,7 @@ const WebDesigner: React.FC = () => {
                         <label htmlFor="builderPrimaryColorHex" className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block px-1">Primary Color</label>
                         <div className="flex flex-wrap gap-3 mb-3">
                             {PRESET_COLORS.map(c => (
-                                <button key={c} onClick={() => setConfig(p => ({...p, headerColor: c}))} className={`w-8 h-8 rounded-full transition-all ${config.headerColor === c ? 'ring-2 ring-indigo-500 ring-offset-4 ring-offset-white dark:ring-offset-[#0F1115] scale-110 shadow-lg' : 'hover:scale-110'}`} style={{ backgroundColor: c }} />
+                                <button key={c} onClick={() => setConfig(p => ({...p, headerColor: c}))} className={`w-8 h-8 rounded-full transition-all ${config.headerColor === c ? 'ring-2 ring-primary-500 ring-offset-4 ring-offset-white dark:ring-offset-[#0F1115] scale-110 shadow-lg' : 'hover:scale-110'}`} style={{ backgroundColor: c }} />
                             ))}
                         </div>
                         <div className="flex items-center gap-3">
@@ -383,8 +384,8 @@ const WebDesigner: React.FC = () => {
                                         onClick={() => setConfig(p => ({...p, launcherPosition: pos}))}
                                         className={`flex items-center justify-center gap-2.5 py-3 rounded-xl border transition-all text-[9px] font-black uppercase tracking-widest ${
                                             isActive
-                                                ? 'bg-indigo-600 text-white border-transparent shadow-lg shadow-indigo-500/30'
-                                                : 'bg-gray-50 dark:bg-white/5 text-gray-500 dark:text-gray-400 border-gray-200 dark:border-white/10 hover:border-indigo-300'
+                                                ? 'bg-primary-600 text-white border-transparent shadow-lg shadow-primary-500/30'
+                                                : 'bg-gray-50 dark:bg-white/5 text-gray-500 dark:text-gray-400 border-gray-200 dark:border-white/10 hover:border-primary-300'
                                         }`}
                                     >
                                         <svg viewBox="0 0 20 20" fill="currentColor" className={`w-4 h-4 ${pos === 'Left' ? '' : 'scale-x-[-1]'}`}>
@@ -405,7 +406,7 @@ const WebDesigner: React.FC = () => {
                         <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block px-1">Interface Density</label>
                         <div className="flex bg-gray-100 dark:bg-white/5 p-1 rounded-xl border border-gray-200 dark:border-white/5">
                             {['Minimal', 'Compact', 'Full'].map(l => (
-                                <button key={l} onClick={() => setConfig(p => ({...p, layout: l as any}))} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all ${config.layout === l ? 'bg-white dark:bg-indigo-600 shadow-lg text-indigo-600 dark:text-white' : 'text-gray-400'}`}>{l}</button>
+                                <button key={l} onClick={() => setConfig(p => ({...p, layout: l as any}))} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all ${config.layout === l ? 'bg-white dark:bg-primary-600 shadow-lg text-primary-600 dark:text-white' : 'text-gray-400'}`}>{l}</button>
                             ))}
                         </div>
                     </div>
@@ -427,8 +428,8 @@ const WebDesigner: React.FC = () => {
                                         onClick={() => setConfig((p) => ({ ...p, previewTheme: theme.value as any }))}
                                         className={`rounded-2xl border px-4 py-3 text-left transition-all ${
                                             isActive
-                                                ? 'border-transparent bg-indigo-600 text-white shadow-lg shadow-indigo-500/30'
-                                                : 'border-gray-200 bg-gray-50 text-gray-600 hover:border-indigo-300 dark:border-white/10 dark:bg-white/[0.02] dark:text-gray-300'
+                                                ? 'border-transparent bg-primary-600 text-white shadow-lg shadow-primary-500/30'
+                                                : 'border-gray-200 bg-gray-50 text-gray-600 hover:border-primary-300 dark:border-white/10 dark:bg-white/[0.02] dark:text-gray-300'
                                         }`}
                                     >
                                         <div className="text-[10px] font-black uppercase tracking-widest">{theme.label}</div>
@@ -444,7 +445,7 @@ const WebDesigner: React.FC = () => {
                         <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block px-1">Launcher Size</label>
                         <div className="flex bg-gray-100 dark:bg-white/5 p-1 rounded-xl border border-gray-200 dark:border-white/5">
                             {['Small', 'Medium', 'Large'].map(s => (
-                                <button key={s} onClick={() => setConfig(p => ({...p, launcherSize: s as any}))} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all ${config.launcherSize === s ? 'bg-white dark:bg-indigo-600 shadow-lg text-indigo-600 dark:text-white' : 'text-gray-400'}`}>{s}</button>
+                                <button key={s} onClick={() => setConfig(p => ({...p, launcherSize: s as any}))} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all ${config.launcherSize === s ? 'bg-white dark:bg-primary-600 shadow-lg text-primary-600 dark:text-white' : 'text-gray-400'}`}>{s}</button>
                             ))}
                         </div>
                     </div>
@@ -502,7 +503,7 @@ const WebDesigner: React.FC = () => {
                         </div>
                         <div className="p-8 overflow-y-auto grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-4 custom-scrollbar">
                             {galleryUrls.map((url, i) => (
-                                <button key={i} onClick={() => { handleAvatarUrlChange(url); setShowFullGallery(false); }} className={`aspect-square rounded-[24px] overflow-hidden border-2 transition-all hover:scale-105 ${config.avatarUrl === url ? 'border-indigo-500 shadow-xl' : 'border-transparent opacity-80 hover:opacity-100'}`}>
+                                <button key={i} onClick={() => { handleAvatarUrlChange(url); setShowFullGallery(false); }} className={`aspect-square rounded-[24px] overflow-hidden border-2 transition-all hover:scale-105 ${config.avatarUrl === url ? 'border-primary-500 shadow-xl' : 'border-transparent opacity-80 hover:opacity-100'}`}>
                                     <img src={url} className="w-full h-full object-cover" alt="avatar" />
                                 </button>
                             ))}
@@ -516,7 +517,52 @@ const WebDesigner: React.FC = () => {
 
 const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
     const { config, setConfig } = useConfig();
+    const { workspaceId } = useWorkspaceData();
     const voiceBehavior = (config.integrationConfig?.voice || {}) as Record<string, unknown>;
+
+    // ── Brain Model: dynamic model list ───────────────────────────────────────
+    const [availableModels, setAvailableModels] = React.useState<Array<{
+        provider: string; model_id: string; displayName: string; isRecommended: boolean;
+    }>>([]);
+    const [isLoadingModels, setIsLoadingModels] = React.useState(false);
+
+    React.useEffect(() => {
+        if (!workspaceId) return;
+        setIsLoadingModels(true);
+        supabase.auth.getSession().then(({ data }) => {
+            const token = data.session?.access_token || '';
+            return fetch('/api/llm/available-models', {
+                headers: { Authorization: `Bearer ${token}`, 'x-workspace-id': workspaceId },
+            });
+        }).then(r => r.json()).then(data => {
+            if (data.success && Array.isArray(data.models)) {
+                setAvailableModels(data.models);
+            }
+        }).catch(() => {}).finally(() => setIsLoadingModels(false));
+    }, [workspaceId]);
+
+    const fallbackChain: string[] = Array.isArray(config.llmFallbackChain) ? config.llmFallbackChain : [];
+    const isAutoMode = fallbackChain.length === 0;
+
+    const toggleModel = (modelId: string) => {
+        const next = fallbackChain.includes(modelId)
+            ? fallbackChain.filter(id => id !== modelId)
+            : [...fallbackChain, modelId];
+        setConfig(p => ({ ...p, llmFallbackChain: next }));
+    };
+
+    const PROVIDER_LABELS: Record<string, string> = {
+        google: 'Google', openai: 'OpenAI', anthropic: 'Anthropic',
+        groq: 'Groq', mistral: 'Mistral', openrouter: 'OpenRouter',
+    };
+    const PROVIDER_COLORS: Record<string, string> = {
+        google: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
+        openai: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300',
+        anthropic: 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300',
+        groq: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300',
+        mistral: 'bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300',
+        openrouter: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300',
+    };
 
     const getHandleConfig = (handleKey: string) => {
         const existing = (config.integrationConfig?.[handleKey] || {}) as Record<string, unknown>;
@@ -658,17 +704,75 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
                                     <button onClick={() => handleRemoveButton(btn.id)} className="p-2 text-gray-400 hover:text-red-500 transition-colors"><TrashIcon className="w-4 h-4" /></button>
                                 </div>
                             ))}
-                            <button onClick={handleAddButton} className="w-full py-3 rounded-xl border border-dashed border-gray-200 dark:border-white/10 text-[9px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400 flex items-center justify-center gap-2 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-all"><PlusIcon className="w-3 h-3" /> Add Button</button>
+                            <button onClick={handleAddButton} className="w-full py-3 rounded-xl border border-dashed border-gray-200 dark:border-white/10 text-[9px] font-black uppercase tracking-widest text-primary-600 dark:text-primary-400 flex items-center justify-center gap-2 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-all"><PlusIcon className="w-3 h-3" /> Add Button</button>
                         </div>
                     )}
                 </div>
             </AccordionSection>
             <AccordionSection title="Brain Model" icon={<SettingsIcon className="w-4 h-4" />}>
-                 <select id="builderLlmModel" name="llm_model" aria-label="Brain model" value={config.llmModel} onChange={e => setConfig(p => ({ ...p, llmModel: e.target.value as any }))} className="w-full bg-gray-50 dark:bg-[#1A1D23] border border-gray-200 dark:border-white/5 rounded-2xl p-4 text-xs font-black uppercase tracking-widest outline-none focus:ring-4 focus:ring-indigo-500/10">
-                    <option value="gemini-flash-lite-latest">Gemini Flash Lite (Fast)</option>
-                    <option value="gemini-3-flash-preview">Gemini 3 Flash (Smart)</option>
-                    <option value="gemini-3-pro-preview">Gemini 3 Pro (Complex)</option>
-                </select>
+                {isLoadingModels ? (
+                    <p className="text-[10px] font-bold text-gray-400 dark:text-gray-500 py-2">Loading available models...</p>
+                ) : availableModels.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-gray-200 dark:border-white/10 p-4 text-center">
+                        <p className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest">No models available</p>
+                        <p className="text-[10px] font-bold text-gray-400 dark:text-gray-500 mt-1">Add an API key in Settings → AI Model</p>
+                    </div>
+                ) : (
+                    <div className="space-y-2">
+                        <p className="text-[9px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-3">
+                            Select models for fallback chain — if the first hits quota, it auto-switches to the next
+                        </p>
+                        {/* Auto option */}
+                        <label className="flex items-center gap-3 p-3 rounded-2xl border border-gray-200 dark:border-white/5 bg-gray-50 dark:bg-white/[0.02] cursor-pointer hover:border-primary-300 dark:hover:border-primary-500/40 transition-all">
+                            <input
+                                type="radio"
+                                name="brainModelMode"
+                                checked={isAutoMode}
+                                onChange={() => setConfig(p => ({ ...p, llmFallbackChain: [] }))}
+                                className="accent-primary-600"
+                            />
+                            <div className="flex-1 min-w-0">
+                                <p className="text-[10px] font-black text-gray-900 dark:text-white uppercase tracking-widest">Auto (workspace default)</p>
+                                <p className="text-[9px] font-bold text-gray-400 dark:text-gray-500 mt-0.5">Uses the first configured API key</p>
+                            </div>
+                        </label>
+                        {/* Individual models */}
+                        {availableModels.map(m => {
+                            const checked = fallbackChain.includes(m.model_id);
+                            const order = checked ? fallbackChain.indexOf(m.model_id) + 1 : null;
+                            return (
+                                <label key={m.model_id} className={`flex items-center gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${checked ? 'border-primary-400 dark:border-primary-500/60 bg-primary-50 dark:bg-primary-900/20' : 'border-gray-200 dark:border-white/5 bg-gray-50 dark:bg-white/[0.02] hover:border-primary-300 dark:hover:border-primary-500/40'}`}>
+                                    <input
+                                        type="checkbox"
+                                        checked={checked}
+                                        onChange={() => toggleModel(m.model_id)}
+                                        className="accent-primary-600"
+                                    />
+                                    <div className="flex-1 min-w-0">
+                                        <p className="text-[10px] font-black text-gray-900 dark:text-white truncate">{m.displayName}</p>
+                                        <p className="text-[9px] font-bold text-gray-400 dark:text-gray-500 font-mono truncate">{m.model_id}</p>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                        {m.isRecommended && (
+                                            <span className="text-[8px] font-black uppercase tracking-widest bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-300 px-1.5 py-0.5 rounded-lg">Best</span>
+                                        )}
+                                        <span className={`text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded-lg ${PROVIDER_COLORS[m.provider] || 'bg-gray-100 text-gray-600'}`}>
+                                            {PROVIDER_LABELS[m.provider] || m.provider}
+                                        </span>
+                                        {order !== null && (
+                                            <span className="text-[9px] font-black text-white bg-primary-600 rounded-full w-5 h-5 flex items-center justify-center shrink-0">{order}</span>
+                                        )}
+                                    </div>
+                                </label>
+                            );
+                        })}
+                        {fallbackChain.length > 1 && (
+                            <p className="text-[9px] font-bold text-primary-500 dark:text-primary-400 mt-2">
+                                ✓ {fallbackChain.length} models in fallback chain — auto-switches on quota errors
+                            </p>
+                        )}
+                    </div>
+                )}
             </AccordionSection>
             <AccordionSection title="Capabilities" icon={<ZapIcon className="w-4 h-4" />} defaultOpen={false}>
                 <div className="space-y-3">
@@ -772,9 +876,9 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
             {isWebChannel && (
             <AccordionSection title="Website Widget Behavior" icon={<GlobeIcon className="w-4 h-4" />} defaultOpen={true}>
                 <div className="space-y-5">
-                    <div className="rounded-2xl border border-indigo-100 dark:border-indigo-500/20 bg-indigo-50/70 dark:bg-indigo-900/10 p-3.5">
-                        <p className="text-[9px] font-black text-indigo-600 dark:text-indigo-300 uppercase tracking-widest">🌐 Widget Channel</p>
-                        <p className="mt-1 text-[10px] font-bold text-indigo-700/80 dark:text-indigo-200/80">
+                    <div className="rounded-2xl border border-primary-100 dark:border-primary-500/20 bg-primary-50/70 dark:bg-primary-900/10 p-3.5">
+                        <p className="text-[9px] font-black text-primary-600 dark:text-primary-300 uppercase tracking-widest">🌐 Widget Channel</p>
+                        <p className="mt-1 text-[10px] font-bold text-primary-700/80 dark:text-primary-200/80">
                             These settings control how the chat widget behaves on your website. The visual design is managed in the Web UI designer tab.
                         </p>
                     </div>
@@ -846,7 +950,7 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
             {/* Flows / Integrations placeholder */}
             {!isVoiceChannel && !isWebChannel && !isSocialChannel && (
             <div className="rounded-3xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/[0.02] p-6">
-                <p className="text-[9px] font-black text-indigo-600 dark:text-indigo-300 uppercase tracking-widest mb-1">Channel Routing</p>
+                <p className="text-[9px] font-black text-primary-600 dark:text-primary-300 uppercase tracking-widest mb-1">Channel Routing</p>
                 <p className="text-[10px] font-bold text-gray-600 dark:text-gray-300 leading-relaxed">
                     This channel's behavior is managed outside the agent builder. Use the Flows builder or workspace Integrations panel to configure routing rules and connections for <span className="uppercase font-black text-gray-900 dark:text-white">{channel}</span>.
                 </p>
@@ -857,9 +961,9 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
             {isSocialChannel && (
             <AccordionSection title={`${String(scopedHandleKey).toUpperCase()} Behavior`} icon={<GlobeIcon className="w-4 h-4" />} defaultOpen={true}>
                 <div className="space-y-4">
-                    <div className="rounded-2xl border border-indigo-100 dark:border-indigo-500/20 bg-indigo-50/70 dark:bg-indigo-900/10 p-3.5">
-                        <p className="text-[9px] font-black text-indigo-600 dark:text-indigo-300 uppercase tracking-widest">Connection Scope</p>
-                        <p className="mt-1 text-[10px] font-bold text-indigo-700/80 dark:text-indigo-200/80">
+                    <div className="rounded-2xl border border-primary-100 dark:border-primary-500/20 bg-primary-50/70 dark:bg-primary-900/10 p-3.5">
+                        <p className="text-[9px] font-black text-primary-600 dark:text-primary-300 uppercase tracking-widest">Connection Scope</p>
+                        <p className="mt-1 text-[10px] font-bold text-primary-700/80 dark:text-primary-200/80">
                             Workspace connections live in Integrations and Settings. This panel should only assign this agent to a channel and define channel-specific behavior.
                         </p>
                     </div>
@@ -889,7 +993,7 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
                                     <div className="flex items-center gap-1.5">
                                         <button
                                             onClick={() => setHandleConnection(handle.key, !handleConfig.connected)}
-                                            className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${handleConfig.connected ? 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-300' : 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20'}`}
+                                            className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${handleConfig.connected ? 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-300' : 'bg-primary-600 text-white shadow-lg shadow-primary-500/20'}`}
                                         >
                                             {handleConfig.connected ? 'Remove Agent' : 'Use Agent'}
                                         </button>
@@ -898,9 +1002,9 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
 
                                 {handleConfig.connected && (
                                     <div className="grid grid-cols-1 gap-3">
-                                        <div className="bg-indigo-50/70 dark:bg-indigo-900/10 border border-indigo-100 dark:border-indigo-500/20 rounded-xl px-3 py-2.5">
-                                            <p className="text-[9px] font-black text-indigo-700 dark:text-indigo-300 uppercase tracking-widest">Connection Setup</p>
-                                            <p className="mt-1 text-[10px] font-bold text-indigo-700/80 dark:text-indigo-200/80">
+                                        <div className="bg-primary-50/70 dark:bg-primary-900/10 border border-primary-100 dark:border-primary-500/20 rounded-xl px-3 py-2.5">
+                                            <p className="text-[9px] font-black text-primary-700 dark:text-primary-300 uppercase tracking-widest">Connection Setup</p>
+                                            <p className="mt-1 text-[10px] font-bold text-primary-700/80 dark:text-primary-200/80">
                                                 Configure credentials and webhooks in the workspace connection areas. This section controls only behavior and routing for this agent.
                                             </p>
                                         </div>
@@ -1119,8 +1223,8 @@ const BuilderPanel: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
     return (
         <div className="flex flex-col h-full">
             <div className="p-1 mx-6 mt-6 bg-gray-100 dark:bg-white/5 rounded-[20px] flex shrink-0 border border-gray-200 dark:border-white/5">
-                <button onClick={() => setTab('designer')} className={`flex-1 py-3 text-[10px] font-black uppercase tracking-[0.2em] rounded-2xl transition-all ${tab === 'designer' ? 'bg-white dark:bg-indigo-600 text-indigo-600 dark:text-white shadow-xl' : 'text-gray-400'}`}>Web UI</button>
-                <button onClick={() => setTab('modules')} className={`flex-1 py-3 text-[10px] font-black uppercase tracking-[0.2em] rounded-2xl transition-all ${tab === 'modules' ? 'bg-white dark:bg-indigo-600 text-indigo-600 dark:text-white shadow-xl' : 'text-gray-400'}`}>Behavior</button>
+                <button onClick={() => setTab('designer')} className={`flex-1 py-3 text-[10px] font-black uppercase tracking-[0.2em] rounded-2xl transition-all ${tab === 'designer' ? 'bg-white dark:bg-primary-600 text-primary-600 dark:text-white shadow-xl' : 'text-gray-400'}`}>Web UI</button>
+                <button onClick={() => setTab('modules')} className={`flex-1 py-3 text-[10px] font-black uppercase tracking-[0.2em] rounded-2xl transition-all ${tab === 'modules' ? 'bg-white dark:bg-primary-600 text-primary-600 dark:text-white shadow-xl' : 'text-gray-400'}`}>Behavior</button>
             </div>
             <div className="flex-1 px-6 py-8 overflow-y-auto scrollbar-hide">
                 {tab === 'designer' ? (
@@ -1128,7 +1232,7 @@ const BuilderPanel: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
                         <WebDesigner />
                     ) : (
                         <div className="rounded-3xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/[0.02] p-6">
-                            <p className="text-[10px] font-black text-indigo-600 dark:text-indigo-300 uppercase tracking-[0.2em]">Shared Designer</p>
+                            <p className="text-[10px] font-black text-primary-600 dark:text-primary-300 uppercase tracking-[0.2em]">Shared Designer</p>
                             <h3 className="mt-2 text-sm font-black text-gray-900 dark:text-white uppercase tracking-wide">{String(channel).toUpperCase()} uses the global widget style</h3>
                             <p className="mt-2 text-xs font-bold text-gray-500 dark:text-gray-300 leading-relaxed">
                                 Visual layout controls are shared from Website Chat. Use the Behavior panel for channel-specific tone, fallback, business hours, and comments policy.

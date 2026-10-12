@@ -1,4 +1,4 @@
-import { LLMKeyManager, LLMProvider } from '../services/llmKeyManager.js';
+import { LLMKeyManager, LLMProvider, LLMConfig } from '../services/llmKeyManager.js';
 import { GoogleGenerativeAI, FunctionDeclarationSchemaType } from '@google/generative-ai';
 
 export interface LLMMessage {
@@ -11,10 +11,55 @@ export interface LLMTool {
   name: string;
   description: string;
   parameters: {
-    type: 'object';
+    type: string;
     properties: Record<string, { type: string; description?: string; enum?: string[] }>;
     required?: string[];
   };
+}
+
+function normalizeJsonSchemaType(rawType: unknown, fallback: string): string {
+  const value = String(rawType || '').trim().toLowerCase();
+  if (!value) return fallback;
+
+  switch (value) {
+    case 'object':
+    case 'string':
+    case 'number':
+    case 'integer':
+    case 'boolean':
+    case 'array':
+    case 'null':
+      return value;
+    default:
+      return fallback;
+  }
+}
+
+function normalizeTools(tools?: LLMTool[]): LLMTool[] {
+  if (!Array.isArray(tools) || tools.length === 0) {
+    return [];
+  }
+
+  return tools
+    .filter((tool) => tool && typeof tool.name === 'string' && typeof tool.description === 'string')
+    .map((tool) => ({
+      ...tool,
+      parameters: {
+        type: normalizeJsonSchemaType(tool.parameters?.type, 'object'),
+        properties: Object.fromEntries(
+          Object.entries(tool.parameters?.properties || {}).map(([key, spec]) => [
+            key,
+            {
+              ...spec,
+              type: normalizeJsonSchemaType(spec?.type, 'string'),
+            },
+          ])
+        ),
+        required: Array.isArray(tool.parameters?.required)
+          ? tool.parameters.required.filter((v) => typeof v === 'string')
+          : undefined,
+      },
+    }));
 }
 
 /** A tool call returned by the LLM */
@@ -23,6 +68,46 @@ export interface LLMToolCall {
   name: string;
   args: Record<string, any>;
 }
+
+/**
+ * Maps known model IDs to their provider.
+ * Used to resolve which API key to load during fallback chain switching.
+ */
+export const MODEL_PROVIDER_MAP: Record<string, LLMProvider> = {
+  // Google Gemini
+  'gemini-2.5-pro': 'google',
+  'gemini-2.5-flash': 'google',
+  'gemini-2.5-flash-preview-04-17': 'google',
+  'gemini-2.0-flash': 'google',
+  'gemini-2.0-flash-exp': 'google',
+  'gemini-2.0-flash-lite': 'google',
+  'gemini-1.5-pro': 'google',
+  'gemini-1.5-flash': 'google',
+  'gemini-1.0-pro': 'google',
+  'gemini-pro': 'google',
+  // OpenAI
+  'gpt-4o': 'openai',
+  'gpt-4o-mini': 'openai',
+  'gpt-4-turbo': 'openai',
+  'gpt-4': 'openai',
+  'gpt-3.5-turbo': 'openai',
+  // Anthropic
+  'claude-3-5-sonnet-20241022': 'anthropic',
+  'claude-3-5-sonnet': 'anthropic',
+  'claude-3-opus-20240229': 'anthropic',
+  'claude-3-opus': 'anthropic',
+  'claude-3-haiku-20240307': 'anthropic',
+  'claude-3-haiku': 'anthropic',
+  // Groq
+  'llama-3.1-70b-versatile': 'groq',
+  'llama-3-70b': 'groq',
+  'mixtral-8x7b-32768': 'groq',
+  'mixtral-8x7b': 'groq',
+  // Mistral
+  'mistral-large-latest': 'mistral',
+  'mistral-large': 'mistral',
+  'mistral-medium': 'mistral',
+};
 
 export interface LLMResponse {
   content: string;
@@ -37,15 +122,74 @@ export interface LLMResponse {
 }
 
 /**
+ * Check if an error is a quota/rate-limit error that should trigger fallback.
+ */
+function isQuotaError(err: any): boolean {
+  return (
+    err?.status === 429 ||
+    err?.statusText === 'Too Many Requests' ||
+    err?.message?.includes('quota') ||
+    err?.message?.includes('Too Many Requests') ||
+    err?.message?.includes('rate limit') ||
+    err?.message?.includes('Rate limit') ||
+    err?.message?.includes('RESOURCE_EXHAUSTED')
+  );
+}
+
+/**
  * Retry wrapper — calls UniversalLLMAdapter.chat() up to 3 attempts
  * with exponential backoff (1 s → 2 s) on transient errors.
+ *
+ * If fallbackChain is provided (ordered list of model IDs), quota/429 errors
+ * cause automatic switching to the next model instead of retrying the same one.
  */
 export async function chatWithRetry(
   workspaceId: string,
   messages: LLMMessage[],
   systemPrompt?: string,
-  tools?: LLMTool[]
+  tools?: LLMTool[],
+  fallbackChain?: string[]
 ): Promise<LLMResponse> {
+
+  // ── Fallback-chain mode ───────────────────────────────────────────────────
+  if (fallbackChain && fallbackChain.length > 0) {
+    let lastErr: Error = new Error('LLM unavailable');
+    for (const modelId of fallbackChain) {
+      const provider = MODEL_PROVIDER_MAP[modelId];
+      if (!provider) {
+        console.warn(`[LLM Fallback] Unknown model "${modelId}" in fallback chain, skipping`);
+        continue;
+      }
+      try {
+        let config = await LLMKeyManager.getAPIKey(workspaceId, provider);
+        // For google provider, fall back to system env key if no workspace key is stored
+        if (!config && provider === 'google' && process.env.GEMINI_API_KEY) {
+          config = { provider: 'google', modelName: modelId, apiKey: process.env.GEMINI_API_KEY };
+        }
+        if (!config) {
+          console.warn(`[LLM Fallback] No API key for provider "${provider}", skipping model "${modelId}"`);
+          continue;
+        }
+        const result = await UniversalLLMAdapter.chatWithConfig(
+          { ...config, modelName: modelId },
+          messages,
+          systemPrompt,
+          tools
+        );
+        return result;
+      } catch (err: any) {
+        if (isQuotaError(err)) {
+          console.warn(`[LLM Fallback] Model "${modelId}" hit quota/rate-limit, switching to next in chain`);
+          lastErr = err;
+          continue; // try next model
+        }
+        throw err; // non-quota error — propagate immediately
+      }
+    }
+    throw lastErr;
+  }
+
+  // ── Default mode: retry same provider up to 3×  ──────────────────────────
   const maxAttempts = 3;
   let lastErr: Error = new Error('LLM unavailable');
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -73,6 +217,35 @@ export async function chatWithRetry(
 export class UniversalLLMAdapter {
   
   /**
+   * Send a message using an explicit LLM config (bypasses DB lookup).
+   * Used by the fallback chain to override the model/provider.
+   */
+  static async chatWithConfig(
+    config: LLMConfig,
+    messages: LLMMessage[],
+    systemPrompt?: string,
+    tools?: LLMTool[]
+  ): Promise<LLMResponse> {
+    const normalizedTools = normalizeTools(tools);
+    switch (config.provider) {
+      case 'openai':
+        return this.chatOpenAI(config.apiKey, config.modelName, messages, systemPrompt, normalizedTools);
+      case 'google':
+        return this.chatGemini(config.apiKey, config.modelName, messages, systemPrompt, normalizedTools);
+      case 'anthropic':
+        return this.chatClaude(config.apiKey, config.modelName, messages, systemPrompt);
+      case 'groq':
+        return this.chatGroq(config.apiKey, config.modelName, messages, systemPrompt);
+      case 'mistral':
+        return this.chatMistral(config.apiKey, config.modelName, messages, systemPrompt);
+      case 'openrouter':
+        return this.chatOpenRouter(config.apiKey, config.modelName, messages, systemPrompt);
+      default:
+        throw new Error(`Unsupported provider: ${config.provider}`);
+    }
+  }
+
+  /**
    * Send message to user's chosen LLM provider.
    * Pass optional tools[] to enable function/tool calling (OpenAI + Gemini).
    */
@@ -82,6 +255,8 @@ export class UniversalLLMAdapter {
     systemPrompt?: string,
     tools?: LLMTool[]
   ): Promise<LLMResponse> {
+
+    const normalizedTools = normalizeTools(tools);
     
     // Get workspace's active LLM configuration
     const config = await LLMKeyManager.getActiveProvider(workspaceId);
@@ -93,10 +268,10 @@ export class UniversalLLMAdapter {
     // Route to appropriate provider
     switch (config.provider) {
       case 'openai':
-        return this.chatOpenAI(config.apiKey, config.modelName, messages, systemPrompt, tools);
+        return this.chatOpenAI(config.apiKey, config.modelName, messages, systemPrompt, normalizedTools);
       
       case 'google':
-        return this.chatGemini(config.apiKey, config.modelName, messages, systemPrompt, tools);
+        return this.chatGemini(config.apiKey, config.modelName, messages, systemPrompt, normalizedTools);
       
       case 'anthropic':
         return this.chatClaude(config.apiKey, config.modelName, messages, systemPrompt);

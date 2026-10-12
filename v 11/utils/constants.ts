@@ -22,16 +22,24 @@ import { SparklesIcon } from '../components/icons/SparklesIcon';
 /** Canonical channel icon mapping — import this instead of re-declaring */
 export const CHANNEL_ICONS: Record<AgentChannel, ComponentType<any>> = {
   web: MonitorIcon,
+  web_chat: MonitorIcon,
   whatsapp: WhatsAppIcon,
   instagram: InstagramIcon,
-  voice: VoiceIcon,
+  instagram_dm: InstagramIcon,
   facebook: FacebookIcon,
-  flows: FlowIcon,
-  integrations: SyncIcon,
-  tiktok: TikTokIcon,
+  facebook_messenger: FacebookIcon,
+  facebook_comments: FacebookIcon,
+  messenger: FacebookIcon,
+  gmail: InboxIcon,
+  voice: VoiceIcon,
+  voice_call: VoiceIcon,
+  sms: WhatsAppIcon,
   telegram: TelegramIcon,
+  tiktok: TikTokIcon,
   email: InboxIcon,
   chat: MessageSquareIcon,
+  flows: FlowIcon,
+  integrations: SyncIcon,
 };
 
 /** Template category icon mapping */
@@ -44,16 +52,24 @@ export const TEMPLATE_ICONS: Record<TemplateIcon, ComponentType<any>> = {
 /** Channel display names */
 export const CHANNEL_LABELS: Record<AgentChannel, string> = {
   web: 'Website',
+  web_chat: 'Website Chat',
   whatsapp: 'WhatsApp',
   instagram: 'Instagram',
-  voice: 'Voice',
+  instagram_dm: 'Instagram DM',
   facebook: 'Facebook',
-  flows: 'Flows',
-  integrations: 'Integrations',
-  tiktok: 'TikTok',
+  facebook_messenger: 'Facebook Messenger',
+  facebook_comments: 'Facebook Comments',
+  messenger: 'Messenger',
+  gmail: 'Gmail',
+  voice: 'Voice',
+  voice_call: 'Voice Call',
+  sms: 'SMS',
   telegram: 'Telegram',
+  tiktok: 'TikTok',
   email: 'Email',
   chat: 'Live Chat',
+  flows: 'Flows',
+  integrations: 'Integrations',
 };
 
 /** Status badge color classes */

@@ -13,23 +13,23 @@ export interface BadgeProps {
 }
 
 const variantClasses: Record<BadgeVariant, string> = {
-  default:  'bg-white/10 text-gray-300 border border-white/10',
-  primary:  'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30',
-  success:  'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30',
-  warning:  'bg-amber-500/20 text-amber-300 border border-amber-500/30',
-  error:    'bg-red-500/20 text-red-300 border border-red-500/30',
-  info:     'bg-blue-500/20 text-blue-300 border border-blue-500/30',
-  outline:  'bg-transparent text-gray-300 border border-white/20',
+  default:  'bg-neutral-100 text-neutral-600 border border-neutral-200 dark:bg-white/10 dark:text-gray-300 dark:border-white/10',
+  primary:  'bg-primary-500/20 text-primary-700 border border-primary-500/30 dark:text-primary-300',
+  success:  'bg-emerald-500/20 text-emerald-700 border border-emerald-500/30 dark:text-emerald-300',
+  warning:  'bg-amber-500/20 text-amber-700 border border-amber-500/30 dark:text-amber-300',
+  error:    'bg-red-500/20 text-red-700 border border-red-500/30 dark:text-red-300',
+  info:     'bg-blue-500/20 text-blue-700 border border-blue-500/30 dark:text-blue-300',
+  outline:  'bg-transparent text-neutral-600 border border-neutral-200 dark:text-gray-300 dark:border-white/20',
 };
 
 const dotColors: Record<BadgeVariant, string> = {
-  default: 'bg-gray-400',
-  primary: 'bg-indigo-400',
+  default: 'bg-neutral-400',
+  primary: 'bg-primary-500',
   success: 'bg-emerald-400',
   warning: 'bg-amber-400',
   error:   'bg-red-400',
   info:    'bg-blue-400',
-  outline: 'bg-gray-400',
+  outline: 'bg-neutral-400',
 };
 
 const sizeClasses: Record<BadgeSize, string> = {

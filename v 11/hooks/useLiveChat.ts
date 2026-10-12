@@ -17,6 +17,40 @@ function getVoiceWsUrl(): string {
   return `${proto}//${loc.host}/ws/voice`;
 }
 
+function describeVoiceSocketClose(event: CloseEvent, wsUrl: string, connectionPhase: 'handshake' | 'session' | 'active'): string {
+  const reason = event.reason?.trim();
+
+  if (event.code === 1006) {
+    if (connectionPhase === 'handshake') {
+      return `Voice server handshake failed before the websocket opened at ${wsUrl}. Check the /ws/voice proxy, allowed origins, and TLS certificate for this host.`;
+    }
+
+    if (connectionPhase === 'session') {
+      return 'Voice session closed before setup completed. Check server authorization logs for origin, workspace access, agent visibility, or Gemini startup failures.';
+    }
+
+    return 'Voice connection dropped unexpectedly during the call. Check the realtime voice server and proxy logs for disconnect details.';
+  }
+
+  if (event.code === 1013) {
+    return 'Voice server is at capacity right now. Please retry in a moment.';
+  }
+
+  if (event.code === 1008 || event.code === 4003) {
+    return reason || 'Voice session was rejected by the server. Check agent access, workspace membership, and token validity.';
+  }
+
+  if (reason) {
+    return `Voice websocket closed: ${reason}`;
+  }
+
+  if (event.code === 1000) {
+    return 'Voice session ended.';
+  }
+
+  return `Voice websocket closed unexpectedly with code ${event.code || 'unknown'}.`;
+}
+
 interface LiveChatOptions {
   workspaceId?: string;
   agentId?: string;
@@ -46,10 +80,17 @@ interface PendingTranscriptTurn {
   timestamp: number;
 }
 
+const UNIVERSAL_VOICE_ROLE = 'Support Specialist';
+const INTERRUPT_DEBOUNCE_MS = 600;
+const GRACEFUL_STOP_TIMEOUT_MS = 6000;
+const HANDSHAKE_TIMEOUT_MS = 12000;
+const MAX_RECONNECT_ATTEMPTS = 2;
+const RECONNECT_BASE_DELAY_MS = 1500;
+
 function buildVoiceConversationContext(history: TranscriptEntry[]): string {
   const recentTurns = history
     .filter((entry) => entry.text.trim())
-    .slice(-8)
+    .slice(-10)
     .map((entry) => `${entry.role === 'user' ? 'User' : 'Assistant'}: ${entry.text.trim()}`);
 
   if (recentTurns.length === 0) {
@@ -57,7 +98,7 @@ function buildVoiceConversationContext(history: TranscriptEntry[]): string {
   }
 
   const context = `Recent conversation context:\n${recentTurns.join('\n')}`;
-  return context.slice(0, 1200);
+  return context.slice(0, 2000);
 }
 
 function buildVoiceIdentityContext(userData?: LiveChatOptions['userData']): string {
@@ -70,7 +111,11 @@ function buildVoiceIdentityContext(userData?: LiveChatOptions['userData']): stri
   if (userData.address?.trim()) parts.push(`address="${userData.address.trim()}"`);
 
   if (parts.length === 0) return '';
-  return `User identity from pre-chat form: ${parts.join(', ')}.`;
+  
+  const identityStr = `User identity from pre-chat form: ${parts.join(', ')}.`;
+  const instruction = `\nIMPORTANT: The user has already provided their details in a pre-chat form. Use these details and DO NOT ask the user again for their name, phone, email, or address. Reference their details naturally in conversation when needed.`;
+  
+  return identityStr + instruction;
 }
 
 function mergeTranscriptText(existingText: string, incomingText: string): string {
@@ -127,11 +172,20 @@ export function useLiveChat(
   const outputAudioContextRef = useRef<AudioContext | null>(null);
   const durationTimerRef = useRef<number | null>(null);
   const connectionStateRef = useRef(connectionState);
+  const socketOpenedRef = useRef(false);
+  const lastConnectionIssueRef = useRef<string | null>(null);
   const micCaptureStartedRef = useRef(false);
   const sessionReadyRef = useRef(false);
   const transcriptRef = useRef<TranscriptEntry[]>([]);
   const lastPersistedTranscriptRef = useRef<{ role: 'user' | 'assistant'; text: string; timestamp: number } | null>(null);
   const pendingTranscriptTurnRef = useRef<PendingTranscriptTurn | null>(null);
+  const lastInterruptAtRef = useRef(0);
+  const pendingGracefulStopRef = useRef(false);
+  const gracefulStopTimerRef = useRef<number | null>(null);
+  const handshakeTimeoutRef = useRef<number | null>(null);
+  const reconnectTimerRef = useRef<number | null>(null);
+  const reconnectAttemptRef = useRef(0);
+  const shouldAutoReconnectRef = useRef(false);
 
   // Audio playback queue for streaming chunks
   const audioQueueRef = useRef<AudioBufferSourceNode[]>([]);
@@ -306,6 +360,18 @@ export function useLiveChat(
       window.clearInterval(durationTimerRef.current);
       durationTimerRef.current = null;
     }
+    if (gracefulStopTimerRef.current) {
+      window.clearTimeout(gracefulStopTimerRef.current);
+      gracefulStopTimerRef.current = null;
+    }
+    if (handshakeTimeoutRef.current) {
+      window.clearTimeout(handshakeTimeoutRef.current);
+      handshakeTimeoutRef.current = null;
+    }
+    if (reconnectTimerRef.current) {
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
   }, []);
 
   /** Tear down mic capture (AudioWorklet + MediaStream) */
@@ -338,17 +404,31 @@ export function useLiveChat(
   }, []);
 
   const stopChat = useCallback(() => {
+    shouldAutoReconnectRef.current = false;
+    const ws = wsRef.current;
+
+    // Request graceful closure first: final thank-you, then server ends call.
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      pendingGracefulStopRef.current = true;
+      try { ws.send(JSON.stringify({ type: 'stop' })); } catch { /* ignore */ }
+
+      // Safety fallback: if server end ack never arrives, force close.
+      if (gracefulStopTimerRef.current) {
+        window.clearTimeout(gracefulStopTimerRef.current);
+      }
+      gracefulStopTimerRef.current = window.setTimeout(() => {
+        if (pendingGracefulStopRef.current && wsRef.current === ws) {
+          try { ws.close(); } catch { /* ignore */ }
+        }
+      }, GRACEFUL_STOP_TIMEOUT_MS);
+      return;
+    }
+
     clearTimers();
     micCaptureStartedRef.current = false;
     sessionReadyRef.current = false;
+    pendingGracefulStopRef.current = false;
     resetCaptions();
-
-    // Send stop message before closing WebSocket
-    const ws = wsRef.current;
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      try { ws.send(JSON.stringify({ type: 'stop' })); } catch { /* ignore */ }
-      ws.close();
-    }
     wsRef.current = null;
 
     stopMicCapture();
@@ -364,6 +444,10 @@ export function useLiveChat(
   }, [clearTimers, stopMicCapture, clearAudioQueue, resetCaptions]);
 
   const resetConnection = useCallback(() => {
+    shouldAutoReconnectRef.current = false;
+    reconnectAttemptRef.current = 0;
+    clearTimers();
+    pendingGracefulStopRef.current = false;
     setError(null);
     resetCaptions();
     setTranscript([]);
@@ -374,7 +458,7 @@ export function useLiveChat(
     setConnectionState('idle');
     setIsAssistantSpeaking(false);
     setWasInterrupted(false);
-  }, [resetCaptions]);
+  }, [clearTimers, resetCaptions]);
 
   const toggleMute = useCallback(() => {
     setIsMuted((prev) => {
@@ -513,15 +597,22 @@ export function useLiveChat(
     });
   }, [startMicCapture]);
 
-  const startChat = useCallback(async () => {
+  const startChat = useCallback(async (isReconnect = false) => {
     if (connectionState !== 'idle' && connectionState !== 'error' && connectionState !== 'ended') {
       return;
     }
+
+    if (!isReconnect) {
+      reconnectAttemptRef.current = 0;
+    }
+    shouldAutoReconnectRef.current = true;
 
     setError(null);
     setConnectionState('connecting');
     setWasInterrupted(false);
     resetCaptions();
+    socketOpenedRef.current = false;
+    lastConnectionIssueRef.current = null;
     micCaptureStartedRef.current = false;
     sessionReadyRef.current = false;
     lastPersistedTranscriptRef.current = null;
@@ -533,16 +624,49 @@ export function useLiveChat(
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
 
+      handshakeTimeoutRef.current = window.setTimeout(() => {
+        if (socketOpenedRef.current || wsRef.current !== ws) {
+          return;
+        }
+        lastConnectionIssueRef.current = `Voice handshake timed out after ${Math.round(HANDSHAKE_TIMEOUT_MS / 1000)}s while connecting to ${wsUrl}.`;
+        try { ws.close(); } catch { /* ignore */ }
+      }, HANDSHAKE_TIMEOUT_MS);
+
       ws.onopen = () => {
+        if (handshakeTimeoutRef.current) {
+          window.clearTimeout(handshakeTimeoutRef.current);
+          handshakeTimeoutRef.current = null;
+        }
+        socketOpenedRef.current = true;
         void (async () => {
           try {
             console.log('[Voice] WebSocket connected, sending start message');
             const transcriptBase = transcriptRef.current.length > 0 ? transcriptRef.current : initialHistory;
+            const assistantName = config.assistantName || 'the assistant';
+            const companyName = options.workspaceId ? 'the company' : 'our company';
+            const callerName = options.userData?.name?.trim();
+            const defaultGreeting = callerName
+              ? `Hi ${callerName}, thank you for calling ${companyName}. How can I help you today?`
+              : `Hi, thank you for calling ${companyName}. How can I help you today?`;
+            const callFlowPolicy = [
+              'Voice call policy:',
+              `- Your role title is always "${UNIVERSAL_VOICE_ROLE}".`,
+              '- Start speaking first immediately after call connection. Do not wait for the user to speak before greeting.',
+              '- Opening greeting format: greet user by name if known, thank them for calling, then ask how you can help.',
+              '- If user ends conversation (bye, thanks, end call, etc.), give a short thank-you closing sentence and then call the end_call tool to properly terminate the call.',
+              '- Always use the end_call tool when ending the conversation to ensure proper call termination.',
+            ].join('\n');
             const baseInstruction = config.systemPrompt ||
-              `You are ${config.assistantName || 'a helpful assistant'}. ${config.welcomeMessage || ''}`;
+              `You are ${assistantName}, a ${UNIVERSAL_VOICE_ROLE}. ${config.welcomeMessage || defaultGreeting}`;
             const identityContext = buildVoiceIdentityContext(options.userData);
             const conversationContext = buildVoiceConversationContext(transcriptBase);
-            const contextBlocks = [identityContext, conversationContext].filter(Boolean);
+            
+            // If there's existing conversation context, tell the agent this is a continuation
+            const continuationNotice = transcriptBase.length > 0 
+              ? 'This is a continuation of an earlier conversation with this user. Reference the conversation history and continue naturally from where it left off.'
+              : '';
+            
+            const contextBlocks = [callFlowPolicy, identityContext, continuationNotice, conversationContext].filter(Boolean);
             const systemInstruction = contextBlocks.length > 0
               ? `${baseInstruction}\n\n${contextBlocks.join('\n\n')}`
               : baseInstruction;
@@ -575,6 +699,14 @@ export function useLiveChat(
               },
               auth,
             }));
+
+            handshakeTimeoutRef.current = window.setTimeout(() => {
+              if (sessionReadyRef.current || wsRef.current !== ws) {
+                return;
+              }
+              lastConnectionIssueRef.current = 'Voice session setup timed out before readiness confirmation.';
+              try { ws.close(); } catch { /* ignore */ }
+            }, HANDSHAKE_TIMEOUT_MS);
           } catch (err: any) {
             console.error('[Voice] Failed to prepare voice session:', err);
             setError(new Error(err?.message || 'Voice session could not be initialized.'));
@@ -600,6 +732,10 @@ export function useLiveChat(
 
           case 'setup_complete':
             console.log('[Voice] Gemini Live session ready');
+            if (handshakeTimeoutRef.current) {
+              window.clearTimeout(handshakeTimeoutRef.current);
+              handshakeTimeoutRef.current = null;
+            }
             sessionReadyRef.current = true;
             // Gemini Live session is ready — start mic capture & timer
             setConnectionState('active');
@@ -609,8 +745,8 @@ export function useLiveChat(
               setCallDuration(prev => prev + 1);
             }, 1000);
 
-            // Seed transcript with greeting + history
-            const greeting = (config.welcomeMessage || `Hello, this is ${config.assistantName || 'your assistant'}.`).trim();
+            // Seed transcript with expected opening line for continuity.
+            const greeting = (config.welcomeMessage || `Hello, this is ${config.assistantName || 'your assistant'}, your ${UNIVERSAL_VOICE_ROLE}. How can I help you today?`).trim();
             const transcriptBase = transcriptRef.current.length > 0 ? transcriptRef.current : initialHistory;
             const transcriptSeed: TranscriptEntry[] = [...transcriptBase];
             const hasGreeting = greeting
@@ -716,45 +852,121 @@ export function useLiveChat(
             break;
 
           case 'interrupted':
-            console.log('[Voice] Interrupted — clearing audio queue');
-            flushPendingTranscriptTurn();
-            clearAudioQueue();
-            setWasInterrupted(true);
+            {
+              const now = Date.now();
+              if (now - lastInterruptAtRef.current >= INTERRUPT_DEBOUNCE_MS) {
+                lastInterruptAtRef.current = now;
+                console.log('[Voice] Interrupted — clearing audio queue');
+                flushPendingTranscriptTurn();
+                clearAudioQueue();
+                setWasInterrupted(true);
+              }
+            }
             break;
 
           case 'end':
             flushPendingTranscriptTurn();
+            if (pendingGracefulStopRef.current) {
+              pendingGracefulStopRef.current = false;
+              clearTimers();
+
+              micCaptureStartedRef.current = false;
+              sessionReadyRef.current = false;
+              resetCaptions();
+
+              try { ws.close(); } catch { /* ignore */ }
+              wsRef.current = null;
+
+              stopMicCapture();
+              clearAudioQueue();
+
+              if (outputAudioContextRef.current && outputAudioContextRef.current.state !== 'closed') {
+                void outputAudioContextRef.current.close();
+                outputAudioContextRef.current = null;
+              }
+
+              setIsAssistantSpeaking(false);
+              setConnectionState('ended');
+            }
             // Model finished speaking turn
             // Keep connection open for next turn
             break;
 
           case 'error':
             console.error('[Voice] Server error:', msg.message);
-            setError(new Error(msg.message || 'Voice server error'));
+            lastConnectionIssueRef.current = msg.message || 'Voice server error';
+            setError(new Error(lastConnectionIssueRef.current));
             break;
         }
       };
 
       ws.onerror = (ev) => {
         console.error('[Voice] WebSocket error:', ev);
+        if (handshakeTimeoutRef.current) {
+          window.clearTimeout(handshakeTimeoutRef.current);
+          handshakeTimeoutRef.current = null;
+        }
         const secureOrigin = typeof window !== 'undefined' && window.location.protocol === 'https:';
-        const hint = secureOrigin
-          ? 'Voice connection failed due to secure transport (WSS). SSL certificate appears invalid or untrusted for this domain.'
-          : 'Voice connection failed. Please try again.';
+        const hint = socketOpenedRef.current
+          ? 'Voice websocket encountered a transport error after connecting. Check the realtime voice server logs for authorization or Gemini startup failures.'
+          : secureOrigin
+            ? `Voice websocket could not connect to ${wsUrl}. Check TLS, the /ws/voice reverse proxy, and whether this origin is allowed by the voice server.`
+            : `Voice websocket could not connect to ${wsUrl}. Check that the realtime voice server is running and reachable.`;
+        lastConnectionIssueRef.current = hint;
         setError(new Error(hint));
         setConnectionState('error');
       };
 
       ws.onclose = (event) => {
         console.warn('[Voice] WebSocket closed:', event.code, event.reason || 'no reason provided');
+        if (handshakeTimeoutRef.current) {
+          window.clearTimeout(handshakeTimeoutRef.current);
+          handshakeTimeoutRef.current = null;
+        }
+        pendingGracefulStopRef.current = false;
+        const connectionPhase = !socketOpenedRef.current
+          ? 'handshake'
+          : !sessionReadyRef.current
+            ? 'session'
+            : 'active';
+        const issue = lastConnectionIssueRef.current || describeVoiceSocketClose(event, wsUrl, connectionPhase);
+
         // Only update state if we didn't intentionally close
         if (connectionStateRef.current === 'active' || connectionStateRef.current === 'connecting') {
-          setConnectionState('ended');
+          if (event.code !== 1000) {
+            setError(new Error(issue));
+            setConnectionState('error');
+          } else {
+            setConnectionState('ended');
+          }
         }
         flushPendingTranscriptTurn();
         resetCaptions();
         stopMicCapture();
         clearTimers();
+        socketOpenedRef.current = false;
+
+        const shouldReconnect =
+          shouldAutoReconnectRef.current
+          && (connectionStateRef.current === 'active' || connectionStateRef.current === 'connecting')
+          && event.code !== 1000
+          && event.code !== 1008
+          && event.code !== 4003
+          && reconnectAttemptRef.current < MAX_RECONNECT_ATTEMPTS;
+
+        if (shouldReconnect) {
+          reconnectAttemptRef.current += 1;
+          const delayMs = RECONNECT_BASE_DELAY_MS * reconnectAttemptRef.current;
+          setConnectionState('connecting');
+          setError(new Error(`${issue} Reconnecting in ${Math.round(delayMs / 1000)}s...`));
+          reconnectTimerRef.current = window.setTimeout(() => {
+            if (!shouldAutoReconnectRef.current) {
+              return;
+            }
+            setConnectionState('idle');
+            void startChat(true);
+          }, delayMs);
+        }
       };
 
     } catch {
@@ -778,6 +990,7 @@ export function useLiveChat(
     resetCaptions,
     ensureMicCaptureStarted,
     options.agentId,
+    options.userData,
     options.workspaceId,
     stopMicCapture,
     tools,
@@ -786,6 +999,7 @@ export function useLiveChat(
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      shouldAutoReconnectRef.current = false;
       clearTimers();
       stopMicCapture();
 

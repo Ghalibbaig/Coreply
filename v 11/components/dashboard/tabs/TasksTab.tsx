@@ -6,6 +6,7 @@ import { TrashIcon } from '../../icons/TrashIcon';
 import { ClockIcon } from '../../icons/ClockIcon';
 import { AlertTriangleIcon } from '../../icons/AlertTriangleIcon';
 import { useWorkspaceData, Task } from '../../../context/WorkspaceDataContext';
+import ConfirmDialog from '../../atoms/ConfirmDialog';
 
 const COLUMNS: { id: Task['status']; label: string; color: string }[] = [
     { id: 'new-lead', label: 'New Lead', color: 'bg-blue-500' },
@@ -19,7 +20,7 @@ const TaskCard: React.FC<{ task: Task; onDragStart: (e: React.DragEvent, id: str
         draggable 
         onDragStart={(e) => onDragStart(e, task.id)}
         onClick={() => onEdit(task)}
-        className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 mb-3 hover:shadow-md hover:border-indigo-300 dark:hover:border-indigo-700 transition-all cursor-grab active:cursor-grabbing group relative"
+        className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 mb-3 hover:shadow-md hover:border-primary-300 dark:hover:border-primary-700 transition-all cursor-grab active:cursor-grabbing group relative"
     >
         <div className="flex justify-between items-start mb-2">
             <div className={`w-fit px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide ${task.tagColor}`}>{task.tag}</div>
@@ -58,6 +59,7 @@ const TasksTab: React.FC = () => {
     const [taskDueDate, setTaskDueDate] = useState('Tomorrow');
     const [activeStage, setActiveStage] = useState<Task['status']>('new-lead');
     const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
+    const [pendingDeleteTaskId, setPendingDeleteTaskId] = useState<string | null>(null);
 
     React.useEffect(() => {
         const onResize = () => setIsMobile(window.innerWidth < 768);
@@ -123,9 +125,13 @@ const TasksTab: React.FC = () => {
     };
 
     const handleDeleteTask = (id: string) => {
-        if (window.confirm('Delete this deal?')) {
-            deleteTask(id);
-        }
+        setPendingDeleteTaskId(id);
+    };
+
+    const confirmDeleteTask = () => {
+        if (!pendingDeleteTaskId) return;
+        deleteTask(pendingDeleteTaskId);
+        setPendingDeleteTaskId(null);
     };
 
     const getTasksByStatus = (status: Task['status']) => tasks.filter(t => t.status === status);
@@ -145,7 +151,7 @@ const TasksTab: React.FC = () => {
                     <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Sales Pipeline</h2>
                     <p className="text-sm text-gray-500 dark:text-gray-400">Drag and drop to move deals through the pipeline.</p>
                 </div>
-                <button onClick={handleOpenAddModal} className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-colors">
+                <button onClick={handleOpenAddModal} className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-colors">
                     <PlusIcon className="w-4 h-4" /> Add Deal
                 </button>
             </div>
@@ -158,7 +164,7 @@ const TasksTab: React.FC = () => {
                                 <button
                                     key={col.id}
                                     onClick={() => setActiveStage(col.id)}
-                                    className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap min-h-[44px] ${activeStage === col.id ? 'bg-indigo-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}
+                                    className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap min-h-[44px] ${activeStage === col.id ? 'bg-primary-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}
                                 >
                                     {col.label} ({getTasksByStatus(col.id).length})
                                 </button>
@@ -181,7 +187,7 @@ const TasksTab: React.FC = () => {
                                             <button
                                                 onClick={() => moveTask(task, 'next')}
                                                 disabled={currentIndex >= COLUMNS.length - 1}
-                                                className="flex-1 px-3 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white disabled:opacity-40 min-h-[40px]"
+                                                className="flex-1 px-3 py-2 rounded-lg text-xs font-semibold bg-primary-600 text-white disabled:opacity-40 min-h-[40px]"
                                             >
                                                 Move Forward
                                             </button>
@@ -252,12 +258,22 @@ const TasksTab: React.FC = () => {
                             </div>
                             <div className="flex justify-end gap-2 mt-6">
                                 <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">Cancel</button>
-                                <button type="submit" disabled={!taskTitle || !taskCustomer} className="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50">{editingTask ? 'Save Changes' : 'Add Deal'}</button>
+                                <button type="submit" disabled={!taskTitle || !taskCustomer} className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50">{editingTask ? 'Save Changes' : 'Add Deal'}</button>
                             </div>
                         </form>
                     </div>
                 </div>
             )}
+
+            <ConfirmDialog
+                isOpen={!!pendingDeleteTaskId}
+                title="Delete Deal"
+                message="This deal will be permanently removed from the pipeline."
+                confirmLabel="Delete"
+                isDestructive
+                onConfirm={confirmDeleteTask}
+                onClose={() => setPendingDeleteTaskId(null)}
+            />
         </div>
     );
 };

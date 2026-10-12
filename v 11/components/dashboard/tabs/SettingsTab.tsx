@@ -7,12 +7,14 @@ import { CloseIcon } from '../../icons/CloseIcon';
 import { supabase } from '../../../lib/supabase';
 import ChannelsConfigTab from '../settings/ChannelsConfigTab';
 import LLMConfigTab from '../settings/LLMConfigTab';
+import VoiceSettingsTab from '../settings/VoiceSettingsTab';
+import ConfirmDialog from '../../atoms/ConfirmDialog';
 
-type SettingsView = 'team' | 'channels' | 'llm';
+type SettingsView = 'team' | 'channels' | 'llm' | 'voice';
 
 const getRoleColor = (role: 'Admin' | 'Editor' | 'Viewer' | 'Pending') => {
     switch (role) {
-        case 'Admin': return 'bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300';
+        case 'Admin': return 'bg-primary-100 dark:bg-primary-900/50 text-primary-700 dark:text-primary-300';
         case 'Editor': return 'bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300';
         case 'Viewer': return 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300';
         case 'Pending': return 'bg-yellow-100 dark:bg-yellow-900/50 text-yellow-700 dark:text-yellow-300 border border-yellow-200 dark:border-yellow-800';
@@ -23,7 +25,7 @@ const getRoleColor = (role: 'Admin' | 'Editor' | 'Viewer' | 'Pending') => {
 interface SettingsTabProps {
     showToast: (message: string) => void;
     workspaceId?: string;
-    initialView?: 'team' | 'channels' | 'llm';
+    initialView?: 'team' | 'channels' | 'llm' | 'voice';
     onViewChange?: (view: SettingsView) => void;
 }
 
@@ -37,6 +39,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
     const [inviteEmail, setInviteEmail] = useState('');
     const [inviteRole, setInviteRole] = useState<'Admin' | 'Editor' | 'Viewer'>('Viewer');
     const [pendingInvites, setPendingInvites] = useState<{id: string, email: string, role: string}[]>([]);
+    const [pendingRemoveMemberId, setPendingRemoveMemberId] = useState<string | null>(null);
 
     // Edit Role State
     const [editingMember, setEditingMember] = useState<TeamMember | null>(null);
@@ -139,22 +142,23 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
     };
 
     const handleRemoveMember = async (id: string) => {
-        if(window.confirm("Are you sure you want to remove this member?") && workspaceId) {
-            try {
-                const { error } = await supabase
-                    .from('workspace_members')
-                    .delete()
-                    .eq('workspace_id', workspaceId)
-                    .eq('user_id', id);
-                
-                if (error) throw error;
-                
-                setTeamMembers(prev => prev.filter(m => m.id !== id));
-                showToast("Team member removed.");
-            } catch (err) {
-                console.error(err);
-                showToast("Failed to remove member.");
-            }
+        if (!workspaceId) return;
+        try {
+            const { error } = await supabase
+                .from('workspace_members')
+                .delete()
+                .eq('workspace_id', workspaceId)
+                .eq('user_id', id);
+
+            if (error) throw error;
+
+            setTeamMembers(prev => prev.filter(m => m.id !== id));
+            showToast('Team member removed.');
+        } catch (err) {
+            console.error(err);
+            showToast('Failed to remove member.');
+        } finally {
+            setPendingRemoveMemberId(null);
         }
     };
 
@@ -223,7 +227,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                         onClick={() => handleViewChange('team')}
                         className={`px-4 py-3 font-medium text-sm whitespace-nowrap border-b-2 transition ${
                             activeView === 'team'
-                                ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
+                                ? 'border-primary-600 text-primary-600 dark:text-primary-400'
                                 : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                         }`}
                     >
@@ -233,7 +237,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                         onClick={() => handleViewChange('channels')}
                         className={`px-4 py-3 font-medium text-sm whitespace-nowrap border-b-2 transition ${
                             activeView === 'channels'
-                                ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
+                                ? 'border-primary-600 text-primary-600 dark:text-primary-400'
                                 : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                         }`}
                     >
@@ -243,11 +247,21 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                         onClick={() => handleViewChange('llm')}
                         className={`px-4 py-3 font-medium text-sm whitespace-nowrap border-b-2 transition ${
                             activeView === 'llm'
-                                ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
+                                ? 'border-primary-600 text-primary-600 dark:text-primary-400'
                                 : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                         }`}
                     >
                         🧠 LLM Models
+                    </button>
+                    <button
+                        onClick={() => handleViewChange('voice')}
+                        className={`px-4 py-3 font-medium text-sm whitespace-nowrap border-b-2 transition ${
+                            activeView === 'voice'
+                                ? 'border-primary-600 text-primary-600 dark:text-primary-400'
+                                : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                        }`}
+                    >
+                        ☎️ Voice
                     </button>
                 </div>
             </div>
@@ -264,7 +278,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                             <h2 className="text-2xl font-bold mb-1 text-gray-900 dark:text-white">Team Members</h2>
                             <p className="text-gray-500 dark:text-gray-400">Manage team access and invitations for this workspace.</p>
                         </div>
-                        <button onClick={() => setIsInviteModalOpen(true)} className="flex items-center gap-2 bg-indigo-600 text-white font-semibold px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors text-sm shadow-sm">
+                        <button onClick={() => setIsInviteModalOpen(true)} className="flex items-center gap-2 bg-primary-600 text-white font-semibold px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors text-sm shadow-sm">
                             <PlusIcon className="w-5 h-5" />
                             Invite Member
                         </button>
@@ -301,7 +315,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                                         )}
                                         
                                         {/* Don't allow removing yourself blindly, though backend handles it */}
-                                        <button onClick={() => handleRemoveMember(member.id)} className="p-2 text-gray-400 hover:text-red-500 rounded-full hover:bg-red-50 dark:hover:bg-red-900/50 transition-colors" title="Remove member"><TrashIcon className="w-4 h-4" /></button>
+                                        <button onClick={() => setPendingRemoveMemberId(member.id)} className="p-2 text-gray-400 hover:text-red-500 rounded-full hover:bg-red-50 dark:hover:bg-red-900/50 transition-colors" title="Remove member"><TrashIcon className="w-4 h-4" /></button>
                                     </div>
                                 </li>
                             ))}
@@ -351,7 +365,27 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                         showToast={showToast}
                     />
                 )}
+
+                {activeView === 'voice' && (
+                    <VoiceSettingsTab
+                        workspaceId={workspaceId}
+                        showToast={showToast}
+                    />
+                )}
             </div>
+
+            <ConfirmDialog
+                isOpen={!!pendingRemoveMemberId}
+                title="Remove Team Member"
+                message="This member will lose access to the workspace immediately."
+                confirmLabel="Remove"
+                isDestructive
+                onConfirm={() => {
+                    if (!pendingRemoveMemberId) return;
+                    return handleRemoveMember(pendingRemoveMemberId);
+                }}
+                onClose={() => setPendingRemoveMemberId(null)}
+            />
 
             {/* Invite Modal */}
             {isInviteModalOpen && (
@@ -361,7 +395,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                         <form onSubmit={handleInvite} className="space-y-4">
                             <div>
                                 <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Email Address</label>
-                                <input autoFocus type="email" required value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg p-2 text-sm focus:ring-indigo-500 focus:border-indigo-500" placeholder="colleague@company.com" />
+                                <input autoFocus type="email" required value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg p-2 text-sm focus:ring-primary-500 focus:border-primary-500" placeholder="colleague@company.com" />
                             </div>
                             <div>
                                 <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Role</label>
@@ -373,7 +407,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                             </div>
                             <div className="flex justify-end gap-2 mt-6">
                                 <button type="button" onClick={() => setIsInviteModalOpen(false)} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">Cancel</button>
-                                <button type="submit" disabled={!inviteEmail} className="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed">Send Invitation</button>
+                                <button type="submit" disabled={!inviteEmail} className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed">Send Invitation</button>
                             </div>
                         </form>
                     </div>

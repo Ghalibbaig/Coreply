@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../../lib/supabase';
+import InputPromptDialog from '../../atoms/InputPromptDialog';
 
 interface VoiceSettings {
   id: string;
@@ -27,6 +28,8 @@ const VoiceSettingsTab: React.FC<{ workspaceId?: string; showToast: (msg: string
   const [greetingMessage, setGreetingMessage] = useState('Hello! Thanks for calling. How can I help you today?');
   const [systemPrompt, setSystemPrompt] = useState('You are a helpful phone assistant. Keep responses brief and conversational since this is a voice call.');
   const [isValidating, setIsValidating] = useState(false);
+  const [isTestCallPromptOpen, setIsTestCallPromptOpen] = useState(false);
+  const [isStartingTestCall, setIsStartingTestCall] = useState(false);
 
   const voiceProvidersList: VoiceProvider[] = [
     {
@@ -69,7 +72,7 @@ const VoiceSettingsTab: React.FC<{ workspaceId?: string; showToast: (msg: string
 
   useEffect(() => {
     fetchVoiceSettings();
-    setProviders(voiceProvidersList);
+    setProviders(voiceProvidersList.filter((provider) => provider.status === 'available'));
   }, [workspaceId]);
 
   const fetchVoiceSettings = async () => {
@@ -81,7 +84,14 @@ const VoiceSettingsTab: React.FC<{ workspaceId?: string; showToast: (msg: string
           'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session?.access_token || ''}`
         }
       });
-      const data = await response.json();
+
+      const raw = await response.text();
+      const data = raw ? JSON.parse(raw) : {};
+
+      if (!response.ok) {
+        throw new Error((data as any)?.error || 'Failed to load voice settings');
+      }
+
       if (data.configured) {
         setSettings(data.settings);
         setGreetingMessage(data.settings.greeting_message || greetingMessage);
@@ -89,6 +99,7 @@ const VoiceSettingsTab: React.FC<{ workspaceId?: string; showToast: (msg: string
       }
     } catch (error) {
       console.error('Error fetching voice settings:', error);
+      showToast('Unable to load voice settings right now. Please retry.');
     } finally {
       setIsLoading(false);
     }
@@ -129,10 +140,10 @@ const VoiceSettingsTab: React.FC<{ workspaceId?: string; showToast: (msg: string
       if (data.valid) {
         showToast('✅ Voice credentials are valid!');
       } else {
-        showToast(`❌ ${data.error || 'Invalid credentials'}`);
+        showToast('Credentials validation failed. Please verify and try again.');
       }
     } catch (error) {
-      showToast('Error validating credentials');
+      showToast('Error validating credentials. Please try again.');
     } finally {
       setIsValidating(false);
     }
@@ -170,17 +181,17 @@ const VoiceSettingsTab: React.FC<{ workspaceId?: string; showToast: (msg: string
         setCredentials({});
         fetchVoiceSettings();
       } else {
-        showToast(`❌ ${data.error}`);
+        showToast('Could not save voice configuration. Please check your credentials.');
       }
     } catch (error) {
-      showToast('Error saving configuration');
+      showToast('Error saving configuration. Please try again.');
     }
   };
 
-  const handleTestCall = async () => {
-    const testNumber = prompt('Enter phone number to test (e.g., +1234567890):');
+  const handleTestCall = async (testNumber: string) => {
     if (!testNumber) return;
 
+    setIsStartingTestCall(true);
     try {
       const response = await fetch(`/api/voice/call`, {
         method: 'POST',
@@ -199,11 +210,14 @@ const VoiceSettingsTab: React.FC<{ workspaceId?: string; showToast: (msg: string
       const data = await response.json();
       if (data.success) {
         showToast(`✅ Calling ${testNumber}... (Call SID: ${data.call_sid})`);
+        setIsTestCallPromptOpen(false);
       } else {
-        showToast(`❌ ${data.error}`);
+        showToast('Unable to start test call. Verify the number and provider configuration.');
       }
     } catch (error) {
-      showToast('Error initiating call');
+      showToast('Error initiating call. Please try again.');
+    } finally {
+      setIsStartingTestCall(false);
     }
   };
 
@@ -220,7 +234,7 @@ const VoiceSettingsTab: React.FC<{ workspaceId?: string; showToast: (msg: string
         </div>
         <button
           onClick={() => setIsModalOpen(true)}
-          className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg flex items-center gap-2"
+          className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg flex items-center gap-2"
         >
           <span>☎️</span> Configure Voice
         </button>
@@ -241,7 +255,7 @@ const VoiceSettingsTab: React.FC<{ workspaceId?: string; showToast: (msg: string
               </p>
               <div className="flex gap-2 mt-4">
                 <button
-                  onClick={handleTestCall}
+                  onClick={() => setIsTestCallPromptOpen(true)}
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm"
                 >
                   🧪 Test Call
@@ -268,29 +282,18 @@ const VoiceSettingsTab: React.FC<{ workspaceId?: string; showToast: (msg: string
 
       {/* Available Providers */}
       <div>
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Available Providers</h3>
+        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Enabled Providers</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {providers.map(provider => (
             <div
               key={provider.id}
-              className={`border rounded-lg p-4 cursor-pointer transition ${
-                provider.status === 'available'
-                  ? 'border-gray-200 dark:border-gray-700 hover:border-indigo-500 dark:hover:border-indigo-400'
-                  : 'border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800/50'
-              }`}
+              className="border rounded-lg p-4 cursor-pointer transition border-gray-200 dark:border-gray-700 hover:border-primary-500 dark:hover:border-primary-400"
             >
               <div className="flex justify-between items-start mb-2">
                 <h4 className="font-semibold text-gray-900 dark:text-white">{provider.name}</h4>
-                {provider.status === 'coming_soon' && (
-                  <span className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-200 px-2 py-1 rounded text-xs font-semibold">
-                    Coming Soon
-                  </span>
-                )}
-                {provider.status === 'available' && (
-                  <span className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-200 px-2 py-1 rounded text-xs font-semibold">
-                    Available
-                  </span>
-                )}
+                <span className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-200 px-2 py-1 rounded text-xs font-semibold">
+                  Available
+                </span>
               </div>
               <p className="text-sm text-gray-600 dark:text-gray-400">{provider.description}</p>
               <p className="text-xs text-gray-500 dark:text-gray-500 mt-2">
@@ -300,7 +303,7 @@ const VoiceSettingsTab: React.FC<{ workspaceId?: string; showToast: (msg: string
                 href={provider.setup_guide}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline mt-2 inline-block"
+                className="text-xs text-primary-600 dark:text-primary-400 hover:underline mt-2 inline-block"
               >
                 Setup Guide →
               </a>
@@ -326,10 +329,12 @@ const VoiceSettingsTab: React.FC<{ workspaceId?: string; showToast: (msg: string
             <div className="p-6 space-y-6">
               {/* Provider Selection */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label htmlFor="voiceProviderSelect" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   Voice Provider
                 </label>
                 <select
+                  id="voiceProviderSelect"
+                  name="voice_provider"
                   value={selectedProvider}
                   onChange={(e) => {
                     setSelectedProvider(e.target.value);
@@ -357,11 +362,13 @@ const VoiceSettingsTab: React.FC<{ workspaceId?: string; showToast: (msg: string
 
                   {currentProvider.required_credentials.map(field => (
                     <div key={field}>
-                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 capitalize">
+                      <label htmlFor={`voiceCredential-${field}`} className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 capitalize">
                         {field.replace(/_/g, ' ')}
                       </label>
                       {field === 'phone_numbers' ? (
                         <textarea
+                          id={`voiceCredential-${field}`}
+                          name={field}
                           value={credentials[field] || ''}
                           onChange={(e) => handleCredentialChange(field, e.target.value)}
                           placeholder="Enter phone numbers (comma-separated): +1234567890, +0987654321"
@@ -370,6 +377,8 @@ const VoiceSettingsTab: React.FC<{ workspaceId?: string; showToast: (msg: string
                         />
                       ) : (
                         <input
+                          id={`voiceCredential-${field}`}
+                          name={field}
                           type={field.includes('key') || field.includes('secret') ? 'password' : 'text'}
                           value={credentials[field] || ''}
                           onChange={(e) => handleCredentialChange(field, e.target.value)}
@@ -384,10 +393,12 @@ const VoiceSettingsTab: React.FC<{ workspaceId?: string; showToast: (msg: string
 
               {/* Greeting Message */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label htmlFor="voiceGreetingMessage" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   Greeting Message (What AI says when call starts)
                 </label>
                 <textarea
+                  id="voiceGreetingMessage"
+                  name="greeting_message"
                   value={greetingMessage}
                   onChange={(e) => setGreetingMessage(e.target.value)}
                   rows={2}
@@ -397,10 +408,12 @@ const VoiceSettingsTab: React.FC<{ workspaceId?: string; showToast: (msg: string
 
               {/* System Prompt */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label htmlFor="voiceSystemPrompt" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   System Prompt (AI behavior)
                 </label>
                 <textarea
+                  id="voiceSystemPrompt"
+                  name="system_prompt"
                   value={systemPrompt}
                   onChange={(e) => setSystemPrompt(e.target.value)}
                   rows={4}
@@ -426,7 +439,7 @@ const VoiceSettingsTab: React.FC<{ workspaceId?: string; showToast: (msg: string
                 </button>
                 <button
                   onClick={handleSave}
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg"
+                  className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg"
                 >
                   💾 Save
                 </button>
@@ -435,6 +448,18 @@ const VoiceSettingsTab: React.FC<{ workspaceId?: string; showToast: (msg: string
           </div>
         </div>
       )}
+
+      <InputPromptDialog
+        isOpen={isTestCallPromptOpen}
+        title="Start Test Call"
+        message="Enter a valid E.164 number to place a short test call."
+        inputLabel="Phone Number"
+        inputPlaceholder="+1234567890"
+        confirmLabel="Call"
+        isLoading={isStartingTestCall}
+        onConfirm={handleTestCall}
+        onClose={() => setIsTestCallPromptOpen(false)}
+      />
     </div>
   );
 };

@@ -156,7 +156,7 @@ export class LLMKeyManager {
     if (fallbackKey) {
       return {
         provider: 'google',
-        modelName: 'gemini-2.5-flash-native-audio-preview-12-2025',
+        modelName: 'gemini-2.0-flash',
         apiKey: fallbackKey,
       };
     }
@@ -336,6 +336,135 @@ export class LLMKeyManager {
     return { valid: false, error: 'Invalid OpenRouter API key' };
   }
   
+  /**
+   * Fetch available models from Google Gemini API
+   * Returns normalized models with metadata
+   */
+  static async fetchGoogleModels(apiKey: string): Promise<{
+    models: Array<{ id: string; displayName: string; recommended: boolean }>;
+    error?: string;
+    source: 'fetched' | 'fallback';
+  }> {
+    try {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`
+      );
+      
+      if (!response.ok) {
+        // Fall back to default list on invalid key or rate limit
+        if (response.status === 401) {
+          return {
+            models: [],
+            error: 'Invalid API key',
+            source: 'fallback'
+          };
+        }
+        if (response.status === 429) {
+          return {
+            models: [],
+            error: 'Rate limited',
+            source: 'fallback'
+          };
+        }
+        throw new Error(`HTTP ${response.status}`);
+      }
+      
+      const data = (await response.json()) as any;
+      const models = (data.models || [])
+        .filter((m: any) => m.name && m.displayName)
+        .map((m: any) => ({
+          id: m.name.split('/').pop() || m.name,
+          displayName: m.displayName,
+          recommended: m.name.includes('flash') || m.name.includes('2.0')
+        }))
+        .sort((a: any, b: any) => {
+          // Sort by recommended flag, then by name
+          if (a.recommended !== b.recommended) {
+            return b.recommended ? 1 : -1;
+          }
+          return a.displayName.localeCompare(b.displayName);
+        });
+      
+      return {
+        models: models.slice(0, 10), // Limit to top 10 models
+        source: 'fetched'
+      };
+    } catch (error: any) {
+      console.error('Failed to fetch Google models:', error.message);
+      return {
+        models: [],
+        error: error.message,
+        source: 'fallback'
+      };
+    }
+  }
+  
+  /**
+   * Fetch available models from OpenAI API
+   * Returns normalized chat models with metadata
+   */
+  static async fetchOpenAIModels(apiKey: string): Promise<{
+    models: Array<{ id: string; displayName: string; recommended: boolean }>;
+    error?: string;
+    source: 'fetched' | 'fallback';
+  }> {
+    try {
+      const response = await fetch('https://api.openai.com/v1/models', {
+        headers: { 'Authorization': `Bearer ${apiKey}` }
+      });
+      
+      if (!response.ok) {
+        if (response.status === 401) {
+          return {
+            models: [],
+            error: 'Invalid API key',
+            source: 'fallback'
+          };
+        }
+        if (response.status === 429) {
+          return {
+            models: [],
+            error: 'Rate limited',
+            source: 'fallback'
+          };
+        }
+        throw new Error(`HTTP ${response.status}`);
+      }
+      
+      const data = (await response.json()) as any;
+      const models = (data.data || [])
+        .filter((m: any) => {
+          // Filter for chat-capable models
+          const id = m.id || '';
+          return id.includes('gpt-4') || id.includes('gpt-3.5');
+        })
+        .map((m: any) => ({
+          id: m.id,
+          displayName: m.id.replace(/-/g, ' ').toUpperCase(),
+          recommended: m.id.includes('gpt-4o') || m.id === 'gpt-4-turbo'
+        }))
+        .sort((a: any, b: any) => {
+          // Sort by recommended flag, then by id
+          if (a.recommended !== b.recommended) {
+            return b.recommended ? 1 : -1;
+          }
+          return a.id.localeCompare(b.id);
+        });
+      
+      return {
+        models: models.slice(0, 10), // Limit to top 10 models
+        source: 'fetched'
+      };
+    } catch (error: any) {
+      console.error('Failed to fetch OpenAI models:', error.message);
+      return {
+        models: [],
+        error: error.message,
+        source: 'fallback'
+      };
+    }
+  }
+
   /**
    * Encrypt using AES-256-GCM
    */

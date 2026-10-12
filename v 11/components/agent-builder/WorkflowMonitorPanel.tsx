@@ -83,13 +83,13 @@ const WorkflowMonitorPanel: React.FC<WorkflowMonitorPanelProps> = ({ agentId, wo
             {/* Conversation list */}
             <div className="w-72 shrink-0 border-r border-gray-200 dark:border-white/5 flex flex-col bg-white dark:bg-[#0D1117]">
                 <div className="px-5 py-4 border-b border-gray-200 dark:border-white/5">
-                    <h2 className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-[0.2em]">Workflow Monitor</h2>
+                    <h2 className="text-[10px] font-black text-primary-600 dark:text-primary-400 uppercase tracking-[0.2em]">Workflow Monitor</h2>
                     <p className="text-[9px] text-gray-400 mt-0.5 uppercase tracking-widest">{conversations.length} conversations</p>
                 </div>
                 <div className="flex-1 overflow-y-auto custom-scrollbar">
                     {isLoading ? (
                         <div className="flex items-center justify-center h-32">
-                            <div className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                            <div className="w-5 h-5 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
                         </div>
                     ) : conversations.length === 0 ? (
                         <div className="flex flex-col items-center justify-center h-32 gap-1 px-4 text-center">
@@ -101,7 +101,7 @@ const WorkflowMonitorPanel: React.FC<WorkflowMonitorPanelProps> = ({ agentId, wo
                             key={c.id}
                             onClick={() => setSelectedConvId(c.id)}
                             className={`w-full text-left px-4 py-3.5 border-b border-gray-100 dark:border-white/5 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors ${
-                                selectedConvId === c.id ? 'bg-indigo-50 dark:bg-indigo-900/20 border-l-2 border-l-indigo-500' : ''
+                                selectedConvId === c.id ? 'bg-primary-50 dark:bg-primary-900/20 border-l-2 border-l-primary-500' : ''
                             }`}
                         >
                             <div className="flex items-center gap-2.5">
@@ -126,8 +126,8 @@ const WorkflowMonitorPanel: React.FC<WorkflowMonitorPanelProps> = ({ agentId, wo
                 {!selectedConvId ? (
                     <div className="flex-1 flex items-center justify-center">
                         <div className="text-center">
-                            <div className="w-16 h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-900/20 flex items-center justify-center mx-auto mb-4">
-                                <svg className="w-8 h-8 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <div className="w-16 h-16 rounded-2xl bg-primary-50 dark:bg-primary-900/20 flex items-center justify-center mx-auto mb-4">
+                                <svg className="w-8 h-8 text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                                 </svg>
                             </div>
@@ -183,7 +183,7 @@ const WorkflowMonitorPanel: React.FC<WorkflowMonitorPanelProps> = ({ agentId, wo
                                                 </span>
                                                 <span className="text-[9px] text-gray-400 font-mono">{time}</span>
                                                 {idx === 0 && (
-                                                    <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-900/20 text-[8px] text-indigo-500 font-black">
+                                                    <span className="px-1.5 py-0.5 rounded bg-primary-50 dark:bg-primary-900/20 text-[8px] text-primary-500 font-black">
                                                         START
                                                     </span>
                                                 )}

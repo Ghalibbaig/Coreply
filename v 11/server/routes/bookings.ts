@@ -110,6 +110,11 @@ const BookSchema = z.object({
   email:         optionalNullableEmail,
 });
 
+const RescheduleSchema = z.object({
+  date: z.string().transform(normalizeDate).pipe(z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD')),
+  time: z.string().transform(normalizeTime).pipe(z.string().regex(/^\d{2}:\d{2}$/, 'time must be HH:MM')),
+});
+
 // ── POST /api/bookings/book ──────────────────────────────────────────────────
 /**
  * Creates a booking in calendar_events.
@@ -235,7 +240,7 @@ router.post('/book', verifyAuth, async (req: Request, res: Response) => {
         customer_name,
         customer_phone:  normalizedPhone,
         appointment_id:  appointmentId,
-        color:           'bg-indigo-100 text-indigo-700',
+        color:           'bg-primary-100 text-primary-700',
         created_at:      new Date().toISOString(),
       }])
       .select('id')
@@ -372,6 +377,80 @@ router.post('/book', verifyAuth, async (req: Request, res: Response) => {
     });
   } catch (err: any) {
     console.error('[Bookings] /book error:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ── PATCH /api/bookings/book/:bookingId ─────────────────────────────────────
+router.patch('/book/:bookingId', verifyAuth, async (req: Request, res: Response) => {
+  const workspaceId = req.workspace_id;
+  if (!workspaceId) {
+    return res.status(400).json({ error: 'Workspace ID required' });
+  }
+
+  const parsed = RescheduleSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(422).json({ error: 'Validation failed', details: parsed.error.flatten() });
+  }
+
+  const rawBookingId = req.params.bookingId;
+  const bookingId = Array.isArray(rawBookingId) ? rawBookingId[0] : rawBookingId;
+  if (!bookingId) {
+    return res.status(422).json({ error: 'bookingId is required' });
+  }
+  const { date, time } = parsed.data;
+  const supabase = getSupabase();
+
+  try {
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(bookingId);
+    let bookingQuery = supabase
+      .from('calendar_events')
+      .select('id, appointment_id')
+      .eq('workspace_id', workspaceId)
+      .limit(1);
+
+    bookingQuery = isUuid ? bookingQuery.eq('id', bookingId) : bookingQuery.eq('appointment_id', bookingId);
+    const { data: existingBooking, error: bookingError } = await bookingQuery.maybeSingle();
+
+    if (bookingError) {
+      return res.status(500).json({ error: bookingError.message });
+    }
+    if (!existingBooking) {
+      return res.status(404).json({ error: 'Booking not found' });
+    }
+
+    const { data: conflict } = await supabase
+      .from('calendar_events')
+      .select('id')
+      .eq('workspace_id', workspaceId)
+      .eq('event_date', date)
+      .eq('event_time', time)
+      .neq('id', existingBooking.id)
+      .maybeSingle();
+
+    if (conflict) {
+      return res.status(409).json({ error: 'Time slot already booked' });
+    }
+
+    const { error: updateError } = await supabase
+      .from('calendar_events')
+      .update({
+        date,
+        time,
+        event_date: date,
+        event_time: time,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', existingBooking.id)
+      .eq('workspace_id', workspaceId);
+
+    if (updateError) {
+      return res.status(500).json({ error: updateError.message });
+    }
+
+    return res.json({ success: true, booking_id: existingBooking.id, appointment_id: existingBooking.appointment_id, date, time });
+  } catch (err: any) {
+    console.error('[Bookings] /book/:bookingId patch error:', err);
     return res.status(500).json({ error: 'Internal server error' });
   }
 });

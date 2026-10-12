@@ -1,5 +1,5 @@
 import React from 'react';
-import { type VoiceSettingsRecord } from '../../../../lib/callsApi';
+import { type VoiceDiagnosticsCheck, type VoiceSettingsRecord } from '../../../../lib/callsApi';
 
 export interface VoiceProviderOption {
   id: string;
@@ -30,6 +30,9 @@ interface CallsInfrastructureSectionProps {
   handleCredentialChange: (field: string, value: string) => void;
   handleValidate: () => Promise<void>;
   handleSave: () => Promise<void>;
+  isLoadingDiagnostics: boolean;
+  diagnosticsChecks: VoiceDiagnosticsCheck[];
+  refreshDiagnostics: () => Promise<void>;
 }
 
 export function CallsInfrastructureSection({
@@ -51,7 +54,16 @@ export function CallsInfrastructureSection({
   handleCredentialChange,
   handleValidate,
   handleSave,
+  isLoadingDiagnostics,
+  diagnosticsChecks,
+  refreshDiagnostics,
 }: CallsInfrastructureSectionProps) {
+  const statusTone = (status: VoiceDiagnosticsCheck['status']) => {
+    if (status === 'healthy') return 'bg-emerald-500';
+    if (status === 'warning') return 'bg-amber-500';
+    return 'bg-red-500';
+  };
+
   return (
     <section id="calls-section-infrastructure" className="rounded-[28px] border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-6 md:p-7 space-y-6">
       <div>
@@ -159,10 +171,42 @@ export function CallsInfrastructureSection({
         <button
           onClick={() => void handleSave()}
           disabled={isSaving || !currentProvider || currentProvider.status !== 'available'}
-          className="px-4 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold disabled:bg-gray-300 disabled:text-gray-500 dark:disabled:bg-gray-700"
+          className="px-4 py-3.5 rounded-2xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold disabled:bg-gray-300 disabled:text-gray-500 dark:disabled:bg-gray-700"
         >
           {isSaving ? 'Saving...' : 'Save calls settings'}
         </button>
+        <button
+          onClick={() => void refreshDiagnostics()}
+          disabled={isLoadingDiagnostics}
+          className="px-4 py-3.5 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-transparent text-gray-900 dark:text-white text-sm font-semibold disabled:opacity-50"
+        >
+          {isLoadingDiagnostics ? 'Refreshing diagnostics...' : 'Refresh diagnostics'}
+        </button>
+      </div>
+
+      <div className="rounded-2xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-[#0f172a] p-4 space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <h4 className="text-sm font-extrabold text-gray-900 dark:text-white">Runtime Diagnostics</h4>
+          <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">Provider health, environment, and server reachability</span>
+        </div>
+
+        {diagnosticsChecks.length === 0 ? (
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            {isLoadingDiagnostics ? 'Collecting diagnostics...' : 'No diagnostics available yet.'}
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {diagnosticsChecks.map((check) => (
+              <div key={check.id} className="rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#111827] p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-gray-900 dark:text-white">{check.label}</p>
+                  <span className={`inline-flex h-2.5 w-2.5 rounded-full ${statusTone(check.status)}`} />
+                </div>
+                <p className="mt-1 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">{check.message}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

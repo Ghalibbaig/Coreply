@@ -95,7 +95,7 @@ export function CallsCampaignsSection({
           <button
             onClick={() => void createCampaign()}
             disabled={isCreatingCampaign}
-            className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:bg-gray-300 disabled:text-gray-500 dark:disabled:bg-gray-700"
+            className="px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold disabled:bg-gray-300 disabled:text-gray-500 dark:disabled:bg-gray-700"
           >
             {isCreatingCampaign ? 'Creating...' : 'Create campaign'}
           </button>
@@ -150,7 +150,7 @@ export function CallsCampaignsSection({
                     <button
                       onClick={() => void callNextLead(campaign.id)}
                       disabled={isCallAction || !campaign.assigned_agent_id}
-                      className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:bg-gray-300 disabled:text-gray-500 dark:disabled:bg-gray-700"
+                      className="px-3 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold disabled:bg-gray-300 disabled:text-gray-500 dark:disabled:bg-gray-700"
                     >
                       {isCallAction ? 'Dialing...' : 'Call next lead'}
                     </button>

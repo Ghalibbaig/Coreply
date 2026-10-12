@@ -164,7 +164,7 @@ const WidgetChatPreview: React.FC<{
 
       {/* ── Voice Active Indicator ── */}
       {isVoiceActive && (
-        <div className="bg-gradient-to-r from-indigo-500 to-purple-600 px-4 py-2 flex items-center justify-center gap-2">
+        <div className="bg-gradient-to-r from-primary-500 to-purple-600 px-4 py-2 flex items-center justify-center gap-2">
           <div className="flex gap-0.5 items-center">
             {[...Array(5)].map((_, i) => (
               <div key={i} className={`w-1 bg-white/80 rounded-full ${isVoiceListening ? 'animate-pulse' : ''}`}
@@ -179,9 +179,9 @@ const WidgetChatPreview: React.FC<{
 
       {/* ── Feedback/Teach Panel (slides in) ── */}
       {showFeedbackPanel && (
-        <div className="shrink-0 border-b border-gray-200 dark:border-white/10 bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 p-4 animate-in slide-in-from-top-4 duration-300">
+        <div className="shrink-0 border-b border-gray-200 dark:border-white/10 bg-gradient-to-br from-primary-50 to-purple-50 dark:from-primary-900/20 dark:to-purple-900/20 p-4 animate-in slide-in-from-top-4 duration-300">
           <div className="flex items-center justify-between mb-3">
-            <p className="text-xs font-black text-indigo-700 dark:text-indigo-300 uppercase tracking-widest flex items-center gap-2">
+            <p className="text-xs font-black text-primary-700 dark:text-primary-300 uppercase tracking-widest flex items-center gap-2">
               <span>🧠</span> Teach Your Agent
             </p>
             <button onClick={onCloseFeedback} className="p-1 hover:bg-black/10 rounded-full transition-colors" aria-label="Close teach panel">
@@ -193,13 +193,13 @@ const WidgetChatPreview: React.FC<{
             onChange={e => onFeedbackChange(e.target.value)}
             placeholder="e.g., 'Always greet in Arabic first' or 'Our refund policy is 30 days'"
             rows={2}
-            className="w-full bg-white dark:bg-black/20 border border-indigo-200 dark:border-indigo-800 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30 resize-none"
+            className="w-full bg-white dark:bg-black/20 border border-primary-200 dark:border-primary-800 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-primary-500/30 resize-none"
             aria-label="Training feedback"
           />
           <button
             onClick={onApplyFeedback}
             disabled={!feedbackValue.trim() || isApplyingFeedback}
-            className="mt-2 w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-black uppercase tracking-widest rounded-xl transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+            className="mt-2 w-full py-2 bg-primary-600 hover:bg-primary-700 text-white text-[10px] font-black uppercase tracking-widest rounded-xl transition-all disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {isApplyingFeedback ? (
               <><div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" /> Applying...</>
@@ -234,7 +234,7 @@ const WidgetChatPreview: React.FC<{
                 <button
                   key={q}
                   onClick={() => { onInputChange(q); }}
-                  className="px-3 py-1.5 bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-full text-[10px] font-bold text-gray-600 dark:text-gray-300 hover:border-indigo-300 hover:text-indigo-600 transition-colors"
+                  className="px-3 py-1.5 bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-full text-[10px] font-bold text-gray-600 dark:text-gray-300 hover:border-primary-300 hover:text-primary-600 transition-colors"
                 >
                   {q}
                 </button>
@@ -259,7 +259,7 @@ const WidgetChatPreview: React.FC<{
                     <img src={config.avatarUrl} alt="" className="w-6 h-6 rounded-full object-cover shrink-0 mb-1" />
                     <div className="bg-gray-100 dark:bg-white/5 text-gray-800 dark:text-gray-200 px-4 py-2.5 rounded-2xl rounded-bl-md text-[13px] leading-relaxed">
                       {msg.type === 'system' ? (
-                        <p className="text-indigo-600 dark:text-indigo-400 font-bold text-xs">{msg.content}</p>
+                        <p className="text-primary-600 dark:text-primary-400 font-bold text-xs">{msg.content}</p>
                       ) : msg.content}
                     </div>
                   </div>
@@ -301,7 +301,7 @@ const WidgetChatPreview: React.FC<{
             className={`p-2.5 rounded-full transition-all ${
               isVoiceActive
                 ? 'bg-red-500 text-white shadow-lg shadow-red-500/30'
-                : 'bg-gray-100 dark:bg-white/5 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/20'
+                : 'bg-gray-100 dark:bg-white/5 text-gray-500 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/20'
             }`}
             aria-label={isVoiceActive ? 'Stop voice input' : 'Start voice input'}
             title={isVoiceActive ? 'Stop voice' : 'Use voice'}
@@ -316,7 +316,7 @@ const WidgetChatPreview: React.FC<{
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !isResponding) { e.preventDefault(); onSend(); } }}
               disabled={isResponding || isVoiceActive}
               placeholder={isVoiceActive ? 'Voice mode active...' : 'Type a message...'}
-              className="w-full bg-gray-100 dark:bg-white/5 rounded-full px-4 py-2.5 text-[13px] outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-50 text-gray-900 dark:text-white placeholder:text-gray-400"
+              className="w-full bg-gray-100 dark:bg-white/5 rounded-full px-4 py-2.5 text-[13px] outline-none focus:ring-2 focus:ring-primary-500/20 disabled:opacity-50 text-gray-900 dark:text-white placeholder:text-gray-400"
               aria-label="Chat input"
             />
           </div>
@@ -1003,7 +1003,7 @@ Return the improved system prompt:`,
             className={`font-black py-3 px-8 rounded-2xl text-[10px] uppercase tracking-[0.2em] transition-all transform active:scale-95 shadow-xl ${
               saveStatus === 'saved'
                 ? 'bg-green-600 text-white'
-                : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-indigo-500/20'
+                : 'bg-primary-600 hover:bg-primary-500 text-white shadow-primary-500/20'
             } disabled:bg-gray-400`}
             aria-label="Save training data"
           >
@@ -1017,7 +1017,7 @@ Return the improved system prompt:`,
         {scrapeProgress && (
           <div className="mb-6 bg-white dark:bg-luxury-900 border border-gray-200 dark:border-white/5 rounded-2xl p-4 shadow-lg animate-in fade-in duration-300">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest">
+              <p className="text-[10px] font-black text-primary-600 dark:text-primary-400 uppercase tracking-widest">
                 Importing pages...
               </p>
               <span className="text-[10px] font-bold text-gray-500">
@@ -1026,7 +1026,7 @@ Return the improved system prompt:`,
             </div>
             <div className="w-full bg-gray-200 dark:bg-gray-800 rounded-full h-2 overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full transition-all duration-500"
+                className="h-full bg-gradient-to-r from-primary-500 to-purple-500 rounded-full transition-all duration-500"
                 style={{ width: `${((scrapeProgress.completed + scrapeProgress.failed) / scrapeProgress.total) * 100}%` }}
               />
             </div>
@@ -1052,7 +1052,7 @@ Return the improved system prompt:`,
                 aria-controls={`panel-${tab.id}`}
                 className={`flex items-center gap-2 px-6 py-3 rounded-[24px] font-black text-[10px] uppercase tracking-widest transition-all whitespace-nowrap ${
                   activeTab === tab.id
-                    ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/30'
+                    ? 'bg-primary-600 text-white shadow-lg shadow-primary-500/30'
                     : 'text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-white/5'
                 }`}
               >
@@ -1089,7 +1089,7 @@ Return the improved system prompt:`,
                     onClick={() => setInputType(type)}
                     className={`flex-1 py-2.5 text-[10px] font-black uppercase tracking-widest rounded-2xl border transition-all ${
                       inputType === type
-                        ? 'bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-500/20'
+                        ? 'bg-primary-600 border-primary-600 text-white shadow-lg shadow-primary-500/20'
                         : 'bg-gray-50 dark:bg-white/[0.02] border-gray-200 dark:border-white/10 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
                     }`}
                     aria-pressed={inputType === type}
@@ -1108,21 +1108,21 @@ Return the improved system prompt:`,
                         type="url"
                         value={url}
                         onChange={e => setUrl(e.target.value)}
-                        className="flex-grow p-2.5 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-black/20 text-sm outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 dark:text-white"
+                        className="flex-grow p-2.5 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-black/20 text-sm outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 text-gray-900 dark:text-white"
                         placeholder="https://example.com"
                         aria-label="Website URL"
                       />
-                      <button onClick={handleAddUrl} disabled={!url || isScanning} className="bg-indigo-600 text-white px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-indigo-500 disabled:opacity-50 shadow-lg shadow-indigo-500/20 transition-all">
+                      <button onClick={handleAddUrl} disabled={!url || isScanning} className="bg-primary-600 text-white px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-primary-500 disabled:opacity-50 shadow-lg shadow-primary-500/20 transition-all">
                         Add
                       </button>
                     </div>
                     <button
                       onClick={handleScanUrl}
                       disabled={!url || isScanning}
-                      className="w-full border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/20 px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-indigo-100 dark:hover:bg-indigo-900/40 disabled:opacity-50 flex items-center justify-center gap-2 transition-all"
+                      className="w-full border border-primary-200 dark:border-primary-800 text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/20 px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-primary-100 dark:hover:bg-primary-900/40 disabled:opacity-50 flex items-center justify-center gap-2 transition-all"
                       aria-label="Scan website for internal links"
                     >
-                      {isScanning ? <div className="w-4 h-4 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" /> : <SearchIcon className="w-4 h-4" />}
+                      {isScanning ? <div className="w-4 h-4 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" /> : <SearchIcon className="w-4 h-4" />}
                       {isScanning ? 'Scanning...' : 'Scan Website for Links'}
                     </button>
                   </div>
@@ -1133,7 +1133,7 @@ Return the improved system prompt:`,
                       type="text"
                       value={textSnippetTitle}
                       onChange={e => setTextSnippetTitle(e.target.value)}
-                      className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-black/20 text-sm outline-none focus:ring-2 focus:ring-indigo-500/20 text-gray-900 dark:text-white"
+                      className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-black/20 text-sm outline-none focus:ring-2 focus:ring-primary-500/20 text-gray-900 dark:text-white"
                       placeholder="Title (e.g. Refund Policy)"
                       aria-label="Snippet title"
                     />
@@ -1141,18 +1141,18 @@ Return the improved system prompt:`,
                       value={textSnippetContent}
                       onChange={e => setTextSnippetContent(e.target.value)}
                       rows={3}
-                      className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-black/20 text-sm outline-none focus:ring-2 focus:ring-indigo-500/20 resize-none text-gray-900 dark:text-white"
+                      className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-black/20 text-sm outline-none focus:ring-2 focus:ring-primary-500/20 resize-none text-gray-900 dark:text-white"
                       placeholder="Paste text here..."
                       aria-label="Snippet content"
                     />
-                    <button onClick={handleAddTextSnippet} disabled={!textSnippetContent} className="w-full bg-indigo-600 text-white px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-indigo-500 disabled:opacity-50 shadow-lg shadow-indigo-500/20 transition-all">
+                    <button onClick={handleAddTextSnippet} disabled={!textSnippetContent} className="w-full bg-primary-600 text-white px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-primary-500 disabled:opacity-50 shadow-lg shadow-primary-500/20 transition-all">
                       Save Snippet
                     </button>
                   </div>
                 )}
                 {inputType === 'file' && (
                   <div className="text-center">
-                    <label className="cursor-pointer bg-white dark:bg-black/20 border-2 border-dashed border-gray-300 dark:border-white/10 px-6 py-6 rounded-2xl text-sm font-bold text-gray-500 hover:border-indigo-500 hover:text-indigo-500 transition-all block">
+                    <label className="cursor-pointer bg-white dark:bg-black/20 border-2 border-dashed border-gray-300 dark:border-white/10 px-6 py-6 rounded-2xl text-sm font-bold text-gray-500 hover:border-primary-500 hover:text-primary-500 transition-all block">
                       📁 Choose File (.txt, .md, .csv)
                       <input type="file" hidden accept=".txt,.md,.csv,.json" onChange={handleFileUpload} aria-label="Upload knowledge file" />
                     </label>
@@ -1181,7 +1181,7 @@ Return the improved system prompt:`,
                   <div
                     key={source.id}
                     role="listitem"
-                    className="flex items-center p-3 bg-white dark:bg-white/[0.02] border border-gray-200 dark:border-white/5 rounded-2xl group hover:border-indigo-300 dark:hover:border-indigo-800 transition-colors cursor-pointer"
+                    className="flex items-center p-3 bg-white dark:bg-white/[0.02] border border-gray-200 dark:border-white/5 rounded-2xl group hover:border-primary-300 dark:hover:border-primary-800 transition-colors cursor-pointer"
                     onClick={() => openSourceViewer(source)}
                     tabIndex={0}
                     onKeyDown={e => { if (e.key === 'Enter') openSourceViewer(source); }}
@@ -1189,7 +1189,7 @@ Return the improved system prompt:`,
                   >
                     {source.type === 'url' ? <GlobeIcon className="w-4 h-4 text-blue-500 shrink-0" /> : source.type === 'text' ? <NoteIcon className="w-4 h-4 text-purple-500 shrink-0" /> : <FileIcon className="w-4 h-4 text-orange-500 shrink-0" />}
                     <span className="ml-3 text-xs font-bold text-gray-700 dark:text-gray-200 truncate flex-grow">{source.name}</span>
-                    {source.status === 'loading' && <span className="w-3 h-3 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin shrink-0" aria-label="Loading" />}
+                    {source.status === 'loading' && <span className="w-3 h-3 border-2 border-primary-400 border-t-transparent rounded-full animate-spin shrink-0" aria-label="Loading" />}
                     {source.status === 'ready' && <CheckCircleIcon className="w-4 h-4 text-green-500 shrink-0" />}
                     {source.status === 'error' && <AlertTriangleIcon className="w-4 h-4 text-red-500 shrink-0" />}
                     <button
@@ -1213,7 +1213,7 @@ Return the improved system prompt:`,
                   type="text"
                   value={faqQuestion}
                   onChange={e => setFaqQuestion(e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-black/20 text-sm outline-none focus:ring-2 focus:ring-indigo-500/20 text-gray-900 dark:text-white"
+                  className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-black/20 text-sm outline-none focus:ring-2 focus:ring-primary-500/20 text-gray-900 dark:text-white"
                   placeholder="User question (e.g., What's your refund policy?)"
                   aria-label="FAQ question"
                 />
@@ -1221,11 +1221,11 @@ Return the improved system prompt:`,
                   value={faqAnswer}
                   onChange={e => setFaqAnswer(e.target.value)}
                   rows={2}
-                  className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-black/20 text-sm outline-none focus:ring-2 focus:ring-indigo-500/20 resize-none text-gray-900 dark:text-white"
+                  className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-black/20 text-sm outline-none focus:ring-2 focus:ring-primary-500/20 resize-none text-gray-900 dark:text-white"
                   placeholder="Bot answer (strict response)"
                   aria-label="FAQ answer"
                 />
-                <button onClick={handleAddFAQ} disabled={!faqQuestion || !faqAnswer} className="w-full bg-indigo-600 text-white px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-indigo-500 disabled:opacity-50 shadow-lg shadow-indigo-500/20 transition-all">
+                <button onClick={handleAddFAQ} disabled={!faqQuestion || !faqAnswer} className="w-full bg-primary-600 text-white px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-primary-500 disabled:opacity-50 shadow-lg shadow-primary-500/20 transition-all">
                   Add Q&A Pair
                 </button>
               </div>
@@ -1241,8 +1241,8 @@ Return the improved system prompt:`,
                   </div>
                 )}
                 {(config.faqs || []).map(faq => (
-                  <div key={faq.id} role="listitem" className="p-4 bg-white dark:bg-white/[0.02] border border-gray-200 dark:border-white/5 rounded-2xl relative group hover:border-indigo-300 dark:hover:border-indigo-800 transition-colors">
-                    <p className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest mb-1">Q: {faq.question}</p>
+                  <div key={faq.id} role="listitem" className="p-4 bg-white dark:bg-white/[0.02] border border-gray-200 dark:border-white/5 rounded-2xl relative group hover:border-primary-300 dark:hover:border-primary-800 transition-colors">
+                    <p className="text-[10px] font-black text-primary-600 dark:text-primary-400 uppercase tracking-widest mb-1">Q: {faq.question}</p>
                     <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">A: {faq.answer}</p>
                     <button
                       onClick={() => handleDeleteFAQ(faq.id)}
@@ -1266,13 +1266,13 @@ Return the improved system prompt:`,
             <div className="bg-white dark:bg-luxury-900 border border-gray-100 dark:border-white/5 rounded-[32px] p-6 sm:p-8 shadow-xl space-y-6">
               <div className="flex justify-between items-center">
                 <h3 className="text-xs font-black text-gray-900 dark:text-white uppercase tracking-[0.2em] flex items-center gap-3">
-                  <div className="w-2 h-2 rounded-full bg-indigo-500 shadow-glow" />
+                  <div className="w-2 h-2 rounded-full bg-primary-500 shadow-glow" />
                   System Instructions
                 </h3>
                 <button
                   onClick={handleEnhancePrompt}
                   disabled={isEnhancing || !config.systemPrompt}
-                  className="text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5 text-indigo-600 hover:text-indigo-500 dark:text-indigo-400 disabled:opacity-50 transition-colors"
+                  className="text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5 text-primary-600 hover:text-primary-500 dark:text-primary-400 disabled:opacity-50 transition-colors"
                   aria-label="Enhance prompt with AI"
                 >
                   {isEnhancing ? <span className="animate-spin">✨</span> : '✨'} Enhance with AI
@@ -1284,10 +1284,10 @@ Return the improved system prompt:`,
                 value={config.systemPrompt}
                 onChange={handleInputChange}
                 rows={12}
-                className={`w-full bg-gray-50 dark:bg-black/20 border-2 rounded-2xl p-5 text-sm leading-relaxed focus:ring-2 focus:ring-offset-0 focus:border-indigo-500 transition outline-none text-gray-900 dark:text-white ${
+                className={`w-full bg-gray-50 dark:bg-black/20 border-2 rounded-2xl p-5 text-sm leading-relaxed focus:ring-2 focus:ring-offset-0 focus:border-primary-500 transition outline-none text-gray-900 dark:text-white ${
                   validationErrors.systemPrompt && showValidation
                     ? 'border-red-500 focus:ring-red-500/20'
-                    : 'border-gray-200 dark:border-white/10 focus:ring-indigo-500/20'
+                    : 'border-gray-200 dark:border-white/10 focus:ring-primary-500/20'
                 }`}
                 placeholder="You are Sophie, a friendly AI assistant..."
                 aria-label="System prompt"
@@ -1317,7 +1317,7 @@ Return the improved system prompt:`,
                   name="voice"
                   value={config.voice}
                   onChange={handleInputChange}
-                  className="flex-grow bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-2xl p-3 text-sm focus:ring-2 focus:ring-indigo-500/20 outline-none text-gray-900 dark:text-white"
+                  className="flex-grow bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-2xl p-3 text-sm focus:ring-2 focus:ring-primary-500/20 outline-none text-gray-900 dark:text-white"
                   aria-label="Voice selection"
                 >
                   {Object.values(PrebuiltVoiceName).map(voice => (
@@ -1330,7 +1330,7 @@ Return the improved system prompt:`,
                   className="bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 px-5 py-3 rounded-2xl hover:bg-gray-50 dark:hover:bg-white/10 transition flex items-center gap-2 text-xs font-black uppercase tracking-widest text-gray-700 dark:text-gray-300 disabled:opacity-50"
                   aria-label="Preview voice"
                 >
-                  {isPlayingVoice ? <div className="w-4 h-4 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" /> : <SpeakerIcon className="w-4 h-4" />}
+                  {isPlayingVoice ? <div className="w-4 h-4 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" /> : <SpeakerIcon className="w-4 h-4" />}
                   {isPlayingVoice ? 'Playing...' : 'Preview'}
                 </button>
               </div>
@@ -1383,7 +1383,7 @@ Return the improved system prompt:`,
                 <h4 className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] mb-4">Training Session</h4>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="bg-gray-50 dark:bg-white/[0.02] rounded-2xl p-4 text-center border border-gray-200 dark:border-white/5">
-                    <p className="text-2xl font-black text-indigo-600">{liveMessages.filter(m => m.role === 'user').length}</p>
+                    <p className="text-2xl font-black text-primary-600">{liveMessages.filter(m => m.role === 'user').length}</p>
                     <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mt-1">Questions</p>
                   </div>
                   <div className="bg-gray-50 dark:bg-white/[0.02] rounded-2xl p-4 text-center border border-gray-200 dark:border-white/5">
@@ -1399,9 +1399,9 @@ Return the improved system prompt:`,
                 <div className="space-y-2">
                   <button
                     onClick={() => setShowFeedbackPanel(true)}
-                    className="w-full text-left px-4 py-3 bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 border border-indigo-200 dark:border-indigo-800/40 rounded-2xl hover:from-indigo-100 hover:to-purple-100 dark:hover:from-indigo-900/30 dark:hover:to-purple-900/30 transition-all group"
+                    className="w-full text-left px-4 py-3 bg-gradient-to-r from-primary-50 to-purple-50 dark:from-primary-900/20 dark:to-purple-900/20 border border-primary-200 dark:border-primary-800/40 rounded-2xl hover:from-primary-100 hover:to-purple-100 dark:hover:from-primary-900/30 dark:hover:to-purple-900/30 transition-all group"
                   >
-                    <p className="text-xs font-black text-indigo-700 dark:text-indigo-300 flex items-center gap-2">
+                    <p className="text-xs font-black text-primary-700 dark:text-primary-300 flex items-center gap-2">
                       <span>🧠</span> Teach Agent
                     </p>
                     <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">Add knowledge through conversation feedback</p>
@@ -1434,8 +1434,8 @@ Return the improved system prompt:`,
               </div>
 
               {/* How Training Works */}
-              <div className="bg-gradient-to-br from-indigo-600/10 to-purple-600/5 border border-indigo-500/20 rounded-[32px] p-6">
-                <h4 className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-[0.2em] mb-3">How Live Training Works</h4>
+              <div className="bg-gradient-to-br from-primary-600/10 to-purple-600/5 border border-primary-500/20 rounded-[32px] p-6">
+                <h4 className="text-[10px] font-black text-primary-600 dark:text-primary-400 uppercase tracking-[0.2em] mb-3">How Live Training Works</h4>
                 <ol className="space-y-2.5">
                   {[
                     'Chat with your agent using text or voice',
@@ -1445,7 +1445,7 @@ Return the improved system prompt:`,
                     'Hit "Save Training" to persist changes',
                   ].map((step, i) => (
                     <li key={i} className="flex items-start gap-3">
-                      <span className="w-5 h-5 rounded-full bg-indigo-600 text-white text-[9px] font-black flex items-center justify-center shrink-0 mt-0.5">{i + 1}</span>
+                      <span className="w-5 h-5 rounded-full bg-primary-600 text-white text-[9px] font-black flex items-center justify-center shrink-0 mt-0.5">{i + 1}</span>
                       <p className="text-[11px] text-gray-600 dark:text-gray-300 leading-relaxed">{step}</p>
                     </li>
                   ))}
@@ -1469,7 +1469,7 @@ Return the improved system prompt:`,
               <button onClick={() => setShowScanResults(false)} aria-label="Close scan results"><CloseIcon className="w-5 h-5 text-gray-500 hover:text-gray-700 transition-colors" /></button>
             </div>
             <div className="px-5 py-2 border-b border-gray-100 dark:border-white/5 bg-gray-50 dark:bg-white/[0.02] flex gap-3">
-              <button onClick={() => setSelectedLinks(new Set(scannedLinks))} className="text-[10px] text-indigo-600 font-black uppercase tracking-widest px-2 py-1 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-lg transition-colors">Select All</button>
+              <button onClick={() => setSelectedLinks(new Set(scannedLinks))} className="text-[10px] text-primary-600 font-black uppercase tracking-widest px-2 py-1 hover:bg-primary-50 dark:hover:bg-primary-900/30 rounded-lg transition-colors">Select All</button>
               <button onClick={() => setSelectedLinks(new Set())} className="text-[10px] text-gray-500 font-black uppercase tracking-widest px-2 py-1 hover:bg-gray-200 dark:hover:bg-white/5 rounded-lg transition-colors">Deselect All</button>
             </div>
             <div className="flex-grow p-4 overflow-y-auto custom-scrollbar">
@@ -1483,7 +1483,7 @@ Return the improved system prompt:`,
                       if (e.target.checked) newSet.add(link); else newSet.delete(link);
                       setSelectedLinks(newSet);
                     }}
-                    className="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500"
+                    className="w-4 h-4 text-primary-600 rounded focus:ring-primary-500"
                   />
                   <span className="text-xs text-gray-700 dark:text-gray-300 truncate">{link}</span>
                 </label>
@@ -1493,7 +1493,7 @@ Return the improved system prompt:`,
               <span className="text-[10px] font-bold text-gray-500">{selectedLinks.size} pages selected</span>
               <div className="flex gap-3">
                 <button onClick={() => setShowScanResults(false)} className="px-5 py-2.5 text-[10px] font-black uppercase tracking-widest text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5 rounded-xl transition-colors">Cancel</button>
-                <button onClick={handleImportSelectedLinks} disabled={selectedLinks.size === 0} className="px-6 py-2.5 text-[10px] font-black uppercase tracking-widest bg-indigo-600 text-white hover:bg-indigo-500 rounded-xl shadow-lg shadow-indigo-500/20 transition-all disabled:opacity-50">Import Selected</button>
+                <button onClick={handleImportSelectedLinks} disabled={selectedLinks.size === 0} className="px-6 py-2.5 text-[10px] font-black uppercase tracking-widest bg-primary-600 text-white hover:bg-primary-500 rounded-xl shadow-lg shadow-primary-500/20 transition-all disabled:opacity-50">Import Selected</button>
               </div>
             </div>
           </div>
@@ -1515,13 +1515,13 @@ Return the improved system prompt:`,
               <textarea
                 value={editedContent}
                 onChange={e => setEditedContent(e.target.value)}
-                className="flex-grow w-full p-4 bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-2xl text-sm font-mono resize-none focus:ring-2 focus:ring-indigo-500/20 outline-none text-gray-900 dark:text-white"
+                className="flex-grow w-full p-4 bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-2xl text-sm font-mono resize-none focus:ring-2 focus:ring-primary-500/20 outline-none text-gray-900 dark:text-white"
                 aria-label="Editable content"
               />
             </div>
             <div className="p-5 border-t border-gray-100 dark:border-white/5 flex justify-end gap-3">
               <button onClick={() => setViewingSource(null)} className="px-5 py-2.5 text-[10px] font-black uppercase tracking-widest text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5 rounded-xl transition-colors">Cancel</button>
-              <button onClick={saveSourceContent} className="px-6 py-2.5 text-[10px] font-black uppercase tracking-widest bg-indigo-600 text-white hover:bg-indigo-500 rounded-xl shadow-lg shadow-indigo-500/20 transition-all">Save Content</button>
+              <button onClick={saveSourceContent} className="px-6 py-2.5 text-[10px] font-black uppercase tracking-widest bg-primary-600 text-white hover:bg-primary-500 rounded-xl shadow-lg shadow-primary-500/20 transition-all">Save Content</button>
             </div>
           </div>
         </div>

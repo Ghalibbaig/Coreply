@@ -14,10 +14,10 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary:   'bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white shadow-lg shadow-indigo-500/25 disabled:bg-indigo-800/50',
-  secondary: 'bg-white/10 hover:bg-white/15 active:bg-white/5 text-white border border-white/10 disabled:opacity-40',
-  outline:   'bg-transparent border border-indigo-500/50 hover:border-indigo-400 hover:bg-indigo-500/10 text-indigo-400 disabled:opacity-40',
-  ghost:     'bg-transparent hover:bg-white/5 active:bg-white/10 text-gray-300 hover:text-white disabled:opacity-40',
+  primary:   'bg-primary-500 hover:bg-primary-600 active:bg-primary-700 text-white shadow-lg shadow-primary-500/25 disabled:bg-primary-800/50',
+  secondary: 'bg-neutral-100 hover:bg-neutral-200 active:bg-neutral-300 text-neutral-900 dark:bg-neutral-700 dark:hover:bg-neutral-600 dark:text-white disabled:opacity-40',
+  outline:   'bg-transparent border border-primary-500/50 hover:border-primary-400 hover:bg-primary-500/10 text-primary-500 dark:text-primary-400 disabled:opacity-40',
+  ghost:     'bg-transparent hover:bg-neutral-100 dark:hover:bg-white/5 active:bg-neutral-200 dark:active:bg-white/10 text-neutral-600 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white disabled:opacity-40',
   danger:    'bg-red-600 hover:bg-red-500 active:bg-red-700 text-white shadow-lg shadow-red-500/25 disabled:opacity-50',
   success:   'bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white shadow-lg shadow-emerald-500/25 disabled:opacity-50',
 };
@@ -50,7 +50,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
       disabled={isDisabled}
       className={[
         'inline-flex items-center justify-center transition-all duration-200',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:ring-offset-1',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/60 focus-visible:ring-offset-1',
         'select-none active:scale-[0.97] cursor-pointer',
         'disabled:cursor-not-allowed',
         variantClasses[variant],

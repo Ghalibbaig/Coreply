@@ -21,12 +21,31 @@
  *                      { type: "end" }
  */
 
-import 'dotenv/config';
 import { createServer, IncomingMessage } from 'http';
 import { RawData, WebSocketServer, WebSocket } from 'ws';
 import { Blob, GoogleGenAI, Modality, Session } from '@google/genai';
 import { randomUUID } from 'crypto';
 import { createClient } from '@supabase/supabase-js';
+import dotenv from 'dotenv';
+import { existsSync } from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+for (const candidate of [
+  path.join(__dirname, '.env.local'),
+  path.join(__dirname, '.env'),
+  path.join(__dirname, '..', '.env.local'),
+  path.join(__dirname, '..', '.env'),
+  path.join(__dirname, '..', 'server', '.env.local'),
+  path.join(__dirname, '..', 'server', '.env'),
+]) {
+  if (existsSync(candidate)) {
+    dotenv.config({ path: candidate, override: false });
+  }
+}
 
 // ─── Configuration ───────────────────────────────────────────────────────────
 
@@ -65,7 +84,16 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_LIVE_MODEL = resolveGeminiLiveModel(process.env.GEMINI_LIVE_MODEL);
 const DEFAULT_VOICE = process.env.DEFAULT_VOICE || 'Kore';
 const SYSTEM_INSTRUCTION = process.env.SYSTEM_INSTRUCTION || 'You are a helpful voice assistant. Keep responses concise and conversational.';
-const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+const DEFAULT_ALLOWED_ORIGINS = [
+  'http://localhost:5173',
+  'http://localhost:3000',
+  'https://coreply.my',
+  'https://app.coreply.com',
+];
+const ALLOWED_ORIGINS = Array.from(new Set([
+  ...DEFAULT_ALLOWED_ORIGINS,
+  ...(process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean),
+]));
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
 const MAX_RETRIES = 3;
@@ -92,6 +120,8 @@ const ai = new GoogleGenAI({
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
 
+console.log(`[Voice] Allowed websocket origins: ${ALLOWED_ORIGINS.join(', ')}`);
+
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 interface VoiceSession {
@@ -114,6 +144,10 @@ interface VoiceSession {
   audioChunksReceived: number;
   audioChunksSentToGemini: number;
   pendingAudioChunks: string[];
+  hasSentInitialGreeting: boolean;
+  interruptedSentThisTurn: boolean;
+  pendingGracefulClose: boolean;
+  gracefulCloseTimer: NodeJS.Timeout | null;
 }
 
 type ClientAuth =
@@ -177,6 +211,10 @@ function createSession(ws: WebSocket): VoiceSession {
     audioChunksReceived: 0,
     audioChunksSentToGemini: 0,
     pendingAudioChunks: [],
+    hasSentInitialGreeting: false,
+    interruptedSentThisTurn: false,
+    pendingGracefulClose: false,
+    gracefulCloseTimer: null,
   };
   sessions.set(session.id, session);
   return session;
@@ -193,6 +231,10 @@ function destroySession(sessionId: string): void {
   // Log audio stats before destroying
   console.log(`[${sessionId.slice(0, 8)}] Audio stats: ${session.audioChunksReceived} received, ${session.audioChunksSentToGemini} sent to Gemini`);
   session.pendingAudioChunks = [];
+  if (session.gracefulCloseTimer) {
+    clearTimeout(session.gracefulCloseTimer);
+    session.gracefulCloseTimer = null;
+  }
 
   // Close the Gemini Live session
   if (session.geminiSession) {
@@ -215,6 +257,10 @@ function sendToClient(ws: WebSocket, msg: ServerMessage): void {
   if (ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify(msg));
   }
+}
+
+function formatAllowedOrigins(): string {
+  return ALLOWED_ORIGINS.length > 0 ? ALLOWED_ORIGINS.join(', ') : '(all origins allowed)';
 }
 
 /** Validate WebSocket upgrade origin against allowlist */
@@ -349,6 +395,7 @@ async function connectToGeminiLive(session: VoiceSession): Promise<void> {
 
               console.log(`[${session.id.slice(0, 8)}] Gemini Live setup complete`, message.setupComplete.sessionId || '');
               session.isActive = true;
+              session.interruptedSentThisTurn = false;
 
               if (session.pendingAudioChunks.length > 0) {
                 console.log(`[${session.id.slice(0, 8)}] Flushing ${session.pendingAudioChunks.length} buffered audio chunks`);
@@ -359,6 +406,18 @@ async function connectToGeminiLive(session: VoiceSession): Promise<void> {
               }
 
               sendToClient(session.ws, { type: 'setup_complete', sessionId: message.setupComplete.sessionId || session.id });
+
+              // Trigger assistant-first greeting once per session.
+              if (!session.hasSentInitialGreeting && session.geminiSession) {
+                session.hasSentInitialGreeting = true;
+                try {
+                  session.geminiSession.sendRealtimeInput({
+                    text: 'Start this call now. Greet the caller first, introduce yourself as Support Specialist, thank them for calling, then ask how you can help today.',
+                  });
+                } catch (err: any) {
+                  console.warn(`[${session.id.slice(0, 8)}] Failed to send proactive greeting prompt:`, err?.message || err);
+                }
+              }
               return;
             }
 
@@ -369,11 +428,15 @@ async function connectToGeminiLive(session: VoiceSession): Promise<void> {
             if (serverContent) {
               // Check if model was interrupted (turn_complete while generating)
               if (serverContent.interrupted) {
-                sendToClient(session.ws, { type: 'interrupted' });
+                if (!session.interruptedSentThisTurn) {
+                  session.interruptedSentThisTurn = true;
+                  sendToClient(session.ws, { type: 'interrupted' });
+                }
                 return;
               }
 
               if (serverContent.inputTranscription?.text) {
+                session.interruptedSentThisTurn = false;
                 sendToClient(session.ws, {
                   type: 'transcript',
                   role: 'user',
@@ -417,7 +480,11 @@ async function connectToGeminiLive(session: VoiceSession): Promise<void> {
 
               // Turn complete — model finished speaking
               if (serverContent.turnComplete) {
-                sendToClient(session.ws, { type: 'end' });
+                if (session.pendingGracefulClose) {
+                  completeGracefulClose(session);
+                } else {
+                  sendToClient(session.ws, { type: 'end' });
+                }
               }
             }
 
@@ -532,6 +599,41 @@ function endAudioStream(session: VoiceSession): void {
   } catch (err: any) {
     console.warn(`[${session.id.slice(0, 8)}] Failed to mark audio stream end:`, err?.message || err);
   }
+}
+
+function beginGracefulClose(session: VoiceSession, timeoutMs = 7000): void {
+  if (session.pendingGracefulClose) {
+    return;
+  }
+
+  session.pendingGracefulClose = true;
+  session.isStopping = true;
+
+  if (session.gracefulCloseTimer) {
+    clearTimeout(session.gracefulCloseTimer);
+  }
+
+  session.gracefulCloseTimer = setTimeout(() => {
+    console.warn(`[${session.id.slice(0, 8)}] Graceful close timeout reached, forcing teardown`);
+    endAudioStream(session);
+    sendToClient(session.ws, { type: 'end' });
+    destroySession(session.id);
+  }, timeoutMs);
+}
+
+function completeGracefulClose(session: VoiceSession): void {
+  if (!session.pendingGracefulClose) {
+    return;
+  }
+
+  if (session.gracefulCloseTimer) {
+    clearTimeout(session.gracefulCloseTimer);
+    session.gracefulCloseTimer = null;
+  }
+
+  endAudioStream(session);
+  sendToClient(session.ws, { type: 'end' });
+  destroySession(session.id);
 }
 
 function rawMessageToText(raw: RawData): string {
@@ -672,9 +774,19 @@ async function handleClientMessage(session: VoiceSession, raw: RawData): Promise
 
     // ── STOP: End the session ─────────────────────────────────
     case 'stop': {
-      endAudioStream(session);
-      sendToClient(session.ws, { type: 'end' });
-      destroySession(session.id);
+      beginGracefulClose(session);
+      if (session.geminiSession) {
+        try {
+          session.geminiSession.sendRealtimeInput({
+            text: 'The caller is ending the call. Give a short thank-you closing sentence and politely wrap up now.',
+          });
+        } catch (err: any) {
+          console.warn(`[${session.id.slice(0, 8)}] Failed to send graceful closing prompt:`, err?.message || err);
+          completeGracefulClose(session);
+        }
+      } else {
+        completeGracefulClose(session);
+      }
       break;
     }
 
@@ -723,7 +835,7 @@ const wss = new WebSocketServer({
   path: '/ws/voice',
   verifyClient: (info: { origin: string; req: IncomingMessage }, callback: (result: boolean, code?: number, message?: string) => void) => {
     if (!isOriginAllowed(info.origin)) {
-      console.warn(`Rejected connection from origin: ${info.origin}`);
+      console.warn(`[Voice] Rejected websocket origin "${info.origin || 'unknown'}". Allowed origins: ${formatAllowedOrigins()}`);
       callback(false, 403, 'Origin not allowed');
       return;
     }

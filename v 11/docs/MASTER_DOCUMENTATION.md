@@ -153,7 +153,7 @@ Cross-cutting services:
 
 ## Deployment (Hostinger VPS)
 Reference deployment model:
-- VPS: `153.92.4.249`, domain `coreply.my` with SSL via Let's Encrypt
+- VPS: `179.197.241.174`, domain `coreply.my` with SSL via Let's Encrypt
 - Build frontend (`v 11/dist`) and sync to Nginx root (`/var/www/coreply/dist`)
 - Build backend (`server/dist`)
 - Run backend with PM2 (process 0: `coreply-backend`, port 3001)
@@ -163,7 +163,7 @@ Reference deployment model:
 
 High-level deployment flow:
 1. `git push origin main` from local
-2. `ssh root@153.92.4.249` → `cd /var/www/coreply && git pull`
+2. `ssh root@179.197.241.174` → `cd /var/www/coreply && git pull`
 3. `cd 'v 11' && npx vite build`
 4. `rsync -a --delete 'v 11/dist/' dist/` (sync to Nginx root)
 5. `pm2 restart 0 && pm2 restart 1 && pm2 save`

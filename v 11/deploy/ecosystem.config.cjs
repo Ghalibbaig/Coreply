@@ -20,8 +20,8 @@ module.exports = {
     },
     {
       name: 'coreply-voice',
-      script: 'npx',
-      args: 'tsx server.ts',
+      script: 'node_modules/.bin/tsx',
+      args: 'server.ts',
       cwd: '/var/www/coreply/realtime-voice-server',
       instances: 1,
       exec_mode: 'fork',

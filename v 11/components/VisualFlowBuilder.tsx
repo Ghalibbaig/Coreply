@@ -302,11 +302,23 @@ const VisualFlowBuilder: React.FC<VisualFlowBuilderProps> = ({
     setDrawingEdge(null);
   }, []);
 
-  const handleWheel = useCallback((e: React.WheelEvent) => {
+  const handleWheel = useCallback((e: WheelEvent) => {
     e.preventDefault();
     const delta = e.deltaY > 0 ? 0.95 : 1.05;
     setZoom(prev => Math.min(2, Math.max(0.25, prev * delta)));
   }, []);
+
+  useEffect(() => {
+    const node = canvasRef.current;
+    if (!node) return;
+
+    const onWheel = (event: WheelEvent) => handleWheel(event);
+    node.addEventListener('wheel', onWheel, { passive: false });
+
+    return () => {
+      node.removeEventListener('wheel', onWheel);
+    };
+  }, [handleWheel]);
 
   // ── Pin interaction ───────────────────────────────────────────────────
   const handleOutputPinMouseDown = useCallback((e: React.MouseEvent, nodeId: string, pin: Pin, pinIndex: number) => {
@@ -504,7 +516,7 @@ const VisualFlowBuilder: React.FC<VisualFlowBuilderProps> = ({
             </button>
 
             <button onClick={() => setShowMinimap(m => !m)}
-              className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg transition-all ${showMinimap ? 'bg-indigo-500/20 text-indigo-400' : `${t.btnNeutral} text-gray-500 ${lightTheme ? 'hover:text-gray-800' : 'hover:text-gray-300'}`}`}>
+              className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg transition-all ${showMinimap ? 'bg-primary-500/20 text-primary-400' : `${t.btnNeutral} text-gray-500 ${lightTheme ? 'hover:text-gray-800' : 'hover:text-gray-300'}`}`}>
               Map
             </button>
 
@@ -543,7 +555,7 @@ const VisualFlowBuilder: React.FC<VisualFlowBuilderProps> = ({
                   <PlusIcon className="w-3.5 h-3.5" /> Add Node
                 </button>
                 <button onClick={handleSave}
-                  className="px-5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold uppercase tracking-wider rounded-lg shadow-lg shadow-indigo-500/20 transition-all active:scale-95">
+                  className="px-5 py-1.5 bg-primary-600 hover:bg-primary-700 text-white text-[10px] font-bold uppercase tracking-wider rounded-lg shadow-lg shadow-primary-500/20 transition-all active:scale-95">
                   Save Flow
                 </button>
               </>
@@ -573,7 +585,6 @@ const VisualFlowBuilder: React.FC<VisualFlowBuilderProps> = ({
             onMouseMove={handleCanvasMouseMove}
             onMouseUp={handleCanvasMouseUp}
             onMouseLeave={handleCanvasMouseUp}
-            onWheel={handleWheel}
           >
             {/* Dot grid */}
             <svg className="absolute inset-0 w-full h-full pointer-events-none" style={{ opacity: t.gridOpacity }}>
@@ -724,7 +735,7 @@ const VisualFlowBuilder: React.FC<VisualFlowBuilderProps> = ({
                     Add nodes from the catalog and connect their pins to build intelligent automation pipelines.
                   </p>
                   <button onClick={() => setShowCatalog(true)}
-                    className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl transition-all shadow-lg shadow-indigo-500/20 active:scale-95">
+                    className="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-bold rounded-xl transition-all shadow-lg shadow-primary-500/20 active:scale-95">
                     <PlusIcon className="w-4 h-4 inline mr-2" />Add First Node
                   </button>
                 </div>
@@ -772,13 +783,13 @@ const VisualFlowBuilder: React.FC<VisualFlowBuilderProps> = ({
 
               <div className="px-4 py-2">
                 <input type="text" value={catalogFilter} onChange={e => setCatalogFilter(e.target.value)}
-                  placeholder="Search nodes..." className={`w-full ${t.inputBg} rounded-lg px-3 py-2 text-xs ${t.text} placeholder-gray-500 focus:ring-1 focus:ring-indigo-500/50 outline-none`} />
+                  placeholder="Search nodes..." className={`w-full ${t.inputBg} rounded-lg px-3 py-2 text-xs ${t.text} placeholder-gray-500 focus:ring-1 focus:ring-primary-500/50 outline-none`} />
               </div>
 
               <div className="px-4 pb-2 flex gap-1 flex-wrap">
                 {['All', ...TEMPLATE_CATEGORIES].map(cat => (
                   <button key={cat} onClick={() => setCatalogCategory(cat)}
-                    className={`px-2 py-1 text-[9px] font-bold uppercase tracking-wider rounded-md transition-all ${catalogCategory === cat ? 'bg-indigo-500/20 text-indigo-400' : `${t.btnNeutral} text-gray-500 ${lightTheme ? 'hover:text-gray-800' : 'hover:text-gray-300'}`}`}>
+                    className={`px-2 py-1 text-[9px] font-bold uppercase tracking-wider rounded-md transition-all ${catalogCategory === cat ? 'bg-primary-500/20 text-primary-400' : `${t.btnNeutral} text-gray-500 ${lightTheme ? 'hover:text-gray-800' : 'hover:text-gray-300'}`}`}>
                     {cat}
                   </button>
                 ))}

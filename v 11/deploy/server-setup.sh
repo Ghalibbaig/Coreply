@@ -7,6 +7,8 @@
 
 set -e  # Exit on any error
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 echo "========================================"
 echo "  Coreply VPS Setup - Ubuntu 22.04"
 echo "========================================"
@@ -71,7 +73,7 @@ echo "[7/8] Configuring Nginx..."
 # Remove default site
 rm -f /etc/nginx/sites-enabled/default
 # Copy our config
-cp /var/www/coreply/deploy/nginx.conf /etc/nginx/sites-available/coreply
+cp "$SCRIPT_DIR/nginx.conf" /etc/nginx/sites-available/coreply
 ln -sf /etc/nginx/sites-available/coreply /etc/nginx/sites-enabled/coreply
 nginx -t && systemctl reload nginx
 

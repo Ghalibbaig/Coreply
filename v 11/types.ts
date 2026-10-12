@@ -65,7 +65,8 @@ export interface ChatbotConfig {
   showPlayAudioButton: boolean;
   
   // Model Selection
-  llmModel: 'gemini-flash-lite-latest' | 'gemini-3-flash-preview' | 'gemini-3-pro-preview';
+  llmModel: string;
+  llmFallbackChain?: string[];
 
   // Visual Builder Settings
   websiteUrl?: string;
@@ -124,16 +125,54 @@ export interface Conversation {
   messages: TranscriptEntry[];
 }
 
-export type AgentChannel = 'web' | 'whatsapp' | 'instagram' | 'voice' | 'facebook' | 'flows' | 'integrations' | 'tiktok' | 'telegram' | 'email' | 'chat';
+export type AgentChannel =
+  | 'web'
+  | 'web_chat'
+  | 'whatsapp'
+  | 'instagram'
+  | 'instagram_dm'
+  | 'facebook'
+  | 'facebook_messenger'
+  | 'facebook_comments'
+  | 'messenger'
+  | 'gmail'
+  | 'voice'
+  | 'voice_call'
+  | 'sms'
+  | 'telegram'
+  | 'tiktok'
+  | 'email'
+  | 'chat'
+  | 'flows'
+  | 'integrations';
 
 export type TemplateIcon = 'support' | 'sales' | 'internal';
 
 export interface AgentTemplate {
     id: string;
     name: string;
+    emoji?: string;
+    industry?: string;
     description: string;
-    category: 'Customer Support' | 'Sales & Marketing' | 'Internal Tools' | 'Custom';
-    icon: TemplateIcon;
+    channels?: AgentChannel[];
+    tools?: string[];
+    role?: string;
+    personality?: string;
+    instructions?: string;
+    color?: string;
+    category?: 'Customer Support' | 'Sales & Marketing' | 'Internal Tools' | 'Custom' | string;
+    icon?: TemplateIcon;
+}
+
+export interface McpConnection {
+  id: string;
+  name: string;
+  url: string;
+  transport: 'http' | 'sse' | 'websocket';
+  auth?: { type: 'none' | 'basic' | 'bearer' | 'apiKey'; value?: string };
+  status: 'ready' | 'authenticating' | 'failed' | 'disabled';
+  toolCount?: number;
+  enabled?: boolean;
 }
 
 export interface Agent {

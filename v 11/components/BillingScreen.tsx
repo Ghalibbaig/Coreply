@@ -39,6 +39,7 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) =
     const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
     const [usageData, setUsageData] = useState<UsageData | null>(null);
     const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+    const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
     useEffect(() => {
         const fetchPlans = async () => {
@@ -83,6 +84,7 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) =
 
     const handleSelectPlan = async (planId: string) => {
         setIsLoading(true);
+        setCheckoutError(null);
         try {
             const normalizedPlan = planId === 'agency' ? 'enterprise' : planId;
             const targetWorkspaceId = workspaceId || getActiveWorkspaceId();
@@ -91,12 +93,14 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) =
             }
 
             const { data: { session } } = await supabase.auth.getSession();
-            const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
-            const response = await fetch(`${backendUrl}/api/billing/create-checkout-session`, {
+            if (!session?.access_token) {
+                throw new Error('Your session has expired. Please sign in again.');
+            }
+            const response = await fetch('/api/billing/create-checkout-session', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${session?.access_token || ''}`,
+                    'Authorization': 'Bearer ' + session.access_token,
                     'x-workspace-id': targetWorkspaceId,
                 },
                 body: JSON.stringify({
@@ -119,7 +123,7 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) =
             onPlanSelected(planId);
         } catch (error) {
             console.error('Billing checkout failed:', error);
-            onPlanSelected(planId);
+            setCheckoutError(error instanceof Error ? error.message : 'Unable to start checkout. Please try again.');
         } finally {
             setIsLoading(false);
         }
@@ -136,6 +140,11 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) =
                     <p className="text-lg text-gray-500 dark:text-gray-400">
                         Choose the plan that scales with your business.
                     </p>
+                    {checkoutError && (
+                        <p role="alert" className="mx-auto mt-4 max-w-xl text-sm font-medium text-red-600 dark:text-red-400">
+                            {checkoutError}
+                        </p>
+                    )}
 
                     {/* Billing Toggle */}
                     <div className="flex items-center justify-center gap-3 mt-6">
@@ -144,7 +153,7 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) =
                             onClick={() => setBillingCycle(prev => prev === 'monthly' ? 'yearly' : 'monthly')}
                             className="relative w-14 h-7 bg-gray-200 dark:bg-white/10 rounded-full transition-colors"
                         >
-                            <div className={`absolute top-0.5 w-6 h-6 bg-indigo-600 rounded-full transition-transform shadow-lg ${billingCycle === 'yearly' ? 'translate-x-7' : 'translate-x-0.5'}`} />
+                            <div className={`absolute top-0.5 w-6 h-6 bg-primary-600 rounded-full transition-transform shadow-lg ${billingCycle === 'yearly' ? 'translate-x-7' : 'translate-x-0.5'}`} />
                         </button>
                         <span className={`text-sm font-semibold ${billingCycle === 'yearly' ? 'text-gray-900 dark:text-white' : 'text-gray-400'}`}>
                             Yearly <span className="text-green-500 text-xs font-bold">Save 20%</span>
@@ -161,12 +170,12 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) =
                                 key={plan.id} 
                                 className={`relative bg-white dark:bg-white/[0.03] rounded-[32px] border-2 p-8 flex flex-col transition-all duration-500 hover:-translate-y-2 ${
                                     isPopular 
-                                        ? 'border-indigo-500 shadow-[0_20px_60px_rgba(99,102,241,0.2)] dark:shadow-[0_20px_60px_rgba(99,102,241,0.3)] scale-[1.02]' 
-                                        : 'border-gray-200 dark:border-white/[0.08] hover:border-indigo-300 dark:hover:border-indigo-500/30 hover:shadow-xl'
+                                        ? 'border-primary-500 shadow-[0_20px_60px_rgba(99,102,241,0.2)] dark:shadow-[0_20px_60px_rgba(99,102,241,0.3)] scale-[1.02]'
+                                        : 'border-gray-200 dark:border-white/[0.08] hover:border-primary-300 dark:hover:border-primary-500/30 hover:shadow-xl'
                                 }`}
                             >
                                 {isPopular && (
-                                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-indigo-500 to-purple-600 text-white text-[10px] font-bold px-4 py-1 rounded-full uppercase tracking-wider shadow-lg">
+                                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-primary-500 to-purple-600 text-white text-[10px] font-bold px-4 py-1 rounded-full uppercase tracking-wider shadow-lg">
                                         Most Popular
                                     </div>
                                 )}
@@ -205,7 +214,7 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) =
                                     disabled={isLoading || plan.isCurrent}
                                     className={`w-full font-bold py-4 rounded-2xl transition-all active:scale-95 disabled:opacity-50 ${
                                         isPopular
-                                            ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-500/30'
+                                            ? 'bg-primary-600 hover:bg-primary-700 text-white shadow-lg shadow-primary-500/30'
                                             : plan.isCurrent
                                                 ? 'bg-green-50 dark:bg-green-500/10 text-green-600 border-2 border-green-200 dark:border-green-500/30 cursor-default'
                                                 : 'bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 text-gray-900 dark:text-white border border-gray-200 dark:border-white/10'
@@ -239,7 +248,7 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) =
                                     label: 'Agents',
                                     used: Number(usageData.agents_count),
                                     limit: lim.max_agents,
-                                    color: 'bg-indigo-500',
+                                    color: 'bg-primary-500',
                                 },
                                 {
                                     label: 'Messages / Month',

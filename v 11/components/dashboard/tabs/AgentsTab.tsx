@@ -20,20 +20,8 @@ import { TrashIcon } from '../../icons/TrashIcon';
 import { CloseIcon } from '../../icons/CloseIcon';
 import { SearchIcon } from '../../icons/SearchIcon';
 import { TelegramIcon } from '../../icons/TelegramIcon';
+import { CHANNEL_ICONS } from '../../../utils/constants';
 
-const CHANNEL_ICONS: Record<AgentChannel, React.FC<any>> = {
-    web: MonitorIcon,
-    whatsapp: WhatsAppIcon,
-    instagram: InstagramIcon,
-    voice: VoiceIcon,
-    facebook: FacebookIcon,
-    flows: FlowIcon,
-    integrations: SyncIcon,
-    tiktok: TikTokIcon,
-    email: InboxIcon,
-    chat: MessageSquareIcon,
-    telegram: TelegramIcon,
-};
 
 const getStatusColor = (status: 'Live' | 'Draft' | 'Training') => {
     switch (status) {
@@ -58,7 +46,7 @@ const AgentCard: React.FC<{ agent: Agent, onOpen: () => void, onEdit: () => void
     }, []);
 
     return (
-        <div className="bg-white dark:bg-[#0F1115] rounded-[28px] border border-gray-100 dark:border-white/5 p-5 flex flex-col hover:border-indigo-500/40 hover:-translate-y-1 transition-all group relative">
+        <div className="bg-white dark:bg-[#0F1115] rounded-[28px] border border-gray-100 dark:border-white/5 p-5 flex flex-col hover:border-primary-500/40 hover:-translate-y-1 transition-all group relative">
             <div className="flex items-start justify-between mb-4">
                 <div className="flex items-center gap-3">
                      <img src={agent.config.avatarUrl} alt={agent.name} className="w-11 h-11 rounded-full object-cover border border-gray-100 dark:border-white/10" />
@@ -83,13 +71,13 @@ const AgentCard: React.FC<{ agent: Agent, onOpen: () => void, onEdit: () => void
                                     onClick={(e) => { e.stopPropagation(); onOpen(); setIsMenuOpen(false); }} 
                                     className="w-full text-left px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-2"
                                 >
-                                    <BotIcon className="w-4 h-4 text-indigo-500" /> Open Builder
+                                    <BotIcon className="w-4 h-4 text-primary-500" /> Open Builder
                                 </button>
                                 <button 
                                     onClick={(e) => { e.stopPropagation(); onEdit(); setIsMenuOpen(false); }} 
                                     className="w-full text-left px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-2"
                                 >
-                                    <EditIcon className="w-4 h-4 text-indigo-500" /> Rename Agent
+                                    <EditIcon className="w-4 h-4 text-primary-500" /> Rename Agent
                                 </button>
                                 <div className="h-px bg-gray-100 dark:bg-white/5 my-1 mx-2"></div>
                                 <button 
@@ -114,7 +102,7 @@ const AgentCard: React.FC<{ agent: Agent, onOpen: () => void, onEdit: () => void
                         })}
                     </div>
                 </div>
-                <button onClick={onOpen} className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400 hover:gap-2 transition-all">
+                <button onClick={onOpen} className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-primary-600 dark:text-primary-400 hover:gap-2 transition-all">
                     Open Builder &rarr;
                 </button>
             </div>
@@ -197,7 +185,7 @@ const AgentsTab: React.FC<AgentsTabProps> = ({ workspace, onOpenAgent, onNewAgen
                 <BotIcon className="mx-auto w-12 h-12 text-gray-200 dark:text-gray-700 mb-4" />
                 <h3 className="text-sm font-black uppercase tracking-widest text-gray-900 dark:text-white">No Agents Found</h3>
                 <div className="mt-8">
-                    <button onClick={onNewAgent} className="flex items-center justify-center gap-3 bg-indigo-600 text-white font-black uppercase tracking-[0.2em] text-[10px] px-8 py-3.5 rounded-2xl hover:bg-indigo-700 transition-all shadow-xl shadow-indigo-500/20 mx-auto active:scale-95">
+                    <button onClick={onNewAgent} className="flex items-center justify-center gap-3 bg-primary-600 text-white font-black uppercase tracking-[0.2em] text-[10px] px-8 py-3.5 rounded-2xl hover:bg-primary-700 transition-all shadow-xl shadow-primary-500/20 mx-auto active:scale-95">
                         <PlusIcon className="w-4 h-4" />
                         <span>Create Agent</span>
                     </button>
@@ -215,10 +203,10 @@ const AgentsTab: React.FC<AgentsTabProps> = ({ workspace, onOpenAgent, onNewAgen
                 </div>
                  <div className="flex w-full lg:w-auto items-center gap-3">
                     <div className="relative flex-grow lg:flex-grow-0 group">
-                        <SearchIcon className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2 group-focus-within:text-indigo-500 transition-colors" />
-                        <input type="text" placeholder="Search agents..." value={search} onChange={e => setSearch(e.target.value)} className="w-full lg:w-64 bg-gray-50 dark:bg-[#0F1115] border-none rounded-2xl pl-11 pr-4 py-3 text-xs font-semibold focus:ring-4 focus:ring-indigo-500/10 dark:text-white outline-none ring-0" />
+                        <SearchIcon className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2 group-focus-within:text-primary-500 transition-colors" />
+                        <input type="text" placeholder="Search agents..." value={search} onChange={e => setSearch(e.target.value)} className="w-full lg:w-64 bg-gray-50 dark:bg-[#0F1115] border-none rounded-2xl pl-11 pr-4 py-3 text-xs font-semibold focus:ring-4 focus:ring-primary-500/10 dark:text-white outline-none ring-0" />
                     </div>
-                    <button onClick={onNewAgent} className="flex items-center gap-3 bg-indigo-600 text-white font-black text-[10px] uppercase tracking-widest px-6 py-3.5 rounded-2xl hover:bg-indigo-700 transition-all shadow-xl shadow-indigo-500/20 shrink-0 active:scale-95">
+                    <button onClick={onNewAgent} className="flex items-center gap-3 bg-primary-600 text-white font-black text-[10px] uppercase tracking-widest px-6 py-3.5 rounded-2xl hover:bg-primary-700 transition-all shadow-xl shadow-primary-500/20 shrink-0 active:scale-95">
                         <PlusIcon className="w-4 h-4" />
                         <span className="hidden sm:inline">New Agent</span>
                     </button>
@@ -227,7 +215,7 @@ const AgentsTab: React.FC<AgentsTabProps> = ({ workspace, onOpenAgent, onNewAgen
             <div className="mb-10">
                 <div className="flex gap-2 p-1 bg-gray-100 dark:bg-white/5 rounded-2xl w-fit border border-gray-200 dark:border-white/5">
                     {(['All', 'Live', 'Draft', 'Training'] as const).map(status => (
-                        <button key={status} onClick={() => setStatusFilter(status)} className={`px-5 py-2 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all ${statusFilter === status ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-xl' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}>
+                        <button key={status} onClick={() => setStatusFilter(status)} className={`px-5 py-2 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all ${statusFilter === status ? 'bg-white dark:bg-gray-700 text-primary-600 dark:text-white shadow-xl' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}>
                             {status}
                         </button>
                     ))}
@@ -243,8 +231,8 @@ const AgentsTab: React.FC<AgentsTabProps> = ({ workspace, onOpenAgent, onNewAgen
                             <CloseIcon className="w-5 h-5 text-gray-400" />
                         </button>
                         <div className="text-center mb-8">
-                            <div className="w-16 h-16 bg-indigo-50 dark:bg-indigo-900/30 rounded-3xl flex items-center justify-center mx-auto mb-6">
-                                <EditIcon className="w-7 h-7 text-indigo-600 dark:text-indigo-400" />
+                            <div className="w-16 h-16 bg-primary-50 dark:bg-primary-900/30 rounded-3xl flex items-center justify-center mx-auto mb-6">
+                                <EditIcon className="w-7 h-7 text-primary-600 dark:text-primary-400" />
                             </div>
                             <h2 className="text-2xl font-black text-gray-900 dark:text-white uppercase tracking-tight">Rename Agent</h2>
                         </div>
@@ -255,12 +243,12 @@ const AgentsTab: React.FC<AgentsTabProps> = ({ workspace, onOpenAgent, onNewAgen
                                     type="text"
                                     value={editAgentName}
                                     onChange={(e) => setEditAgentName(e.target.value)}
-                                    className="w-full bg-gray-50 dark:bg-white/5 border border-transparent dark:border-white/5 rounded-2xl p-5 text-sm font-bold text-gray-900 dark:text-white focus:ring-4 focus:ring-indigo-500/10 outline-none ring-0"
+                                    className="w-full bg-gray-50 dark:bg-white/5 border border-transparent dark:border-white/5 rounded-2xl p-5 text-sm font-bold text-gray-900 dark:text-white focus:ring-4 focus:ring-primary-500/10 outline-none ring-0"
                                     placeholder="e.g., Sales Assistant"
                                     autoFocus
                                 />
                             </div>
-                            <button type="submit" disabled={!editAgentName.trim()} className="w-full bg-indigo-600 text-white font-black py-5 rounded-2xl hover:bg-indigo-700 transition-all shadow-xl shadow-indigo-500/30 uppercase tracking-[0.2em] text-xs active:scale-95 disabled:opacity-50">
+                            <button type="submit" disabled={!editAgentName.trim()} className="w-full bg-primary-600 text-white font-black py-5 rounded-2xl hover:bg-primary-700 transition-all shadow-xl shadow-primary-500/30 uppercase tracking-[0.2em] text-xs active:scale-95 disabled:opacity-50">
                                 Save Changes
                             </button>
                         </form>

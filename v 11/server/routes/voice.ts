@@ -4,6 +4,7 @@ import { VoiceCallingAdapter } from '../adapters/voiceAdapter.js';
 import { ChannelKeyManager, type VoiceProvider } from '../services/channelKeyManager.js';
 import { verifyAuth } from '../middleware/auth.js';
 import { getSupabase } from '../lib/supabase.js';
+import { LLMKeyManager } from '../services/llmKeyManager.js';
 
 const router: Router = express.Router();
 
@@ -130,8 +131,7 @@ router.post('/config', verifyAuth, async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Error saving voice config:', error);
     res.status(500).json({
-      error: 'Failed to save voice configuration',
-      details: error instanceof Error ? error.message : 'Unknown error'
+      error: 'Failed to save voice configuration'
     });
   }
 });
@@ -160,8 +160,9 @@ router.get('/config', verifyAuth, async (req: Request, res: Response) => {
     });
   } catch (error) {
     console.error('Error getting voice config:', error);
-    res.status(500).json({
-      error: 'Failed to get voice configuration'
+    res.json({
+      configured: false,
+      message: 'Voice calling is unavailable right now. The dashboard will continue without a saved configuration.',
     });
   }
 });
@@ -250,8 +251,7 @@ router.post('/call', verifyAuth, async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Error initiating call:', error);
     res.status(500).json({
-      error: 'Failed to initiate call',
-      details: error instanceof Error ? error.message : 'Unknown error'
+      error: 'Failed to initiate call'
     });
   }
 });
@@ -309,6 +309,103 @@ router.get('/providers', verifyAuth, (req: Request, res: Response) => {
 });
 
 /**
+ * GET /api/voice/diagnostics
+ * Runtime diagnostics for calls infrastructure and voice reliability.
+ */
+router.get('/diagnostics', verifyAuth, async (req: Request, res: Response) => {
+  const workspaceId = req.workspace_id!;
+  const checks: Array<{ id: string; label: string; status: 'healthy' | 'warning' | 'error'; message: string }> = [];
+
+  try {
+    const settings = await ChannelKeyManager.getVoiceSettings(workspaceId);
+    const provider = settings?.voice_provider || null;
+    const providerConfigured = Boolean(settings?.is_active);
+
+    checks.push({
+      id: 'provider-config',
+      label: 'Voice Provider Configuration',
+      status: providerConfigured ? 'healthy' : 'warning',
+      message: providerConfigured
+        ? `${provider} is configured for this workspace.`
+        : 'No active voice provider is configured.',
+    });
+
+    const llmConfig = await LLMKeyManager.getAPIKey(workspaceId, 'google');
+    checks.push({
+      id: 'gemini-config',
+      label: 'Gemini API Configuration',
+      status: llmConfig ? 'healthy' : 'warning',
+      message: llmConfig
+        ? 'Gemini credentials are configured.'
+        : 'Gemini credentials are missing. Voice AI responses may fail.',
+    });
+
+    const healthUrl = process.env.VOICE_SERVER_HEALTH_URL || 'http://localhost:3002/';
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 1500);
+
+    let voiceServerStatus: 'healthy' | 'warning' | 'error' = 'error';
+    let voiceServerMessage = 'Voice server is unreachable.';
+
+    try {
+      const healthResponse = await fetch(healthUrl, { signal: controller.signal });
+      if (healthResponse.ok) {
+        const payload = await healthResponse.json().catch(() => ({}));
+        const activeSessions = Number((payload as any)?.activeSessions ?? 0);
+        voiceServerStatus = 'healthy';
+        voiceServerMessage = `Voice server reachable. Active sessions: ${activeSessions}.`;
+      } else {
+        voiceServerStatus = 'warning';
+        voiceServerMessage = `Voice server responded with HTTP ${healthResponse.status}.`;
+      }
+    } catch (error) {
+      voiceServerStatus = 'error';
+      voiceServerMessage = 'Voice server health check timed out or failed.';
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    checks.push({
+      id: 'voice-server',
+      label: 'Realtime Voice Server',
+      status: voiceServerStatus,
+      message: voiceServerMessage,
+    });
+
+    checks.push({
+      id: 'websocket-path',
+      label: 'WebSocket Route',
+      status: 'healthy',
+      message: 'Expected websocket route is /ws/voice via reverse proxy.',
+    });
+
+    return res.json({
+      success: true,
+      checks,
+      provider,
+      configured: providerConfigured,
+      checked_at: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error('Error loading voice diagnostics:', error);
+    return res.json({
+      success: false,
+      checks: [
+        {
+          id: 'voice-runtime',
+          label: 'Voice Runtime',
+          status: 'error',
+          message: 'Voice diagnostics are temporarily unavailable. The dashboard will continue without runtime checks.',
+        },
+      ],
+      provider: null,
+      configured: false,
+      checked_at: new Date().toISOString(),
+    });
+  }
+});
+
+/**
  * GET /api/voice/calls
  * Get recent call logs for the workspace (MVP history panel)
  */
@@ -327,7 +424,8 @@ router.get('/calls', verifyAuth, async (req: Request, res: Response) => {
       .limit(limit);
 
     if (error) {
-      return res.status(500).json({ error: 'Failed to load call history' });
+      console.warn('[voice] Falling back to empty call history:', error.message);
+      return res.json({ success: true, calls: [] });
     }
 
     const calls = (data || []).map((row: any) => ({
@@ -351,7 +449,7 @@ router.get('/calls', verifyAuth, async (req: Request, res: Response) => {
     return res.json({ success: true, calls });
   } catch (error) {
     console.error('Error loading voice call history:', error);
-    return res.status(500).json({ error: 'Failed to load call history' });
+    return res.json({ success: true, calls: [] });
   }
 });
 

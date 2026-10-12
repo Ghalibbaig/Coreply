@@ -58,7 +58,7 @@ const GreetingPreview: React.FC<{ onOpen: () => void; onGreetingButtonClick: (te
                         <p className="text-sm text-gray-700 dark:text-gray-200 pr-4">{config.welcomeMessage}</p>
                         {config.showButtons && (
                             <div className="flex flex-wrap gap-2 mt-2 border-t border-gray-100 dark:border-gray-700 pt-2">
-                                {config.greetingButtons?.map(btn => <button key={btn.id} onClick={() => onGreetingButtonClick(btn.text)} className="text-xs font-semibold text-indigo-600 bg-indigo-50 dark:bg-indigo-900/50 dark:text-indigo-300 px-2 py-1 rounded-md hover:bg-indigo-100 dark:hover:bg-indigo-900">{btn.text}</button>)}
+                                {config.greetingButtons?.map(btn => <button key={btn.id} onClick={() => onGreetingButtonClick(btn.text)} className="text-xs font-semibold text-primary-600 bg-primary-50 dark:bg-primary-900/50 dark:text-primary-300 px-2 py-1 rounded-md hover:bg-primary-100 dark:hover:bg-primary-900">{btn.text}</button>)}
                             </div>
                         )}
                     </div>

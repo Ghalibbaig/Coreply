@@ -121,15 +121,20 @@ async function sendJson<T>(
 }
 
 export async function listCampaigns(workspaceId?: string): Promise<OutboundCampaign[]> {
-  const data = await getJson<{ success?: boolean; campaigns?: OutboundCampaign[]; error?: string }>(
-    '/api/outbound/campaigns',
-    'Failed to load campaigns',
-    workspaceId
-  );
-  if (!data.success) {
-    throw new Error(data.error || 'Failed to load campaigns');
+  try {
+    const data = await getJson<{ success?: boolean; campaigns?: OutboundCampaign[]; error?: string }>(
+      '/api/outbound/campaigns',
+      'Failed to load campaigns',
+      workspaceId
+    );
+    if (!data.success) {
+      return [];
+    }
+    return Array.isArray(data.campaigns) ? data.campaigns : [];
+  } catch (error) {
+    console.warn('[callsApi] Falling back to empty campaign list:', error);
+    return [];
   }
-  return Array.isArray(data.campaigns) ? data.campaigns : [];
 }
 
 export async function getCampaignStats(campaignId: string, workspaceId?: string): Promise<CampaignStats | null> {
@@ -261,15 +266,20 @@ export async function importCampaignLeads(
 }
 
 export async function listVoiceCalls(limit = 12, workspaceId?: string): Promise<VoiceCallHistoryItem[]> {
-  const data = await getJson<{ success?: boolean; calls?: VoiceCallHistoryItem[]; error?: string }>(
-    `/api/voice/calls?limit=${limit}`,
-    'Failed to load call history',
-    workspaceId
-  );
-  if (!data.success) {
-    throw new Error(data.error || 'Failed to load call history');
+  try {
+    const data = await getJson<{ success?: boolean; calls?: VoiceCallHistoryItem[]; error?: string }>(
+      `/api/voice/calls?limit=${limit}`,
+      'Failed to load call history',
+      workspaceId
+    );
+    if (!data.success) {
+      return [];
+    }
+    return Array.isArray(data.calls) ? data.calls : [];
+  } catch (error) {
+    console.warn('[callsApi] Falling back to empty call history:', error);
+    return [];
   }
-  return Array.isArray(data.calls) ? data.calls : [];
 }
 
 export async function getVoiceCall(callSid: string, workspaceId?: string): Promise<VoiceCallHistoryItem> {
@@ -302,12 +312,17 @@ export async function retryVoiceCall(callSid: string, workspaceId?: string): Pro
 }
 
 export async function getVoiceConfig(workspaceId?: string): Promise<VoiceSettingsRecord | null> {
-  const data = await getJson<{ configured?: boolean; settings?: VoiceSettingsRecord }>(
-    '/api/voice/config',
-    'Failed to load call settings',
-    workspaceId
-  );
-  return data.configured ? (data.settings || null) : null;
+  try {
+    const data = await getJson<{ configured?: boolean; settings?: VoiceSettingsRecord }>(
+      '/api/voice/config',
+      'Failed to load call settings',
+      workspaceId
+    );
+    return data.configured ? (data.settings || null) : null;
+  } catch (error) {
+    console.warn('[callsApi] Falling back to no voice config:', error);
+    return null;
+  }
 }
 
 export async function validateVoiceConfig(payload: {
@@ -361,5 +376,45 @@ export async function startVoiceCall(payload: {
   );
   if (!data.success) {
     throw new Error(data.error || 'Failed to start outbound call');
+  }
+}
+
+export interface VoiceDiagnosticsCheck {
+  id: string;
+  label: string;
+  status: 'healthy' | 'warning' | 'error';
+  message: string;
+}
+
+export interface VoiceDiagnosticsResponse {
+  success: boolean;
+  checks: VoiceDiagnosticsCheck[];
+  provider?: string | null;
+  configured?: boolean;
+  checked_at?: string;
+}
+
+export async function getVoiceDiagnostics(workspaceId?: string): Promise<VoiceDiagnosticsResponse> {
+  try {
+    return await getJson<VoiceDiagnosticsResponse>(
+      '/api/voice/diagnostics',
+      'Failed to load voice diagnostics',
+      workspaceId
+    );
+  } catch (error) {
+    console.warn('[callsApi] Falling back to degraded voice diagnostics:', error);
+    return {
+      success: false,
+      configured: false,
+      checks: [
+        {
+          id: 'voice-runtime',
+          label: 'Voice Runtime',
+          status: 'warning',
+          message: 'Voice diagnostics unavailable right now. UI is running in fallback mode.',
+        },
+      ],
+      checked_at: new Date().toISOString(),
+    };
   }
 }

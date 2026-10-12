@@ -148,7 +148,7 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                 date: newDate,
                 dateString: eventDateInput,
                 description: eventDesc,
-                color: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300'
+                color: 'bg-primary-100 text-primary-700 dark:bg-primary-900/50 dark:text-primary-300'
             };
             await addEvent(newEvent);
         }
@@ -193,7 +193,7 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                 {days.map(day => <div key={day} className="py-4 text-center text-[10px] font-black text-gray-400 uppercase tracking-widest">{day}</div>)}
             </div>
             <div className="grid grid-cols-7 grid-rows-6 flex-1 overflow-y-auto custom-scrollbar relative">
-                {isLoading && <div className="absolute inset-0 bg-white/20 dark:bg-black/20 flex items-center justify-center z-10 backdrop-blur-[1px]"><div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div></div>}
+                {isLoading && <div className="absolute inset-0 bg-white/20 dark:bg-black/20 flex items-center justify-center z-10 backdrop-blur-[1px]"><div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin"></div></div>}
                 {calendarGrid.map((date, index) => {
                     const dayEvents = events.filter(e => isSameDayString(date, e.dateString)).sort((a, b) => a.time.localeCompare(b.time));
                     const isToday = isSameDayString(date, formatLocalDate(new Date()));
@@ -205,7 +205,7 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                             className={`border-b border-r border-gray-100 dark:border-white/5 p-3 min-h-[100px] flex flex-col transition-all cursor-pointer ${!isCurrentMonth ? 'bg-gray-50/50 dark:bg-black/20 opacity-30' : 'hover:bg-gray-50 dark:hover:bg-white/[0.02]'}`} 
                             onClick={() => { setCurrentDate(date); setViewMode('Day'); }}
                         >
-                            <span className={`text-[11px] font-black w-6 h-6 flex items-center justify-center rounded-lg mb-2 ${isToday ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/30' : 'text-gray-500'}`}>{date.getDate()}</span>
+                            <span className={`text-[11px] font-black w-6 h-6 flex items-center justify-center rounded-lg mb-2 ${isToday ? 'bg-primary-600 text-white shadow-lg shadow-primary-500/30' : 'text-gray-500'}`}>{date.getDate()}</span>
                             <div className="flex flex-col gap-1.5 overflow-y-auto scrollbar-none">
                                 {dayEvents.map(event => (
                                     <div 
@@ -217,7 +217,7 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                                             <span className="opacity-50 mr-1">{event.time}</span>{event.title}
                                         </div>
                                         <div className="hidden group-hover:flex items-center gap-1">
-                                            <button onClick={(e) => { e.stopPropagation(); handleEditEvent(event); }} className="w-4 h-4 bg-white dark:bg-black rounded-full flex items-center justify-center text-indigo-500 shadow-sm hover:scale-110 transition-transform">
+                                            <button onClick={(e) => { e.stopPropagation(); handleEditEvent(event); }} className="w-4 h-4 bg-white dark:bg-black rounded-full flex items-center justify-center text-primary-500 shadow-sm hover:scale-110 transition-transform">
                                                 <EditIcon className="w-2.5 h-2.5" />
                                             </button>
                                             <button onClick={(e) => { e.stopPropagation(); setEventToDelete(event); }} className="w-4 h-4 bg-white dark:bg-black rounded-full flex items-center justify-center text-red-500 shadow-sm hover:scale-110 transition-transform">
@@ -248,9 +248,9 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                     {weekDays.map((date, i) => {
                         const isToday = isSameDayString(date, formatLocalDate(new Date()));
                         return (
-                            <div key={i} className={`py-4 text-center border-r border-gray-100 dark:border-white/5 last:border-none ${isToday ? 'bg-indigo-50/50 dark:bg-indigo-500/10' : ''}`}>
+                            <div key={i} className={`py-4 text-center border-r border-gray-100 dark:border-white/5 last:border-none ${isToday ? 'bg-primary-50/50 dark:bg-primary-500/10' : ''}`}>
                                 <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{days[date.getDay()]}</div>
-                                <div className={`text-sm font-black mt-1 ${isToday ? 'text-indigo-600' : 'text-gray-900 dark:text-white'}`}>{date.getDate()}</div>
+                                <div className={`text-sm font-black mt-1 ${isToday ? 'text-primary-600' : 'text-gray-900 dark:text-white'}`}>{date.getDate()}</div>
                             </div>
                         );
                     })}
@@ -265,7 +265,7 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                                         <div className="flex justify-between items-start">
                                             <div className="mb-1">{event.time}</div>
                                             <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-all">
-                                                <button onClick={(e) => { e.stopPropagation(); handleEditEvent(event); }} className="w-5 h-5 bg-white dark:bg-black rounded-full flex items-center justify-center text-indigo-500 shadow-sm hover:scale-110 transition-all">
+                                                <button onClick={(e) => { e.stopPropagation(); handleEditEvent(event); }} className="w-5 h-5 bg-white dark:bg-black rounded-full flex items-center justify-center text-primary-500 shadow-sm hover:scale-110 transition-all">
                                                     <EditIcon className="w-3 h-3" />
                                                 </button>
                                                 <button onClick={(e) => { e.stopPropagation(); setEventToDelete(event); }} className="w-5 h-5 bg-white dark:bg-black rounded-full flex items-center justify-center text-red-500 shadow-sm hover:scale-110 transition-all">
@@ -301,7 +301,7 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                                 <div className="text-center py-20 bg-gray-50/50 dark:bg-white/[0.01] rounded-[40px] border-2 border-dashed border-gray-100 dark:border-white/5">
                                     <ClockIcon className="w-12 h-12 mx-auto text-gray-200 dark:text-white/5 mb-4" />
                                     <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">No appointments today</p>
-                                    <button onClick={() => handleNewEvent(currentDate)} className="mt-6 bg-indigo-600 text-white px-6 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl shadow-indigo-500/20 active:scale-95 transition-all">Add Entry</button>
+                                    <button onClick={() => handleNewEvent(currentDate)} className="mt-6 bg-primary-600 text-white px-6 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl shadow-primary-500/20 active:scale-95 transition-all">Add Entry</button>
                                 </div>
                             ) : (
                                 dayEvents.map(event => (
@@ -315,11 +315,11 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                                             <div className="flex items-center gap-3 mt-1.5 overflow-hidden">
                                                 <div className="flex items-center gap-1.5 shrink-0"><UserIcon className="w-3.5 h-3.5 opacity-40" /><span className="text-[10px] font-bold text-gray-500 uppercase tracking-wide truncate">{event.customerName}</span></div>
                                                 <span className="text-gray-300 shrink-0">&bull;</span>
-                                                <span className="text-[9px] font-black font-mono text-indigo-500 bg-indigo-50 dark:bg-indigo-500/10 px-2 py-0.5 rounded-lg shrink-0">{event.appointmentId}</span>
+                                                <span className="text-[9px] font-black font-mono text-primary-500 bg-primary-50 dark:bg-primary-500/10 px-2 py-0.5 rounded-lg shrink-0">{event.appointmentId}</span>
                                             </div>
                                         </div>
                                         <div className="absolute right-6 opacity-0 group-hover:opacity-100 flex items-center gap-2 transition-all">
-                                            <button onClick={(e) => { e.stopPropagation(); handleEditEvent(event); }} className="p-2 bg-white dark:bg-black rounded-full text-indigo-500 hover:scale-110 shadow-md transition-all border border-gray-100 dark:border-white/5">
+                                            <button onClick={(e) => { e.stopPropagation(); handleEditEvent(event); }} className="p-2 bg-white dark:bg-black rounded-full text-primary-500 hover:scale-110 shadow-md transition-all border border-gray-100 dark:border-white/5">
                                                 <EditIcon className="w-4 h-4" />
                                             </button>
                                             <button onClick={(e) => { e.stopPropagation(); setEventToDelete(event); }} className="p-2 bg-white dark:bg-black rounded-full text-red-500 hover:scale-110 shadow-md transition-all border border-gray-100 dark:border-white/5">
@@ -346,7 +346,7 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                 <div className="flex flex-wrap items-center gap-4 w-full lg:w-auto">
                     <div className="flex bg-gray-100 dark:bg-white/5 p-1 rounded-2xl border border-gray-100 dark:border-white/5 overflow-x-auto">
                         {(['Month', 'Week', 'Day'] as ViewMode[]).map(mode => (
-                            <button key={mode} onClick={() => setViewMode(mode)} className={`px-4 sm:px-5 py-2 text-[10px] font-bold rounded-xl transition-all min-h-[44px] whitespace-nowrap ${viewMode === mode ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-xl' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}>{mode === 'Day' && isMobile ? 'Agenda' : mode}</button>
+                            <button key={mode} onClick={() => setViewMode(mode)} className={`px-4 sm:px-5 py-2 text-[10px] font-bold rounded-xl transition-all min-h-[44px] whitespace-nowrap ${viewMode === mode ? 'bg-white dark:bg-gray-700 text-primary-600 dark:text-white shadow-xl' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}>{mode === 'Day' && isMobile ? 'Agenda' : mode}</button>
                         ))}
                     </div>
                     <div className="flex items-center bg-white dark:bg-[#0F1115] rounded-2xl border border-gray-100 dark:border-white/5 p-1.5 shadow-sm">
@@ -354,7 +354,7 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                         <span className="px-4 sm:px-6 font-bold text-[10px] sm:text-[11px] min-w-[140px] sm:min-w-[160px] text-center text-gray-700 dark:text-gray-300">{getHeaderText()}</span>
                         <button onClick={handleNext} className="p-2 hover:bg-gray-100 dark:hover:bg-white/5 rounded-xl transition-colors"><ChevronRightIcon className="w-5 h-5" /></button>
                     </div>
-                    <button onClick={() => handleNewEvent()} className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 sm:px-8 py-3 rounded-2xl text-[10px] font-bold flex items-center gap-3 shadow-xl shadow-indigo-500/30 active:scale-95 transition-all shrink-0 min-h-[44px]">
+                    <button onClick={() => handleNewEvent()} className="bg-primary-600 hover:bg-primary-700 text-white px-6 sm:px-8 py-3 rounded-2xl text-[10px] font-bold flex items-center gap-3 shadow-xl shadow-primary-500/30 active:scale-95 transition-all shrink-0 min-h-[44px]">
                         <PlusIcon className="w-4 h-4" /> New Entry
                     </button>
                 </div>
@@ -373,11 +373,11 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                         <form onSubmit={handleSaveEvent} className="space-y-6">
                             <div>
                                 <label className="text-[10px] font-black text-gray-500 uppercase mb-2 block px-1 tracking-widest">Description</label>
-                                <input autoFocus type="text" value={eventTitle} onChange={e => setEventTitle(e.target.value)} className="w-full bg-gray-50 dark:bg-white/5 border border-transparent dark:border-white/5 rounded-2xl p-5 text-sm font-bold text-gray-900 dark:text-white focus:ring-4 focus:ring-indigo-500/10 outline-none ring-0" placeholder="e.g. Stakeholder Sync" required />
+                                <input autoFocus type="text" value={eventTitle} onChange={e => setEventTitle(e.target.value)} className="w-full bg-gray-50 dark:bg-white/5 border border-transparent dark:border-white/5 rounded-2xl p-5 text-sm font-bold text-gray-900 dark:text-white focus:ring-4 focus:ring-primary-500/10 outline-none ring-0" placeholder="e.g. Stakeholder Sync" required />
                             </div>
                             <div>
                                 <label className="text-[10px] font-black text-gray-500 uppercase mb-2 block px-1 tracking-widest">Lead Name</label>
-                                <input list="contacts-list" type="text" value={eventCustomer} onChange={e => setEventCustomer(e.target.value)} className="w-full bg-gray-50 dark:bg-white/5 border border-transparent dark:border-white/5 rounded-2xl p-5 text-sm font-bold text-gray-900 dark:text-white focus:ring-4 focus:ring-indigo-500/10 outline-none ring-0" placeholder="Select or type lead..." />
+                                <input list="contacts-list" type="text" value={eventCustomer} onChange={e => setEventCustomer(e.target.value)} className="w-full bg-gray-50 dark:bg-white/5 border border-transparent dark:border-white/5 rounded-2xl p-5 text-sm font-bold text-gray-900 dark:text-white focus:ring-4 focus:ring-primary-500/10 outline-none ring-0" placeholder="Select or type lead..." />
                                 <datalist id="contacts-list">{contacts.map(c => <option key={c.id} value={c.name} />)}</datalist>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
@@ -391,7 +391,7 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                                 </div>
                             </div>
                             <div className="flex flex-col gap-3 pt-6 border-t border-gray-100 dark:border-white/5">
-                                <button type="submit" className="w-full bg-indigo-600 text-white font-black py-5 rounded-2xl hover:bg-indigo-700 transition-all shadow-xl shadow-indigo-500/30 uppercase tracking-[0.2em] text-xs active:scale-95">Save Booking</button>
+                                <button type="submit" className="w-full bg-primary-600 text-white font-black py-5 rounded-2xl hover:bg-primary-700 transition-all shadow-xl shadow-primary-500/30 uppercase tracking-[0.2em] text-xs active:scale-95">Save Booking</button>
                             </div>
                         </form>
                     </div>

@@ -86,7 +86,7 @@ const CreateWorkspaceScreen: React.FC<CreateWorkspaceScreenProps> = ({ onBack, o
                                         type="button"
                                         disabled={isLoading}
                                         onClick={() => setColor(presetColor)}
-                                        className={`w-5 h-5 rounded-full transition-all ${color === presetColor ? 'ring-2 ring-offset-2 ring-indigo-500 ring-offset-[#0F1115] scale-110' : ''} disabled:opacity-50`}
+                                        className={`w-5 h-5 rounded-full transition-all ${color === presetColor ? 'ring-2 ring-offset-2 ring-primary-500 ring-offset-[#0F1115] scale-110' : ''} disabled:opacity-50`}
                                         style={{ backgroundColor: presetColor }}
                                     />
                                 ))}
@@ -111,7 +111,7 @@ const CreateWorkspaceScreen: React.FC<CreateWorkspaceScreenProps> = ({ onBack, o
                                     onChange={(e) => setName(e.target.value)}
                                     placeholder="e.g., CoReply Inc."
                                     disabled={isLoading}
-                                    className="w-full bg-white/5 border-none rounded-2xl p-4 text-sm font-bold text-white placeholder-gray-700 focus:ring-4 focus:ring-indigo-500/10 outline-none ring-0 transition-all disabled:opacity-50"
+                                    className="w-full bg-white/5 border-none rounded-2xl p-4 text-sm font-bold text-white placeholder-gray-700 focus:ring-4 focus:ring-primary-500/10 outline-none ring-0 transition-all disabled:opacity-50"
                                     autoFocus
                                 />
                             </div>

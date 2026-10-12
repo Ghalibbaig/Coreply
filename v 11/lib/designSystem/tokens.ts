@@ -6,7 +6,7 @@
 
 export const colors = {
   // Brand
-  primary:   { 50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 300: '#a5b4fc', 400: '#818cf8', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca', 800: '#3730a3', 900: '#312e81' },
+  primary:   { 50: '#f0f4ff', 100: '#e0e9ff', 200: '#c7d2fe', 300: '#a5b4fc', 400: '#818cf8', 500: '#2563eb', 600: '#1d4ed8', 700: '#1e40af', 800: '#1e3a8a', 900: '#172554' },
   secondary: { 50: '#fdf4ff', 100: '#fae8ff', 200: '#f5d0fe', 300: '#f0abfc', 400: '#e879f9', 500: '#d946ef', 600: '#c026d3', 700: '#a21caf', 800: '#86198f', 900: '#701a75' },
 
   // Semantic
@@ -38,7 +38,7 @@ export const colors = {
     instagram: '#E1306C',
     telegram:  '#0088cc',
     tiktok:    '#010101',
-    email:     '#6366f1',
+    email:     '#2563eb',
     web:       '#8b5cf6',
     voice:     '#f59e0b',
   },
@@ -103,7 +103,7 @@ export const shadows = {
   lg:    '0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)',
   xl:    '0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)',
   '2xl': '0 25px 50px -12px rgb(0 0 0 / 0.25)',
-  glow:  '0 0 20px rgb(99 102 241 / 0.3)',
+  glow:  '0 0 20px rgb(37 99 235 / 0.3)',
   none:  'none',
 } as const;
 

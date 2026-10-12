@@ -10,6 +10,7 @@ import { EditIcon } from '../../icons/EditIcon';
 import { ArrowLeftIcon } from '../../icons/ArrowLeftIcon';
 import VisualFlowBuilder, { FlowNode } from '../../VisualFlowBuilder';
 import { FlowEdge } from '../../../utils/flowTypes';
+import ConfirmDialog from '../../atoms/ConfirmDialog';
 
 type TriggerType = 'form_submitted' | 'new_contact' | 'inbox_message' | 'booking_created' | 'tag_added' | 'specific_time';
 type ActionType = 'send_email' | 'send_sms' | 'create_task' | 'update_contact' | 'add_tag' | 'webhook' | 'create_booking' | 'send_notification';
@@ -66,6 +67,7 @@ const AutomationsTab: React.FC = () => {
     const [selectedTrigger, setSelectedTrigger] = useState<TriggerType>('form_submitted');
     const [conditions, setConditions] = useState<AutomationCondition[]>([]);
     const [actions, setActions] = useState<AutomationAction[]>([]);
+    const [pendingDeleteAutomationId, setPendingDeleteAutomationId] = useState<string | null>(null);
 
     const handleCreateAutomation = () => {
         setEditingAutomation(null);
@@ -103,9 +105,13 @@ const AutomationsTab: React.FC = () => {
     };
 
     const handleDelete = (id: string) => {
-        if (window.confirm('Delete this automation?')) {
-            deleteAutomation(id);
-        }
+        setPendingDeleteAutomationId(id);
+    };
+
+    const confirmDeleteAutomation = () => {
+        if (!pendingDeleteAutomationId) return;
+        deleteAutomation(pendingDeleteAutomationId);
+        setPendingDeleteAutomationId(null);
     };
 
     const handleSave = () => {
@@ -169,6 +175,7 @@ const AutomationsTab: React.FC = () => {
     // LIST VIEW
     if (view === 'list') {
         return (
+            <>
             <div className="p-4 sm:p-6 lg:p-8 h-full flex flex-col animate-in fade-in duration-300">
                 <div className="flex justify-between items-center mb-8">
                     <div>
@@ -176,10 +183,10 @@ const AutomationsTab: React.FC = () => {
                         <p className="text-sm text-gray-500 dark:text-gray-400">Build powerful workflows to automate your business.</p>
                     </div>
                     <div className="flex items-center gap-3">
-                        <button onClick={handleCreateAutomation} className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2">
+                        <button onClick={handleCreateAutomation} className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2">
                             <PlusIcon className="w-4 h-4" /> New Automation
                         </button>
-                        <button onClick={() => { setVisualEditingAutomation(null); setFlowNodes([]); setFlowEdges([]); setView('visual'); }} className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 shadow-lg shadow-purple-500/20">
+                        <button onClick={() => { setVisualEditingAutomation(null); setFlowNodes([]); setFlowEdges([]); setView('visual'); }} className="bg-gradient-to-r from-purple-600 to-primary-600 hover:from-purple-700 hover:to-primary-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 shadow-lg shadow-purple-500/20">
                             <ZapIcon className="w-4 h-4" /> Visual Builder
                         </button>
                     </div>
@@ -188,12 +195,12 @@ const AutomationsTab: React.FC = () => {
                 {automations.length === 0 ? (
                     <div className="flex-1 flex items-center justify-center">
                         <div className="text-center max-w-md">
-                            <div className="w-16 h-16 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                            <div className="w-16 h-16 bg-gradient-to-br from-purple-500 to-primary-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
                                 <ZapIcon className="w-8 h-8 text-white" />
                             </div>
                             <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">No Automations Yet</h3>
                             <p className="text-gray-500 dark:text-gray-400 mb-6">Create your first automation to save time and scale your business.</p>
-                            <button onClick={handleCreateAutomation} className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg text-sm font-semibold flex items-center gap-2 mx-auto">
+                            <button onClick={handleCreateAutomation} className="bg-primary-600 hover:bg-primary-700 text-white px-6 py-3 rounded-lg text-sm font-semibold flex items-center gap-2 mx-auto">
                                 <PlusIcon className="w-4 h-4" /> Create Automation
                             </button>
                         </div>
@@ -201,10 +208,10 @@ const AutomationsTab: React.FC = () => {
                 ) : (
                     <div className="space-y-4">
                         {automations.map(rule => (
-                            <div key={rule.id} className="bg-white dark:bg-gray-800 rounded-xl p-4 shadow-sm border border-gray-200 dark:border-gray-700 hover:border-indigo-500 transition-all group">
+                            <div key={rule.id} className="bg-white dark:bg-gray-800 rounded-xl p-4 shadow-sm border border-gray-200 dark:border-gray-700 hover:border-primary-500 transition-all group">
                                 <div className="flex items-center justify-between">
                                     <div className="flex items-center gap-4 flex-1">
-                                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${rule.active ? 'bg-gradient-to-br from-purple-500 to-indigo-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-400'}`}>
+                                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${rule.active ? 'bg-gradient-to-br from-purple-500 to-primary-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-400'}`}>
                                             <ZapIcon className="w-6 h-6" />
                                         </div>
                                         <div className="flex-1">
@@ -237,7 +244,7 @@ const AutomationsTab: React.FC = () => {
                                         </button>
                                         <button 
                                             onClick={() => handleEditAutomation(rule)}
-                                            className="p-2 text-gray-400 hover:text-indigo-600 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
+                                            className="p-2 text-gray-400 hover:text-primary-600 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
                                             title="Edit"
                                         >
                                             <EditIcon className="w-4 h-4" />
@@ -258,6 +265,16 @@ const AutomationsTab: React.FC = () => {
                     </div>
                 )}
             </div>
+            <ConfirmDialog
+                isOpen={!!pendingDeleteAutomationId}
+                title="Delete Automation"
+                message="This automation flow will be permanently removed."
+                confirmLabel="Delete"
+                isDestructive
+                onConfirm={confirmDeleteAutomation}
+                onClose={() => setPendingDeleteAutomationId(null)}
+            />
+            </>
         );
     }
 
@@ -315,7 +332,7 @@ const AutomationsTab: React.FC = () => {
                         <p className="text-sm text-gray-500 dark:text-gray-400">Design your automation workflow.</p>
                     </div>
                 </div>
-                <button onClick={handleSave} disabled={!ruleName || actions.length === 0} className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50">
+                <button onClick={handleSave} disabled={!ruleName || actions.length === 0} className="px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-semibold hover:bg-primary-700 disabled:opacity-50">
                     Save Automation
                 </button>
             </div>
@@ -344,7 +361,7 @@ const AutomationsTab: React.FC = () => {
                             <button
                                 key={trigger.value}
                                 onClick={() => setSelectedTrigger(trigger.value)}
-                                className={`p-4 rounded-lg border-2 text-left transition-all ${selectedTrigger === trigger.value ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' : 'border-gray-200 dark:border-gray-700 hover:border-indigo-300 dark:hover:border-indigo-700'}`}
+                                className={`p-4 rounded-lg border-2 text-left transition-all ${selectedTrigger === trigger.value ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20' : 'border-gray-200 dark:border-gray-700 hover:border-primary-300 dark:hover:border-primary-700'}`}
                             >
                                 <div className="text-2xl mb-2">{trigger.icon}</div>
                                 <div className="font-bold text-sm text-gray-900 dark:text-white">{trigger.label}</div>
@@ -424,7 +441,7 @@ const AutomationsTab: React.FC = () => {
                             <button
                                 key={action.value}
                                 onClick={() => addAction(action.value)}
-                                className="p-3 rounded-lg border border-gray-200 dark:border-gray-700 hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-left transition-all"
+                                className="p-3 rounded-lg border border-gray-200 dark:border-gray-700 hover:border-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/20 text-left transition-all"
                             >
                                 <div className="text-xl mb-1">{action.icon}</div>
                                 <div className="font-bold text-xs text-gray-900 dark:text-white">{action.label}</div>

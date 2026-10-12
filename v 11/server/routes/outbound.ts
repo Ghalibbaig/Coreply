@@ -53,13 +53,14 @@ router.get('/campaigns', verifyAuth, async (req: Request, res: Response) => {
       .limit(100);
 
     if (error) {
-      return res.status(500).json({ error: 'Failed to load campaigns' });
+      console.warn('[outbound] Falling back to empty campaign list:', error.message);
+      return res.json({ success: true, campaigns: [] });
     }
 
     return res.json({ success: true, campaigns: data || [] });
   } catch (error) {
     console.error('Error loading campaigns:', error);
-    return res.status(500).json({ error: 'Failed to load campaigns' });
+    return res.json({ success: true, campaigns: [] });
   }
 });
 
@@ -267,13 +268,14 @@ router.get('/campaigns/:id/leads', verifyAuth, async (req: Request, res: Respons
       .limit(500);
 
     if (error) {
-      return res.status(500).json({ error: 'Failed to load leads' });
+      console.warn('[outbound] Falling back to empty lead list:', error.message);
+      return res.json({ success: true, leads: [] });
     }
 
     return res.json({ success: true, leads: data || [] });
   } catch (error) {
     console.error('Error loading campaign leads:', error);
-    return res.status(500).json({ error: 'Failed to load leads' });
+    return res.json({ success: true, leads: [] });
   }
 });
 

@@ -73,11 +73,17 @@ const allowedOrigins = Array.from(new Set([
   ...defaultOrigins,
   ...envOrigins,
 ]));
+const allowNoOriginSetting = String(process.env.ALLOW_NO_ORIGIN || '').toLowerCase();
+const allowNoOrigin =
+  allowNoOriginSetting === 'true' ||
+  (allowNoOriginSetting !== 'false' && allowedOrigins.includes('http://localhost:5173'));
 
 app.use(cors({
   origin: (origin, callback) => {
-    // Allow requests with no origin (mobile apps, Postman, etc.)
-    if (!origin) return callback(null, true);
+    if (!origin) {
+      if (allowNoOrigin) return callback(null, true);
+      return callback(new Error('Missing origin not allowed'));
+    }
     
     if (allowedOrigins.includes(origin)) {
       callback(null, true);

@@ -29,6 +29,20 @@ import { PlusIcon } from './icons/PlusIcon.tsx';
 import { MaximizeIcon } from './icons/MaximizeIcon.tsx';
 import GreetingPreview from './GreetingPreview';
 
+type SharedPreviewSession = {
+    messages: TranscriptEntry[];
+    inputValue: string;
+    activeConversationId: string | null;
+    historyList: any[];
+    isFormSubmitted: boolean;
+    guestName: string;
+    guestEmail: string;
+    guestPhone: string;
+    guestAddress: string;
+};
+
+type SharedPreviewSessionSetter = (update: SharedPreviewSession | ((prev: SharedPreviewSession) => SharedPreviewSession)) => void;
+
 const safeUUID = () => {
     try {
         if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
@@ -138,7 +152,7 @@ const getConversationPreviewIdentity = (email: string, phone: string, name: stri
 const buildUserIdentityContext = (name?: string, email?: string, phone?: string, address?: string) => {
     const chunks: string[] = [];
     if (name?.trim()) chunks.push(`name="${name.trim()}"`);
-    if (email?.trim()) chunks.push(`email="${email.trim()}"`);
+    if (email?.trim() && isRealEmail(email)) chunks.push(`email="${email.trim()}"`);
     if (phone?.trim()) chunks.push(`phone="${normalizePhone(phone)}"`);
     if (address?.trim()) chunks.push(`address="${address.trim()}"`);
     if (chunks.length === 0) return '';
@@ -151,22 +165,53 @@ const bookingTool = {
     name: 'book_appointment',
     description: 'Call this to save a booking after you have confirmed: customer name, date, time, and location. Phone is optional.',
     parameters: {
-        type: 'OBJECT',
+        type: 'object',
         properties: {
-            title: { type: 'STRING', description: 'Service or purpose of the appointment' },
-            customer_name: { type: 'STRING', description: 'Full name of the customer' },
-            phone: { type: 'STRING', description: 'Phone number of the customer (optional)' },
-            date: { type: 'STRING', description: 'Date in YYYY-MM-DD format, e.g. 2026-04-14' },
-            time: { type: 'STRING', description: 'Time in HH:MM 24h format, e.g. 17:00' },
-            location: { type: 'STRING', description: 'Full address or meeting location' }
+            title: { type: 'string', description: 'Service or purpose of the appointment' },
+            customer_name: { type: 'string', description: 'Full name of the customer' },
+            phone: { type: 'string', description: 'Phone number of the customer (optional)' },
+            date: { type: 'string', description: 'Date in YYYY-MM-DD format, e.g. 2026-04-14' },
+            time: { type: 'string', description: 'Time in HH:MM 24h format, e.g. 17:00' },
+            location: { type: 'string', description: 'Full address or meeting location' }
         },
         required: ['title', 'customer_name', 'date', 'time', 'location']
     }
 };
 
+const rescheduleTool = {
+    name: 'reschedule_appointment',
+    description: 'Call this to change an existing booking date/time after user confirmation.',
+    parameters: {
+        type: 'object',
+        properties: {
+            booking_id: { type: 'string', description: 'calendar_events.id or appointment_id (APT-xxxx)' },
+            new_date: { type: 'string', description: 'New date in YYYY-MM-DD format, e.g. 2026-04-14' },
+            new_time: { type: 'string', description: 'New time in HH:MM 24h format, e.g. 17:00' },
+        },
+        required: ['booking_id', 'new_date', 'new_time']
+    }
+};
+
+const endCallTool = {
+    name: 'end_call',
+    description: 'Call this when the user wants to end the conversation. Provide a summary and any closing message.',
+    parameters: {
+        type: 'object',
+        properties: {
+            reason: { type: 'string', description: 'Brief reason why the call is ending (e.g. "user_requested", "appointment_booked", "issue_resolved")' },
+            closing_message: { type: 'string', description: 'Optional closing message to show to the user' }
+        },
+        required: ['reason']
+    }
+};
+
+
 const getNetworkFailureMessage = (err: unknown) => {
     const message = String((err as any)?.message || '').toLowerCase();
     const secureOrigin = typeof window !== 'undefined' && window.location.protocol === 'https:';
+    if (message.includes('quota') || message.includes('429') || message.includes('too many requests') || message.includes('resource_exhausted') || message.includes('over capacity')) {
+        return "I'm temporarily over capacity. Please try again in a moment.";
+    }
     if (secureOrigin && (message.includes('failed to fetch') || message.includes('networkerror'))) {
         return 'Network/TLS Error: Could not reach AI endpoint securely. Your SSL certificate for this domain appears invalid or untrusted. Fix HTTPS certificate chain, then retry.';
     }
@@ -188,7 +233,14 @@ const SocialChannelPreview: React.FC<{ channel: string; viewMode: string; mode: 
         const widths: Record<string, number> = { 'Minimal': 330, 'Compact': 375, 'Full': 420 };
         const heights: Record<string, number> = { 'Minimal': 560, 'Compact': 640, 'Full': 740 };
         const scale = config.mobileSize === 'Small' ? 0.9 : config.mobileSize === 'Large' ? 1.1 : 1;
-        return { width: `min(${(widths[config.layout] || 375) * scale}px, 100%)`, maxWidth: '100vw', height: `${(heights[config.layout] || 640) * scale}px`, borderRadius: '32px', overflow: 'hidden' } as React.CSSProperties;
+        return {
+            width: '100%',
+            maxWidth: '100vw',
+            height: '100%',
+            minHeight: '320px',
+            borderRadius: '20px',
+            overflow: 'hidden',
+        } as React.CSSProperties;
     };
 
     const sampleConvo = [
@@ -223,29 +275,29 @@ const SocialChannelPreview: React.FC<{ channel: string; viewMode: string; mode: 
                     </div>
                 </div>
                 {/* Chat area */}
-                <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2" style={{ backgroundColor: '#E5DDD5', backgroundImage: 'radial-gradient(circle, rgba(164,148,126,0.28) 1.5px, transparent 1.5px)', backgroundSize: '18px 18px' }}>
+                <div className="flex-1 overflow-y-auto px-2 sm:px-3 py-2 sm:py-3 space-y-2" style={{ backgroundColor: '#E5DDD5', backgroundImage: 'radial-gradient(circle, rgba(164,148,126,0.28) 1.5px, transparent 1.5px)', backgroundSize: '18px 18px' }}>
                     <div className="text-center my-2"><span className="bg-[#DFE4E9] text-gray-600 text-[10px] font-bold px-3 py-1 rounded-full">TODAY</span></div>
                     {sampleConvo.map((msg, i) => (
                         <div key={i} className={`flex ${msg.from === 'agent' ? 'justify-start' : 'justify-end'}`}>
-                            <div className={`max-w-[75%] px-3 py-2 rounded-2xl shadow-sm text-[12px] leading-snug ${
+                            <div className={`max-w-[90vw] sm:max-w-[75%] px-2 sm:px-3 py-2 rounded-2xl shadow-sm text-sm sm:text-[12px] leading-snug ${
                                 msg.from === 'agent'
                                     ? 'bg-white text-gray-800 rounded-tl-sm'
                                     : 'bg-[#DCF8C6] text-gray-800 rounded-tr-sm'
                             }`}>
                                 {msg.text}
-                                <span className="block text-right text-[9px] text-gray-400 mt-0.5">{i === 2 ? '9:41 ✓✓' : '9:40 ✓✓'}</span>
+                                <span className="block text-right text-[10px] text-gray-400 mt-0.5">{i === 2 ? '9:41 ✓✓' : '9:40 ✓✓'}</span>
                             </div>
                         </div>
                     ))}
                 </div>
                 {/* Input bar */}
-                <div className="bg-[#F0F0F0] px-2 py-2 flex items-center gap-2 shrink-0">
-                    <div className="flex-1 bg-white rounded-full flex items-center px-4 py-2 gap-2 shadow-sm">
+                <div className="bg-[#F0F0F0] px-1 sm:px-2 py-1.5 sm:py-2 flex items-center gap-1 sm:gap-2 shrink-0 sticky bottom-0 z-10">
+                    <div className="flex-1 bg-white rounded-full flex items-center px-2 sm:px-4 py-2 gap-1 sm:gap-2 shadow-sm">
                         <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 text-gray-400 shrink-0"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm4.24 16L12 15.45 7.77 18l1.12-4.81-3.73-3.23 4.92-.42L12 5l1.92 4.53 4.92.42-3.73 3.23L16.23 18z"/></svg>
-                        <input id="whatsappMessageInput" name="message" autoComplete="off" aria-label="WhatsApp message input" value={input} onChange={e => setInput(e.target.value)} placeholder="Message" className="flex-1 text-[12px] outline-none bg-transparent text-gray-700" />
+                        <input id="whatsappMessageInput" name="message" autoComplete="off" aria-label="WhatsApp message input" value={input} onChange={e => setInput(e.target.value)} placeholder="Message" className="flex-1 text-sm outline-none bg-transparent text-gray-700 min-h-[44px]" />
                         <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 text-gray-400 shrink-0"><path d="M21.99 4c0-1.1-.89-2-1.99-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14l4 4-.01-18z"/></svg>
                     </div>
-                    <button className="w-10 h-10 rounded-full bg-[#25D366] flex items-center justify-center shadow-md">
+                    <button className="w-10 h-10 min-h-[44px] rounded-full bg-[#25D366] flex items-center justify-center shadow-md">
                         <svg viewBox="0 0 24 24" fill="white" className="w-5 h-5"><path d="M12 14c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm-7 0h2c0 2.21 1.79 4 4 4v2c-3.31 0-6-2.69-6-6zm12 0c0 3.31-2.69 6-6 6v-2c2.21 0 4-1.79 4-4h2z"/></svg>
                     </button>
                 </div>
@@ -493,8 +545,8 @@ const SocialChannelPreview: React.FC<{ channel: string; viewMode: string; mode: 
                         <p className="text-[18px] font-black text-gray-900 dark:text-white">{agentName}</p>
                     </div>
                     <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-indigo-600"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        <div className="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-primary-600"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                         </div>
                         <img src={avatar} className="w-8 h-8 rounded-full object-cover" alt="agent" />
                     </div>
@@ -503,15 +555,15 @@ const SocialChannelPreview: React.FC<{ channel: string; viewMode: string; mode: 
                 <div className="flex gap-2 px-4 py-2.5 overflow-x-auto shrink-0 border-b border-gray-100 dark:border-gray-700 scrollbar-hide">
                     {['All Mail','Unread','Starred','Sent'].map((f,i)=>(
                         <span key={f} className={`text-[10px] font-bold px-3 py-1.5 rounded-full whitespace-nowrap ${
-                            i===0?'bg-indigo-600 text-white':'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400'
+                            i===0?'bg-primary-600 text-white':'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400'
                         }`}>{f}</span>
                     ))}
                 </div>
                 {/* Email list */}
                 <div className="flex-1 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700/50">
                     {emails.map((email, i) => (
-                        <div key={i} className={`px-4 py-3 flex items-start gap-3 hover:bg-gray-50 dark:hover:bg-white/[0.02] cursor-pointer ${email.unread ? 'bg-indigo-50/40 dark:bg-indigo-950/20' : ''}`}>
-                            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center shrink-0 text-white font-black text-sm">
+                        <div key={i} className={`px-4 py-3 flex items-start gap-3 hover:bg-gray-50 dark:hover:bg-white/[0.02] cursor-pointer ${email.unread ? 'bg-primary-50/40 dark:bg-indigo-950/20' : ''}`}>
+                            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary-400 to-purple-500 flex items-center justify-center shrink-0 text-white font-black text-sm">
                                 {email.from[0].toUpperCase()}
                             </div>
                             <div className="flex-1 min-w-0">
@@ -522,13 +574,13 @@ const SocialChannelPreview: React.FC<{ channel: string; viewMode: string; mode: 
                                 <p className={`text-[11px] truncate ${email.unread ? 'font-bold text-gray-800 dark:text-gray-100' : 'text-gray-600 dark:text-gray-400'}`}>{email.subject}</p>
                                 <p className="text-[10px] text-gray-400 truncate">{email.preview}</p>
                             </div>
-                            {email.unread && <div className="w-2 h-2 rounded-full bg-indigo-600 mt-1.5 shrink-0"></div>}
+                            {email.unread && <div className="w-2 h-2 rounded-full bg-primary-600 mt-1.5 shrink-0"></div>}
                         </div>
                     ))}
                 </div>
                 {/* Compose button */}
                 <div className="px-4 py-3 border-t border-gray-100 dark:border-gray-700 flex justify-end shrink-0 bg-white dark:bg-[#1C1C1E]">
-                    <button className="flex items-center gap-2 bg-indigo-600 text-white px-5 py-2.5 rounded-full text-[11px] font-black shadow-lg">
+                    <button className="flex items-center gap-2 bg-primary-600 text-white px-5 py-2.5 rounded-full text-[11px] font-black shadow-lg">
                         <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
                         Compose
                     </button>
@@ -555,8 +607,8 @@ const SocialChannelPreview: React.FC<{ channel: string; viewMode: string; mode: 
                 <div className="flex-1 flex flex-col items-center justify-center gap-6 px-8">
                     {/* Pulsing avatar rings */}
                     <div className="relative flex items-center justify-center">
-                        <div className="absolute w-36 h-36 rounded-full bg-indigo-500/10 animate-ping" style={{ animationDuration: '2s' }}></div>
-                        <div className="absolute w-28 h-28 rounded-full bg-indigo-500/20 animate-ping" style={{ animationDuration: '2s', animationDelay: '0.5s' }}></div>
+                        <div className="absolute w-36 h-36 rounded-full bg-primary-500/10 animate-ping" style={{ animationDuration: '2s' }}></div>
+                        <div className="absolute w-28 h-28 rounded-full bg-primary-500/20 animate-ping" style={{ animationDuration: '2s', animationDelay: '0.5s' }}></div>
                         <img
                             src={avatar}
                             alt={agentName}
@@ -566,7 +618,7 @@ const SocialChannelPreview: React.FC<{ channel: string; viewMode: string; mode: 
 
                     <div className="text-center">
                         <h2 className="text-white text-2xl font-black tracking-tight">{agentName}</h2>
-                        <p className="text-white/50 text-[11px] font-bold mt-1 uppercase tracking-widest">{config.role || 'AI Support Agent'}</p>
+                        <p className="text-white/50 text-[11px] font-bold mt-1 uppercase tracking-widest">{config.role || 'AI Support Specialist'}</p>
                         {/* Animated "calling" dots */}
                         <div className="flex items-center justify-center gap-1.5 mt-3">
                             <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-bounce" style={{ animationDelay: '0ms' }}></div>
@@ -679,7 +731,7 @@ const SocialChannelPreview: React.FC<{ channel: string; viewMode: string; mode: 
     );
 };
 
-const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', agentId, workspaceId, onMinimize, isMinimized, mode = 'builder', onBookingClick, onGreetingVisibilityChange }) => {
+const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', agentId, workspaceId, onMinimize, isMinimized, mode = 'builder', onBookingClick, onGreetingVisibilityChange, previewSession, setPreviewSession }) => {
     const { config } = useConfig();
     const previewTheme = (config.previewTheme || 'coreply') as PreviewTheme;
     const isJotformTheme = previewTheme === 'style2' || previewTheme === 'jotform';
@@ -697,8 +749,8 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         });
     }, [config.launcherPosition, config.layout, config.assistantName, agentId, mode, channel]);
 
-    const [messages, setMessages] = useState<TranscriptEntry[]>([]);
-    const [inputValue, setInputValue] = useState('');
+    const [localMessages, setLocalMessages] = useState<TranscriptEntry[]>([]);
+    const [localInputValue, setLocalInputValue] = useState('');
     const [activeTab, setActiveTab] = useState<'chat' | 'voice' | 'history' | 'bookings'>('chat');
 
     // If the currently active tab gets disabled by the builder, switch to the next enabled one
@@ -722,14 +774,19 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     const [attachedFile, setAttachedFile] = useState<{ name: string; dataUrl: string; type: string } | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     
-    const [isFormSubmitted, setIsFormSubmitted] = useState(false);
-    const [guestName, setGuestName] = useState('');
-    const [guestEmail, setGuestEmail] = useState('');
-    const [guestPhone, setGuestPhone] = useState('');
-    const [guestAddress, setGuestAddress] = useState('');
-    const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+    const [localIsFormSubmitted, setLocalIsFormSubmitted] = useState(false);
+    const [localGuestName, setLocalGuestName] = useState('');
+    const [localGuestEmail, setLocalGuestEmail] = useState('');
+    const [localGuestPhone, setLocalGuestPhone] = useState('');
+    const shouldSkipDemoWrite = () => {
+        if ((import.meta as any).env?.DEV) return false;
+        if (!workspaceId) return false;
+        try { return String(workspaceId).startsWith('mock-'); } catch { return false; }
+    };
+    const [localGuestAddress, setLocalGuestAddress] = useState('');
+    const [localActiveConversationId, setLocalActiveConversationId] = useState<string | null>(null);
 
-    const [historyList, setHistoryList] = useState<any[]>([]);
+    const [localHistoryList, setLocalHistoryList] = useState<any[]>([]);
     const [bookingList, setBookingList] = useState<any[]>([]);
     const [isLoadingHistory, setIsLoadingHistory] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -739,6 +796,70 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     const activeConvIdRef = useRef<string | null>(null);
     const guestEmailRef = useRef<string>('');
     const hasStartedRef = useRef<boolean>(false);
+
+    const sharedPreviewSession = previewSession as SharedPreviewSession | undefined;
+    const sharedPreviewSessionSetter = setPreviewSession as SharedPreviewSessionSetter | undefined;
+    const updateSharedPreviewSession = <K extends keyof SharedPreviewSession>(
+        key: K,
+        value: React.SetStateAction<SharedPreviewSession[K]>
+    ) => {
+        if (!sharedPreviewSessionSetter) return;
+        sharedPreviewSessionSetter((prev) => ({
+            ...prev,
+            [key]: typeof value === 'function'
+                ? (value as (prevValue: SharedPreviewSession[K]) => SharedPreviewSession[K])(prev[key])
+                : value,
+        }));
+    };
+
+    const messages = sharedPreviewSession ? sharedPreviewSession.messages : localMessages;
+    const setMessages: React.Dispatch<React.SetStateAction<TranscriptEntry[]>> = sharedPreviewSession
+        ? (value) => updateSharedPreviewSession('messages', value)
+        : setLocalMessages;
+    const inputValue = sharedPreviewSession ? sharedPreviewSession.inputValue : localInputValue;
+    const setInputValue: React.Dispatch<React.SetStateAction<string>> = sharedPreviewSession
+        ? (value) => updateSharedPreviewSession('inputValue', value)
+        : setLocalInputValue;
+    const isFormSubmitted = sharedPreviewSession ? sharedPreviewSession.isFormSubmitted : localIsFormSubmitted;
+    const setIsFormSubmitted: React.Dispatch<React.SetStateAction<boolean>> = sharedPreviewSession
+        ? (value) => updateSharedPreviewSession('isFormSubmitted', value)
+        : setLocalIsFormSubmitted;
+    const guestName = sharedPreviewSession ? sharedPreviewSession.guestName : localGuestName;
+    const setGuestName: React.Dispatch<React.SetStateAction<string>> = sharedPreviewSession
+        ? (value) => updateSharedPreviewSession('guestName', value)
+        : setLocalGuestName;
+    const guestEmail = sharedPreviewSession ? sharedPreviewSession.guestEmail : localGuestEmail;
+    const setGuestEmail: React.Dispatch<React.SetStateAction<string>> = sharedPreviewSession
+        ? (value) => updateSharedPreviewSession('guestEmail', value)
+        : setLocalGuestEmail;
+    const guestPhone = sharedPreviewSession ? sharedPreviewSession.guestPhone : localGuestPhone;
+    const setGuestPhone: React.Dispatch<React.SetStateAction<string>> = sharedPreviewSession
+        ? (value) => updateSharedPreviewSession('guestPhone', value)
+        : setLocalGuestPhone;
+    const guestAddress = sharedPreviewSession ? sharedPreviewSession.guestAddress : localGuestAddress;
+    const setGuestAddress: React.Dispatch<React.SetStateAction<string>> = sharedPreviewSession
+        ? (value) => updateSharedPreviewSession('guestAddress', value)
+        : setLocalGuestAddress;
+    const activeConversationId = sharedPreviewSession ? sharedPreviewSession.activeConversationId : localActiveConversationId;
+    const setActiveConversationId: React.Dispatch<React.SetStateAction<string | null>> = sharedPreviewSession
+        ? (value) => updateSharedPreviewSession('activeConversationId', value)
+        : setLocalActiveConversationId;
+    const historyList = sharedPreviewSession ? sharedPreviewSession.historyList : localHistoryList;
+    const setHistoryList: React.Dispatch<React.SetStateAction<any[]>> = sharedPreviewSession
+        ? (value) => updateSharedPreviewSession('historyList', value)
+        : setLocalHistoryList;
+
+    useEffect(() => {
+        activeConvIdRef.current = activeConversationId;
+    }, [activeConversationId]);
+
+    useEffect(() => {
+        guestEmailRef.current = guestEmail || '';
+    }, [guestEmail]);
+
+    useEffect(() => {
+        hasStartedRef.current = isFormSubmitted;
+    }, [isFormSubmitted]);
 
     useEffect(() => {
         // Guard: only auto-start once per component mount
@@ -930,23 +1051,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         let currentConvId = activeConvIdRef.current;
         if (currentConvId) {
             try {
-                await supabase.from('inbox_messages').insert({ 
-                    conversation_id: currentConvId, 
-                    role: role === 'user' ? 'user' : 'agent', 
-                    content: text 
-                });
-                await supabase.from('inbox_conversations').update({ 
-                    last_message_preview: text, 
-                    updated_at: new Date().toISOString(),
-                    unread: role === 'user'
-                }).eq('id', currentConvId);
-            } catch (e) {
-                console.error("Persist Error:", e);
-            }
-        } else if (workspaceId && agentId) {
-            try {
-                currentConvId = await ensureConversationExists();
-                if (currentConvId) {
+                if (!shouldSkipDemoWrite()) {
                     await supabase.from('inbox_messages').insert({ 
                         conversation_id: currentConvId, 
                         role: role === 'user' ? 'user' : 'agent', 
@@ -957,6 +1062,30 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                         updated_at: new Date().toISOString(),
                         unread: role === 'user'
                     }).eq('id', currentConvId);
+                } else {
+                    console.warn('Skipping message persist for demo workspace in non-DEV environment.');
+                }
+            } catch (e) {
+                console.error("Persist Error:", e);
+            }
+        } else if (workspaceId && agentId) {
+            try {
+                currentConvId = await ensureConversationExists();
+                if (currentConvId) {
+                    if (!shouldSkipDemoWrite()) {
+                        await supabase.from('inbox_messages').insert({ 
+                            conversation_id: currentConvId, 
+                            role: role === 'user' ? 'user' : 'agent', 
+                            content: text 
+                        });
+                        await supabase.from('inbox_conversations').update({ 
+                            last_message_preview: text, 
+                            updated_at: new Date().toISOString(),
+                            unread: role === 'user'
+                        }).eq('id', currentConvId);
+                    } else {
+                        console.warn('Skipping message persist for demo workspace in non-DEV environment.');
+                    }
                 }
             } catch (e) {
                 console.error("Persist Error:", e);
@@ -1046,9 +1175,30 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                     if (bookRes.ok) {
                         const successBody = await bookRes.json().catch(() => ({}));
                         console.log('[BookingTool] SUCCESS:', successBody);
-                        if (activeTab === 'bookings' || activeTab === 'history') {
-                            void fetchHistory();
-                        }
+                        
+                        // Immediately add booking to UI without waiting for fetchHistory
+                        const newBooking = {
+                            id: successBody.id || `APT-${Math.floor(1000 + Math.random() * 9000)}`,
+                            workspace_id: workspaceId,
+                            agent_id: agentId || null,
+                            conversation_id: currentConvId || null,
+                            title: bookingTitle,
+                            date: normalizedDate,
+                            time: normalizedTime,
+                            event_date: normalizedDate,
+                            event_time: normalizedTime,
+                            location: location || null,
+                            contact_name: bookingName,
+                            customer_name: bookingName,
+                            customer_phone: resolvedPhone || null,
+                            appointment_id: `APT-${Math.floor(1000 + Math.random() * 9000)}`,
+                            color: 'bg-primary-100 text-primary-700',
+                            created_at: new Date().toISOString(),
+                        };
+                        setBookingList(prev => [newBooking, ...prev]);
+                        
+                        // Also refresh from server for consistency
+                        void fetchHistory();
                         responses.push({ id: call.id, name: call.name, response: { result: 'SUCCESS: Appointment booked.' } });
                     } else if (bookRes.status === 409) {
                         const body = await bookRes.json();
@@ -1067,6 +1217,70 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                 continue;
             }
 
+            if (call.name === 'reschedule_appointment') {
+                const { booking_id, new_date, new_time } = call.args;
+                const bookingId = String(booking_id || '').trim();
+                const normalizedDate = normalizeBookingDateInput(String(new_date || ''));
+                const normalizedTime = normalizeBookingTimeInput(String(new_time || ''));
+
+                if (!bookingId || !normalizedDate || !normalizedTime) {
+                    responses.push({
+                        id: call.id,
+                        name: call.name,
+                        response: { result: 'ERROR: Missing booking_id or invalid new_date/new_time format.' },
+                    });
+                    continue;
+                }
+
+                try {
+                    const { data: sessionData } = await supabase.auth.getSession();
+                    const token = sessionData?.session?.access_token;
+                    const endpoint = token ? `/api/bookings/book/${encodeURIComponent(bookingId)}` : `/api/public/book/${encodeURIComponent(bookingId)}`;
+                    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+                    if (token) {
+                        headers['Authorization'] = `Bearer ${token}`;
+                        headers['x-workspace-id'] = workspaceId as string;
+                    }
+
+                    const res = await fetch(endpoint, {
+                        method: 'PATCH',
+                        headers,
+                        body: JSON.stringify({
+                            workspace_id: workspaceId,
+                            date: normalizedDate,
+                            time: normalizedTime,
+                        }),
+                    });
+
+                    if (res.ok) {
+                        void fetchHistory();
+                        responses.push({ id: call.id, name: call.name, response: { result: 'SUCCESS: Appointment rescheduled.' } });
+                    } else if (res.status === 409) {
+                        const body = await res.json().catch(() => ({}));
+                        responses.push({ id: call.id, name: call.name, response: { result: `CONFLICT: ${body.error || 'Requested new time is already booked.'}` } });
+                    } else {
+                        const body = await res.json().catch(() => ({}));
+                        responses.push({ id: call.id, name: call.name, response: { result: `ERROR: ${body.error || 'Could not reschedule appointment.'}` } });
+                    }
+                } catch (e) {
+                    console.error('[RescheduleTool] Exception:', e);
+                    responses.push({ id: call.id, name: call.name, response: { result: 'ERROR: Could not complete reschedule request.' } });
+                }
+                continue;
+            }
+
+            if (call.name === 'end_call') {
+                const { reason, closing_message } = call.args;
+                console.log('[EndCallTool] Ending call:', reason, closing_message);
+                responses.push({ id: call.id, name: call.name, response: { result: 'SUCCESS: Call ending.' } });
+                // Trigger graceful stop after short delay to allow agent to finish speaking
+                setTimeout(() => {
+                    console.log('[EndCallTool] Triggering stopChat');
+                    stopChat();
+                }, 500);
+                continue;
+            }
+
             responses.push({
                 id: call.id,
                 name: call.name,
@@ -1080,9 +1294,9 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         { ...config, systemPrompt: systemPromptWithIdentity },
         handleSaveMessage,
         messages,
-        [bookingTool],
+        [bookingTool, rescheduleTool, endCallTool],
         handleToolCall,
-        { workspaceId, agentId, userData: { name: guestName, email: guestEmail, phone: guestPhone, address: guestAddress } }
+        { workspaceId, agentId, userData: { name: guestName, email: isRealEmail(guestEmail) ? guestEmail : '', phone: guestPhone, address: guestAddress } }
     );
 
     useEffect(() => { if (messagesEndRef.current) messagesEndRef.current.scrollIntoView({ behavior: 'smooth' }); }, [messages, transcript, isTyping]);
@@ -1115,6 +1329,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     }, [connectionState, isCCEnabled, liveVoiceTranscript]);
 
     const isVoiceTab = activeTab === 'voice';
+    const universalVoiceRole = 'Support Specialist';
     const showHeaderPortrait = !isVoiceTab;
     const headerStyle = isJotformTheme
         ? { background: `linear-gradient(135deg, ${accentColor} 0%, #1e2b61 100%)` }
@@ -1130,7 +1345,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         : 'bg-white dark:bg-[#0B0C10] border-t border-gray-50 dark:border-white/5 shrink-0';
     const historyCardClass = isJotformTheme
         ? 'bg-white p-4 rounded-[24px] border border-[#ecd8cd] hover:border-[#d6b6a5] transition-all shadow-sm cursor-pointer group'
-        : 'bg-white dark:bg-[#1A1D23] p-4 rounded-xl border border-gray-100 dark:border-white/5 hover:border-indigo-500/30 transition-all shadow-sm cursor-pointer group';
+        : 'bg-white dark:bg-[#1A1D23] p-4 rounded-xl border border-gray-100 dark:border-white/5 hover:border-primary-500/30 transition-all shadow-sm cursor-pointer group';
     const assistantBubbleClass = isJotformTheme
         ? 'bg-white text-[#5f2c12] border border-[#ecd8cd] rounded-[22px] rounded-bl-md shadow-sm'
         : 'bg-white dark:bg-[#1A1D23] dark:text-white border border-gray-100 dark:border-white/5 rounded-bl-none';
@@ -1141,7 +1356,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         ? 'flex-1 bg-[#f6ece5] rounded-2xl px-4 py-3 text-sm outline-none text-[#6a3112] placeholder:text-[#bf9f8f]'
         : 'flex-1 bg-gray-100 dark:bg-white/5 rounded-xl px-4 py-2.5 text-sm outline-none dark:text-white';
     const navInactiveClass = isJotformTheme ? 'text-[#c19d8f]' : 'text-gray-400';
-    const navActiveClass = isJotformTheme ? 'text-[#7b3416]' : 'text-indigo-600';
+    const navActiveClass = isJotformTheme ? 'text-[#7b3416]' : 'text-primary-600';
     const voicePanelClass = isJotformTheme
         ? 'flex-1 flex flex-col relative overflow-hidden bg-[#fffaf6]'
         : 'flex-1 flex flex-col relative bg-white dark:bg-[#0B0C10] overflow-hidden';
@@ -1264,6 +1479,13 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         if (identity.email) convInsert.email = identity.email;
         if (identity.phone) convInsert.phone = identity.phone;
         if (identity.address) convInsert.location = identity.address;
+
+        if (shouldSkipDemoWrite()) {
+            const fakeId = `mock-conv-${Date.now()}`;
+            setActiveConversationId(fakeId);
+            activeConvIdRef.current = fakeId;
+            return fakeId;
+        }
 
         const { data, error } = await supabase.from('inbox_conversations').insert(convInsert).select().single();
         if (error) {
@@ -1470,7 +1692,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                     message: userTxt,
                     userData: {
                         name: guestName || null,
-                        email: guestEmail || null,
+                        email: isRealEmail(guestEmail) ? guestEmail : null,
                         phone: normalizePhone(guestPhone) || null,
                         address: guestAddress || null,
                     },
@@ -1478,13 +1700,14 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                         role: m.role === 'user' ? 'user' : 'assistant',
                         content: m.text,
                     })),
-                    tools: [bookingTool],
+                    tools: [bookingTool, rescheduleTool],
                 }),
             });
 
             const data = await response.json().catch(() => ({}));
             if (!response.ok) {
-                throw new Error(data.error || 'AI response failed');
+                const reason = [data.error, data.details].filter(Boolean).join(': ');
+                throw new Error(reason || 'AI response failed');
             }
 
             if (data.tool_calls && data.tool_calls.length > 0) {
@@ -1515,7 +1738,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                         message: `Tool execution results: ${toolResultMsg}. Provide a friendly summary and ask if they need anything else.`,
                         userData: {
                             name: guestName || null,
-                            email: guestEmail || null,
+                            email: isRealEmail(guestEmail) ? guestEmail : null,
                             phone: normalizePhone(guestPhone) || null,
                             address: guestAddress || null,
                         },
@@ -1526,7 +1749,12 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                     }),
                 });
                 const finalData = await finalRes.json().catch(() => ({}));
+                if (!finalRes.ok) {
+                    const reason = [finalData.error, finalData.details].filter(Boolean).join(': ');
+                    throw new Error(reason || 'AI follow-up response failed');
+                }
                 await handleSaveMessage('assistant', finalData.response || 'Your appointment has been booked successfully!');
+                void fetchHistory();
                 return;
             }
 
@@ -1581,15 +1809,31 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
 
     const getContainerStyles = () => {
         if (mode === 'widget') return { width: '100%', height: '100%', minHeight: '100%', borderRadius: '20px', display: 'flex', flexDirection: 'column' as const };
-        if (viewMode === 'desktop') return { width: '100%', height: '100%', borderRadius: '0' };
         const widths = { 'Minimal': 330, 'Compact': 375, 'Full': 420 };
-        const heights = { 'Minimal': 560, 'Compact': 640, 'Full': 740 };
+        const tabHeights: Record<string, { Minimal: number; Compact: number; Full: number }> = {
+            voice: { Minimal: 700, Compact: 780, Full: 860 },
+            chat: { Minimal: 560, Compact: 640, Full: 740 },
+            bookings: { Minimal: 560, Compact: 640, Full: 740 },
+            history: { Minimal: 560, Compact: 640, Full: 740 },
+        };
         const scale = config.mobileSize === 'Small' ? 0.9 : config.mobileSize === 'Large' ? 1.1 : 1;
+        const layoutKey = (config.layout || 'Compact') as 'Minimal' | 'Compact' | 'Full';
+        const baseHeight = (tabHeights[activeTab] || tabHeights.chat)[layoutKey] || tabHeights.chat.Compact;
+
+        if (viewMode === 'desktop') {
+            return {
+                width: `${(widths[layoutKey] || widths.Compact) * scale}px`,
+                maxWidth: 'calc(100vw - 220px)',
+                height: `${baseHeight * scale}px`,
+                borderRadius: '32px',
+            };
+        }
+
         // Mobile-responsive: Use max-width on small screens
         return { 
-            width: `min(${(widths[config.layout] || 375) * scale}px, 100%)`, 
+            width: `min(${(widths[layoutKey] || 375) * scale}px, 100%)`, 
             maxWidth: '100vw',
-            height: `${(heights[config.layout] || 640) * scale}px`, 
+            height: `${baseHeight * scale}px`, 
             borderRadius: '32px' 
         };
     };
@@ -1621,7 +1865,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                     <h4 className="text-white font-black text-sm uppercase tracking-tight leading-none truncate max-w-[100px]">{config.assistantName}</h4>
                                     <span className="bg-white/20 px-1.5 py-0.5 rounded text-[7px] font-bold text-white uppercase tracking-tighter">AI</span>
                                 </div>
-                                <p className="text-[9px] text-white/70 font-bold uppercase tracking-widest mt-1 truncate">{config.role || 'Support Agent'}</p>
+                                <p className="text-[9px] text-white/70 font-bold uppercase tracking-widest mt-1 truncate">{universalVoiceRole}</p>
                             </div>
                             <div className="mx-2">
                                 <span className="text-yellow-400 font-mono font-black text-sm tracking-widest">{formatDuration(callDuration)}</span>
@@ -1674,7 +1918,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                         <h3 className={`font-black text-white leading-none ${isJotformTheme ? 'text-lg tracking-tight' : 'text-base uppercase tracking-tight'}`}>{config.assistantName}</h3>
                         <span className={`px-1.5 py-0.5 rounded-[4px] text-[7px] font-bold text-white uppercase ${isJotformTheme ? 'bg-white/15' : 'bg-white/20'}`}>AI</span>
                     </div>
-                    <p className={`font-medium tracking-wide truncate ${isJotformTheme ? 'text-[11px] text-white/85' : 'text-[10px] text-white/90'}`}>{config.role || 'Support Agent'}</p>
+                    <p className={`font-medium tracking-wide truncate ${isJotformTheme ? 'text-[11px] text-white/85' : 'text-[10px] text-white/90'}`}>{isVoiceTab ? universalVoiceRole : (config.role || universalVoiceRole)}</p>
                     {isVoiceTab && (
                         <p className={`mt-1 font-semibold tracking-wide ${isJotformTheme ? 'text-[10px] text-white/70' : 'text-[9px] text-white/70 uppercase'}`}>
                             {connectionState === 'active' ? (isAssistantSpeaking ? 'Talking now' : 'Listening now') : connectionState === 'connecting' ? 'Connecting voice session' : connectionState === 'ended' ? 'Call ended' : 'Voice assistant ready'}
@@ -1683,10 +1927,10 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                 </div>
                 <div className="absolute top-3 right-3 flex items-center gap-1.5">
                     <div className="relative" ref={menuRef}>
-                        <button onClick={() => setIsHeaderMenuOpen(!isHeaderMenuOpen)} className={`min-w-[44px] min-h-[44px] w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full bg-white text-gray-900 shadow-lg hover:scale-105 transition-all ${isHeaderMenuOpen ? 'ring-2 ring-indigo-500' : ''}`}><MenuVerticalIcon className="w-4 h-4" /></button>
+                        <button onClick={() => setIsHeaderMenuOpen(!isHeaderMenuOpen)} className={`min-w-[44px] min-h-[44px] w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full bg-white text-gray-900 shadow-lg hover:scale-105 transition-all ${isHeaderMenuOpen ? 'ring-2 ring-primary-500' : ''}`}><MenuVerticalIcon className="w-4 h-4" /></button>
                         {isHeaderMenuOpen && (
                             <div className="absolute top-full right-0 mt-2 w-48 bg-white dark:bg-[#1A1D23] rounded-xl shadow-2xl border border-gray-100 dark:border-white/10 py-1 overflow-hidden fade-in zoom-in-95 origin-top-right">
-                                <button onClick={handleNewChat} className="w-full text-left px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 flex items-center gap-2 transition-colors"><PlusIcon className="w-4 h-4" /> New Chat</button>
+                                <button onClick={handleNewChat} className="w-full text-left px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 flex items-center gap-2 transition-colors"><PlusIcon className="w-4 h-4" /> New Chat</button>
                             </div>
                         )}
                     </div>
@@ -1725,7 +1969,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                 </div>
                             )}
                         </div>
-                        <button disabled={(config.requireName && !guestName) || (config.requireEmail && !guestEmail) || (config.requirePhone && !guestPhone) || (config.requireAddress && !guestAddress) || isTyping} onClick={() => handleStartConversation()} className="mt-auto w-full bg-indigo-600 text-white font-black py-4 rounded-2xl uppercase text-[10px] tracking-[0.2em] shadow-xl active:scale-95 disabled:opacity-50 transition-all flex items-center justify-center gap-2" style={{ backgroundColor: config.headerColor }}>{isTyping && <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>}Start Conversation</button>
+                        <button disabled={(config.requireName && !guestName) || (config.requireEmail && !guestEmail) || (config.requirePhone && !guestPhone) || (config.requireAddress && !guestAddress) || isTyping} onClick={() => handleStartConversation(isRealEmail(guestEmail) ? guestEmail : undefined, guestName || undefined, guestAddress || undefined, guestPhone || undefined)} className="mt-auto w-full bg-primary-600 text-white font-black py-4 rounded-2xl uppercase text-[10px] tracking-[0.2em] shadow-xl active:scale-95 disabled:opacity-50 transition-all flex items-center justify-center gap-2" style={{ backgroundColor: config.headerColor }}>{isTyping && <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>}Start Conversation</button>
                     </div>
                 ) : (
                     activeTab === 'chat' ? (
@@ -1740,7 +1984,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                         {config.showButtons && config.greetingButtons && config.greetingButtons.length > 0 && (
                                             <div className="ml-10 flex flex-wrap gap-2 animate-in slide-in-from-left-2 duration-700">
                                                 {config.greetingButtons.map(btn => (
-                                                    <button key={btn.id} onClick={() => handleSendText(btn.text)} className="px-4 py-2 rounded-xl bg-white dark:bg-[#1A1D23] border border-gray-100 dark:border-white/5 text-[10px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400 shadow-sm hover:scale-105 active:scale-95 transition-all">{btn.text}</button>
+                                                    <button key={btn.id} onClick={() => handleSendText(btn.text)} className="px-4 py-2 rounded-xl bg-white dark:bg-[#1A1D23] border border-gray-100 dark:border-white/5 text-[10px] font-black uppercase tracking-widest text-primary-600 dark:text-primary-400 shadow-sm hover:scale-105 active:scale-95 transition-all">{btn.text}</button>
                                                 ))}
                                             </div>
                                         )}
@@ -1759,9 +2003,9 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                 <div ref={messagesEndRef} />
                             </div>
                             {attachedFile && (
-                                <div className="px-4 py-2 bg-indigo-50 dark:bg-indigo-900/20 border-t border-indigo-100 dark:border-indigo-500/20 flex items-center gap-2">
-                                    <PaperclipIcon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                                    <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 truncate flex-1">{attachedFile.name}</span>
+                                <div className="px-4 py-2 bg-primary-50 dark:bg-primary-900/20 border-t border-primary-100 dark:border-primary-500/20 flex items-center gap-2">
+                                    <PaperclipIcon className="w-3.5 h-3.5 text-primary-500 shrink-0" />
+                                    <span className="text-[10px] font-bold text-primary-700 dark:text-primary-300 truncate flex-1">{attachedFile.name}</span>
                                     <button onClick={() => setAttachedFile(null)} className="text-[9px] font-black text-red-500 hover:text-red-700 uppercase tracking-wider">✕</button>
                                 </div>
                             )}
@@ -1769,13 +2013,13 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                 <input ref={fileInputRef} type="file" hidden accept="image/*,application/pdf,.doc,.docx,.txt" onChange={handleFileAttach} />
                                 <button
                                     onClick={() => fileInputRef.current?.click()}
-                                    className={`min-w-[40px] min-h-[40px] w-10 h-10 rounded-xl flex items-center justify-center transition-all ${isJotformTheme ? 'bg-[#f6ece5] text-[#8d4c26] hover:bg-[#ecd9cc]' : 'bg-gray-100 dark:bg-white/5 text-gray-500 dark:text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:text-indigo-400 dark:hover:bg-indigo-900/20'}`}
+                                    className={`min-w-[40px] min-h-[40px] w-10 h-10 rounded-xl flex items-center justify-center transition-all ${isJotformTheme ? 'bg-[#f6ece5] text-[#8d4c26] hover:bg-[#ecd9cc]' : 'bg-gray-100 dark:bg-white/5 text-gray-500 dark:text-gray-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:text-primary-400 dark:hover:bg-primary-900/20'}`}
                                     title="Attach file"
                                 >
                                     <PaperclipIcon className="w-4 h-4" />
                                 </button>
                                 <input id="widgetMessageInput" name="message" autoComplete="off" aria-label="Chat message input" value={inputValue} onChange={e => setInputValue(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSendText()} placeholder="Type here..." className={textInputClass} />
-                                <button onClick={() => handleSendText()} disabled={!inputValue.trim() || isTyping} className={`min-w-[44px] min-h-[44px] w-12 h-12 sm:w-10 sm:h-10 text-white flex items-center justify-center disabled:opacity-50 ${isJotformTheme ? 'rounded-2xl shadow-lg' : 'rounded-xl bg-indigo-600'}`} style={{ backgroundColor: config.headerColor }}><SendIcon className="w-4 h-4" /></button>
+                                <button onClick={() => handleSendText()} disabled={!inputValue.trim() || isTyping} className={`min-w-[44px] min-h-[44px] w-12 h-12 sm:w-10 sm:h-10 text-white flex items-center justify-center disabled:opacity-50 ${isJotformTheme ? 'rounded-2xl shadow-lg' : 'rounded-xl bg-primary-600'}`} style={{ backgroundColor: config.headerColor }}><SendIcon className="w-4 h-4" /></button>
                             </div>
                         </>
                     ) : activeTab === 'voice' ? (
@@ -1785,11 +2029,11 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                     {!isCCEnabled && <div className={activeVoiceHeaderClass}>
                                             <span className={`text-sm font-semibold ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-300'}`}>{isAssistantSpeaking ? 'Talking' : 'Listening'}</span>
                                             <div className="flex items-center gap-1.5">
-                                                <div className={`w-2 h-2 rounded-full ${isJotformTheme ? 'bg-[#d9c8ff]' : 'bg-indigo-300'} animate-bounce`}></div>
-                                                <div className={`w-2 h-2 rounded-full ${isJotformTheme ? 'bg-[#c9b8ff]' : 'bg-indigo-400'} animate-bounce`} style={{ animationDelay: '120ms' }}></div>
-                                                <div className={`w-2 h-2 rounded-full ${isJotformTheme ? 'bg-[#b29aff]' : 'bg-indigo-500'} animate-bounce`} style={{ animationDelay: '240ms' }}></div>
+                                                <div className={`w-2 h-2 rounded-full ${isJotformTheme ? 'bg-[#d9c8ff]' : 'bg-primary-300'} animate-bounce`}></div>
+                                                <div className={`w-2 h-2 rounded-full ${isJotformTheme ? 'bg-[#c9b8ff]' : 'bg-primary-400'} animate-bounce`} style={{ animationDelay: '120ms' }}></div>
+                                                <div className={`w-2 h-2 rounded-full ${isJotformTheme ? 'bg-[#b29aff]' : 'bg-primary-500'} animate-bounce`} style={{ animationDelay: '240ms' }}></div>
                                             </div>
-                                            <span className={`text-xl font-mono font-black tracking-widest ${isJotformTheme ? 'text-[#7b3416]' : 'text-indigo-600'}`}>{formatDuration(callDuration)}</span>
+                                            <span className={`text-xl font-mono font-black tracking-widest ${isJotformTheme ? 'text-[#7b3416]' : 'text-primary-600'}`}>{formatDuration(callDuration)}</span>
                                     </div>}
                                     <div className={`${activeVoiceBodyClass} ${isCCEnabled ? 'px-0 pb-0 pt-0' : ''}`}>
                                         {isCCEnabled ? (
@@ -1820,23 +2064,23 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                                             <div className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(217,178,155,0.26)_0%,rgba(255,255,255,0)_68%)]"></div>
                                                         ) : (
                                                             <>
-                                                                <div className="absolute inset-2 rounded-full bg-indigo-500/10 animate-ping" style={{ animationDuration: '2.2s' }}></div>
-                                                                <div className="absolute inset-5 rounded-full bg-indigo-400/10 animate-ping" style={{ animationDuration: '2.2s', animationDelay: '0.4s' }}></div>
+                                                                <div className="absolute inset-2 rounded-full bg-primary-500/10 animate-ping" style={{ animationDuration: '2.2s' }}></div>
+                                                                <div className="absolute inset-5 rounded-full bg-primary-400/10 animate-ping" style={{ animationDuration: '2.2s', animationDelay: '0.4s' }}></div>
                                                             </>
                                                         )}
                                                         <div className={`relative overflow-hidden rounded-full border-4 ${isMinimalLayout ? 'h-24 w-24' : 'h-32 w-32'} ${isJotformTheme ? 'border-[#f2e2d8] bg-[#f8ebe3]' : 'border-white bg-gray-100 dark:border-white/10'}`}>
                                                             <img src={config.avatarUrl} className="h-full w-full object-cover" alt="avatar" />
-                                                            {isAssistantSpeaking && <div className={`absolute inset-0 flex items-center justify-center gap-1 ${isJotformTheme ? 'bg-[#7b3416]/10' : 'bg-indigo-600/10'}`}><div className="w-1.5 h-10 bg-white rounded-full animate-bounce"></div><div className="w-1.5 h-14 bg-white rounded-full animate-bounce delay-100"></div><div className="w-1.5 h-10 bg-white rounded-full animate-bounce delay-200"></div></div>}
+                                                            {isAssistantSpeaking && <div className={`absolute inset-0 flex items-center justify-center gap-1 ${isJotformTheme ? 'bg-[#7b3416]/10' : 'bg-primary-600/10'}`}><div className="w-1.5 h-10 bg-white rounded-full animate-bounce"></div><div className="w-1.5 h-14 bg-white rounded-full animate-bounce delay-100"></div><div className="w-1.5 h-10 bg-white rounded-full animate-bounce delay-200"></div></div>}
                                                         </div>
                                                     </div>
                                                     <h3 className={`${isMinimalLayout ? 'text-2xl' : 'text-4xl'} font-black tracking-tight ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-900 dark:text-white uppercase'}`}>{config.assistantName}</h3>
-                                                    <p className={`mt-2 ${isMinimalLayout ? 'text-xs' : 'text-sm'} font-medium ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-400 uppercase tracking-wide'}`}>{config.role || 'Support Agent'}</p>
+                                                    <p className={`mt-2 ${isMinimalLayout ? 'text-xs' : 'text-sm'} font-medium ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-400 uppercase tracking-wide'}`}>{universalVoiceRole}</p>
                                                 </div>
                                             </div>
                                         )}
                                     </div>
                                     <div className={activeVoiceControlsClass}>
-                                        <button onClick={toggleMute} className={`${isMinimalLayout ? 'min-w-[46px] min-h-[46px] w-12 h-12' : 'min-w-[56px] min-h-[56px] w-14 h-14'} rounded-full border shadow-lg transition-all ${isMuted ? 'bg-red-500 text-white border-red-500' : isJotformTheme ? 'bg-[#eef0ff] text-[#4c5188] border-[#e0e4fb]' : 'bg-white text-indigo-600 border-white dark:bg-[#151924] dark:border-white/10'}`}>{isMuted ? <MicOffIcon className={`${isMinimalLayout ? 'w-5 h-5' : 'w-6 h-6'}`} /> : <MicIcon className={`${isMinimalLayout ? 'w-5 h-5' : 'w-6 h-6'}`} />}</button>
+                                        <button onClick={toggleMute} className={`${isMinimalLayout ? 'min-w-[46px] min-h-[46px] w-12 h-12' : 'min-w-[56px] min-h-[56px] w-14 h-14'} rounded-full border shadow-lg transition-all ${isMuted ? 'bg-red-500 text-white border-red-500' : isJotformTheme ? 'bg-[#eef0ff] text-[#4c5188] border-[#e0e4fb]' : 'bg-white text-primary-600 border-white dark:bg-[#151924] dark:border-white/10'}`}>{isMuted ? <MicOffIcon className={`${isMinimalLayout ? 'w-5 h-5' : 'w-6 h-6'}`} /> : <MicIcon className={`${isMinimalLayout ? 'w-5 h-5' : 'w-6 h-6'}`} />}</button>
                                         <button onClick={() => setIsCCEnabled(!isCCEnabled)} className={`${isMinimalLayout ? 'min-w-[46px] min-h-[46px] w-12 h-12' : 'min-w-[56px] min-h-[56px] w-14 h-14'} rounded-full flex items-center justify-center shadow-lg transition-colors ${isCCEnabled ? 'text-white' : isJotformTheme ? 'bg-white text-[#7b3416] border border-[#ead9cf]' : 'bg-white text-gray-400 border border-gray-100 dark:bg-[#151924] dark:border-white/10'}`} style={isCCEnabled ? { backgroundColor: accentColor } : {}}><CCIcon className={`${isMinimalLayout ? 'w-4 h-4' : 'w-5 h-5'}`} /></button>
                                         <button onClick={stopChat} className={`${isMinimalLayout ? 'min-w-[54px] min-h-[54px] w-14 h-14' : 'min-w-[64px] min-h-[64px] w-16 h-16'} bg-red-500 text-white rounded-full flex items-center justify-center shadow-2xl border-4 border-white/20 active:scale-95`}><PhoneOffIcon className={`${isMinimalLayout ? 'w-5 h-5' : 'w-6 h-6'}`} /></button>
                                     </div>
@@ -1846,11 +2090,11 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                     <div className={`${voiceCardClass} text-center`}>
                                         <div className="relative mx-auto mb-6 h-36 w-36 rounded-full overflow-hidden border-4 border-white shadow-2xl">
                                             <img src={config.avatarUrl} className="w-full h-full object-cover" alt="avatar" />
-                                            <div className={`absolute inset-0 flex items-center justify-center ${isJotformTheme ? 'bg-[#7b3416]/10' : 'bg-indigo-600/10'}`}>
-                                                <div className={`w-10 h-10 border-4 border-t-transparent rounded-full animate-spin ${isJotformTheme ? 'border-[#7b3416]' : 'border-indigo-600'}`}></div>
+                                            <div className={`absolute inset-0 flex items-center justify-center ${isJotformTheme ? 'bg-[#7b3416]/10' : 'bg-primary-600/10'}`}>
+                                                <div className={`w-10 h-10 border-4 border-t-transparent rounded-full animate-spin ${isJotformTheme ? 'border-[#7b3416]' : 'border-primary-600'}`}></div>
                                             </div>
                                         </div>
-                                        <div className="mb-3"><span className={`text-2xl font-mono font-black tracking-widest ${isJotformTheme ? 'text-[#7b3416]' : 'text-indigo-600'}`}>{formatDuration(callDuration)}</span></div>
+                                        <div className="mb-3"><span className={`text-2xl font-mono font-black tracking-widest ${isJotformTheme ? 'text-[#7b3416]' : 'text-primary-600'}`}>{formatDuration(callDuration)}</span></div>
                                         <h3 className={`text-3xl font-black mb-2 ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-900 dark:text-white uppercase'}`}>Starting call</h3>
                                         <p className={`mx-auto max-w-xs text-xs font-bold leading-relaxed ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-400 uppercase tracking-wide'}`}>
                                         Preparing your voice session. The microphone will start streaming as soon as the AI is ready.
@@ -1865,8 +2109,8 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                             <img src={config.avatarUrl} className="h-full w-full object-cover" alt="avatar" />
                                         </div>
                                         <h3 className={`text-3xl font-black ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-900 dark:text-white uppercase'}`}>{config.assistantName}</h3>
-                                        <p className={`mt-2 text-sm font-medium ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-400 uppercase tracking-wide'}`}>{config.role || 'Support Agent'}</p>
-                                        <div className={`mt-8 flex items-center justify-center gap-3 text-lg font-semibold ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-700 dark:text-gray-100'}`}><PhoneOffIcon className="w-5 h-5" /> Call ended <span className={`font-mono text-xl font-black ${isJotformTheme ? 'text-[#7b3416]' : 'text-indigo-600'}`}>{formatDuration(callDuration)}</span></div>
+                                        <p className={`mt-2 text-sm font-medium ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-400 uppercase tracking-wide'}`}>{universalVoiceRole}</p>
+                                        <div className={`mt-8 flex items-center justify-center gap-3 text-lg font-semibold ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-700 dark:text-gray-100'}`}><PhoneOffIcon className="w-5 h-5" /> Call ended <span className={`font-mono text-xl font-black ${isJotformTheme ? 'text-[#7b3416]' : 'text-primary-600'}`}>{formatDuration(callDuration)}</span></div>
                                         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
                                             <button onClick={restartVoiceChat} className={`rounded-full border px-6 py-3 text-sm font-black shadow-sm transition-all ${isJotformTheme ? 'border-[#dfc6b8] text-[#7b3416] hover:bg-[#f6ece5]' : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5'}`}>Call Again</button>
                                             <button onClick={() => { resetConnection(); setActiveTab('chat'); }} className={`rounded-full border px-6 py-3 text-sm font-black shadow-sm transition-all ${isJotformTheme ? 'border-[#dfc6b8] text-[#7b3416] hover:bg-[#f6ece5]' : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5'}`}>Back to Chat</button>
@@ -1878,8 +2122,8 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                     <div className={`${voiceCardClass} text-center`}>
                                         <div className="mx-auto mb-6 h-36 w-36 overflow-hidden rounded-full border-4 border-white shadow-2xl"><img src={config.avatarUrl} className="h-full w-full object-cover" alt="avatar" /></div>
                                         <h3 className={`text-4xl font-black tracking-tight ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-900 dark:text-white uppercase'}`}>{config.assistantName}</h3>
-                                        <p className={`mt-2 text-sm font-medium ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-400 uppercase tracking-wide'}`}>{config.role || 'Support Agent'}</p>
-                                        <button onClick={startChat} className={`mt-8 inline-flex items-center justify-center gap-3 rounded-full px-10 py-4 text-lg font-black text-white shadow-2xl active:scale-95 ${isJotformTheme ? 'shadow-[0_20px_45px_rgba(123,52,22,0.22)]' : ''}`} style={{ backgroundColor: config.headerColor }}><MicIcon className="w-6 h-6" /> Talk to {config.assistantName}</button>
+                                        <p className={`mt-2 text-sm font-medium ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-400 uppercase tracking-wide'}`}>{universalVoiceRole}</p>
+                                        <button onClick={() => { void startChat(); }} className={`mt-8 inline-flex items-center justify-center gap-3 rounded-full px-10 py-4 text-lg font-black text-white shadow-2xl active:scale-95 ${isJotformTheme ? 'shadow-[0_20px_45px_rgba(123,52,22,0.22)]' : ''}`} style={{ backgroundColor: config.headerColor }}><MicIcon className="w-6 h-6" /> Talk to {config.assistantName}</button>
                                     </div>
                                 </div>
                             )}
@@ -1887,17 +2131,17 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                     ) : activeTab === 'history' ? (
                          <div className={`flex-1 overflow-y-auto p-6 space-y-4 custom-scrollbar text-left ${isJotformTheme ? 'bg-[#fffaf6]' : 'bg-gray-50 dark:bg-[#0B0C10]'}`}>
                             <h3 className={`px-1 ${isJotformTheme ? 'text-[11px] font-bold uppercase tracking-[0.22em] text-[#b08f80]' : 'text-[11px] font-black text-gray-400 uppercase tracking-widest'}`}>Session History</h3>
-                            {isLoadingHistory ? (<div className="text-center py-10"><div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto"></div></div>) : (
+                            {isLoadingHistory ? (<div className="text-center py-10"><div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto"></div></div>) : (
                                 <div className="space-y-3">
                                     {historyList.map((item, idx) => (
                                         <button key={item.id || idx} className={`${historyCardClass} w-full text-left`} onClick={() => openHistoryConversation(item)}>
                                             <div className="flex justify-between items-start gap-3 mb-2">
                                                 <div className="flex items-center gap-3 min-w-0">
-                                                    <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${isJotformTheme ? 'bg-[#f3e4db] text-[#7b3416]' : 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600'}`}>
+                                                    <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${isJotformTheme ? 'bg-[#f3e4db] text-[#7b3416]' : 'bg-primary-100 dark:bg-primary-900/30 text-primary-600'}`}>
                                                         <MessageSquareIcon className="w-4 h-4" />
                                                     </div>
                                                     <div className="min-w-0">
-                                                        <h4 className={`truncate transition-colors ${isJotformTheme ? 'text-sm font-black text-[#7b3416]' : 'text-xs font-bold text-gray-900 dark:text-white uppercase tracking-tight group-hover:text-indigo-600'}`}>{item.contact_name || `Session #${idx+1}`}</h4>
+                                                        <h4 className={`truncate transition-colors ${isJotformTheme ? 'text-sm font-black text-[#7b3416]' : 'text-xs font-bold text-gray-900 dark:text-white uppercase tracking-tight group-hover:text-primary-600'}`}>{item.contact_name || `Session #${idx+1}`}</h4>
                                                         <p className={`mt-1 truncate ${isJotformTheme ? 'text-[11px] text-[#8b5938]' : 'text-[10px] text-gray-500'}`}>{item.last_message_preview || 'No preview available yet.'}</p>
                                                     </div>
                                                 </div>
@@ -1912,7 +2156,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                          <div className="flex-1 overflow-y-auto p-6 bg-gray-50 dark:bg-[#0B0C10] space-y-4 custom-scrollbar text-left">
                             <h3 className="text-[11px] font-black text-gray-400 uppercase tracking-widest px-1">Appointments & Bookings</h3>
                             {isLoadingHistory ? (
-                                <div className="text-center py-10"><div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto"></div></div>
+                                <div className="text-center py-10"><div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto"></div></div>
                             ) : (() => {
                                 const allBookings = bookingList.length > 0
                                     ? bookingList
@@ -1927,10 +2171,10 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                 return (
                                     <div className="space-y-3">
                                         {allBookings.map((ev: any, idx: number) => (
-                                            <div key={ev.id || idx} className="bg-white dark:bg-[#1A1D23] p-4 rounded-xl border border-gray-100 dark:border-white/5 hover:border-indigo-500/30 transition-all shadow-sm">
+                                            <div key={ev.id || idx} className="bg-white dark:bg-[#1A1D23] p-4 rounded-xl border border-gray-100 dark:border-white/5 hover:border-primary-500/30 transition-all shadow-sm">
                                                 <div className="flex items-start justify-between gap-2 mb-2">
                                                     <div className="flex items-center gap-2">
-                                                        <div className="w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 shrink-0"><CalendarIcon className="w-3.5 h-3.5" /></div>
+                                                        <div className="w-7 h-7 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center text-primary-600 shrink-0"><CalendarIcon className="w-3.5 h-3.5" /></div>
                                                         <p className="text-[11px] font-black text-gray-900 dark:text-white uppercase tracking-tight">{ev.title || 'Appointment'}</p>
                                                     </div>
                                                     <span className="text-[8px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 px-2 py-0.5 rounded-full uppercase tracking-widest shrink-0">Booked</span>

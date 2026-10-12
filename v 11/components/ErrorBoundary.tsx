@@ -29,7 +29,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
       if (this.props.fallback) return this.props.fallback;
 
       return (
-        <div className="h-screen w-screen bg-[#020617] flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-full min-h-screen bg-[#020617] flex flex-col items-center justify-center p-6 text-center" style={{ minHeight: '100dvh' }}>
           <div className="bg-gray-900 border border-red-500/20 rounded-[40px] p-10 max-w-lg shadow-[0_40px_100px_rgba(239,68,68,0.15)]">
             <div className="w-20 h-20 bg-red-500/10 rounded-3xl flex items-center justify-center mx-auto mb-8">
               <svg className="w-10 h-10 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

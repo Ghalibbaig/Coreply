@@ -82,15 +82,15 @@ const PublicAgentChat: React.FC<PublicAgentChatProps> = ({ agentId }) => {
 
     if (isLoading) {
         return (
-            <div className="h-screen w-full flex flex-col items-center justify-center bg-transparent text-gray-500">
-                <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mb-4"></div>
+            <div className="w-full min-h-screen flex flex-col items-center justify-center bg-transparent text-gray-500" style={{ minHeight: '100dvh' }}>
+                <div className="w-12 h-12 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mb-4"></div>
             </div>
         );
     }
 
     if (error || !config || !workspaceId) {
         return (
-            <div className="h-screen w-full flex flex-col items-center justify-center bg-white dark:bg-[#020617] p-6 text-center border border-red-100 rounded-2xl shadow-xl">
+            <div className="w-full min-h-screen flex flex-col items-center justify-center bg-white dark:bg-[#020617] p-6 text-center border border-red-100 rounded-2xl shadow-xl" style={{ minHeight: '100dvh' }}>
                 <div className="w-16 h-16 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center text-red-500 mb-6">
                     <BotIcon className="w-8 h-8" />
                 </div>
@@ -102,7 +102,7 @@ const PublicAgentChat: React.FC<PublicAgentChatProps> = ({ agentId }) => {
 
     return (
         <ConfigProvider initialConfig={config} agentId={agentId}>
-            <div className="w-full h-full bg-transparent" style={{ width: '100%', height: '100%', overflow: 'hidden' }}>
+            <div className="w-full min-h-screen bg-transparent" style={{ width: '100%', minHeight: '100dvh', overflow: 'hidden' }}>
                 <ChatbotPreview 
                     agentId={agentId} 
                     workspaceId={workspaceId} 
