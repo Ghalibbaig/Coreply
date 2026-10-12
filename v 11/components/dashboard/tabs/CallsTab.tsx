@@ -335,15 +335,46 @@ const CallsTab: React.FC<{ workspace: Workspace; showToast: (msg: string) => voi
   const activeSectionEmptyFallback =
     activeTab === 'campaigns'
       ? (
-        <div className="rounded-2xl border border-dashed border-border-strong bg-surface p-8 text-center">
-          <h3 className="text-base font-semibold text-fg-primary">No campaigns yet</h3>
-          <p className="mt-1 text-sm text-fg-secondary">Create your first outbound campaign to start dialing.</p>
+        <div className="rounded-[28px] border border-gray-200 dark:border-white/10 bg-gradient-to-br from-white via-sky-50/40 to-primary-50/30 dark:from-[#0f172a] dark:via-[#0b1220] dark:to-[#121a2f] p-6 md:p-8">
+          <div className="mx-auto max-w-2xl text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-600 text-white shadow-lg shadow-primary-500/25">
+              <PhoneIcon className="h-7 w-7" />
+            </div>
+            <h3 className="mt-5 text-xl font-extrabold tracking-tight text-gray-900 dark:text-white">Your voice workspace is ready</h3>
+            <p className="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-300">
+              Set up the provider once, choose the speaking agent, then create a campaign to start your first outbound call.
+            </p>
+          </div>
+          <div className="mt-7 grid gap-3 md:grid-cols-3">
+            {[
+              { step: '01', title: 'Connect provider', detail: 'Add and validate your voice provider.', tab: 'infrastructure' as const },
+              { step: '02', title: 'Choose dialer', detail: 'Select an agent and test number.', tab: 'dialer' as const },
+              { step: '03', title: 'Create campaign', detail: 'Import leads and launch calls.', tab: 'campaigns' as const },
+            ].map((item) => (
+              <button
+                key={item.step}
+                type="button"
+                onClick={() => setActiveTab(item.tab)}
+                className="rounded-2xl border border-gray-200 bg-white p-4 text-left transition-all hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-md dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-primary-500/40"
+              >
+                <span className="text-[10px] font-black tracking-[0.2em] text-primary-600 dark:text-primary-300">{item.step}</span>
+                <p className="mt-2 text-sm font-bold text-gray-900 dark:text-white">{item.title}</p>
+                <p className="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400">{item.detail}</p>
+              </button>
+            ))}
+          </div>
         </div>
       )
       : (
-        <div className="rounded-2xl border border-dashed border-border-strong bg-surface p-8 text-center">
-          <h3 className="text-base font-semibold text-fg-primary">No call history yet</h3>
-          <p className="mt-1 text-sm text-fg-secondary">Run your first test call to unlock analytics.</p>
+        <div className="rounded-[28px] border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-8 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-50 text-primary-600 dark:bg-primary-500/10 dark:text-primary-300">
+            <PhoneIcon className="h-7 w-7" />
+          </div>
+          <h3 className="mt-5 text-xl font-extrabold tracking-tight text-gray-900 dark:text-white">No call history yet</h3>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-gray-600 dark:text-gray-300">Run a test call from the Dialer to populate response time, completion, and channel analytics.</p>
+          <button type="button" onClick={() => setActiveTab('dialer')} className="mt-5 rounded-xl bg-primary-600 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-primary-500/20 transition hover:bg-primary-700">
+            Open dialer
+          </button>
         </div>
       );
 
@@ -392,7 +423,7 @@ const CallsTab: React.FC<{ workspace: Workspace; showToast: (msg: string) => voi
         </div>
       </div>
 
-      <section className="rounded-[24px] border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] h-[calc(100vh-240px)] min-h-[560px] max-h-[calc(100vh-180px)] overflow-hidden">
+      <section className="rounded-[24px] border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] h-[calc(100vh-240px)] min-h-[420px] max-h-[calc(100vh-180px)] overflow-hidden">
         <div className="h-full overflow-y-auto custom-scrollbar p-3 md:p-4">
           <AsyncStateFrame
             isLoading={!!activeSectionLoading}
