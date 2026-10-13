@@ -62,6 +62,8 @@ const AgentCard: React.FC<{ agent: Agent, onOpen: () => void, onEdit: () => void
                         <button 
                             onClick={(e) => { e.stopPropagation(); setIsMenuOpen(!isMenuOpen); }} 
                             className="p-1 text-gray-400 hover:text-gray-900 dark:hover:text-white rounded-lg transition-colors"
+                            aria-label={`Actions for ${agent.name}`}
+                            aria-expanded={isMenuOpen}
                         >
                             <MenuVerticalIcon className="w-4 h-4" />
                         </button>
@@ -154,6 +156,13 @@ const AgentsTab: React.FC<AgentsTabProps> = ({ workspace, onOpenAgent, onNewAgen
             .filter(agent => agent.name.toLowerCase().includes(search.toLowerCase()))
             .filter(agent => statusFilter === 'All' || agent.status === statusFilter);
     }, [workspace.agents, search, statusFilter]);
+
+    const statusSummary = [
+        { label: 'Total', value: workspace.agents.length, tone: 'text-gray-900 dark:text-white' },
+        { label: 'Live', value: workspace.agents.filter(agent => agent.status === 'Live').length, tone: 'text-emerald-600 dark:text-emerald-300' },
+        { label: 'Training', value: workspace.agents.filter(agent => agent.status === 'Training').length, tone: 'text-amber-600 dark:text-amber-300' },
+        { label: 'Draft', value: workspace.agents.filter(agent => agent.status === 'Draft').length, tone: 'text-gray-500 dark:text-gray-300' },
+    ];
     
     const renderContent = () => {
         if (isLoading) {
@@ -181,11 +190,14 @@ const AgentsTab: React.FC<AgentsTabProps> = ({ workspace, onOpenAgent, onNewAgen
         }
 
         return (
-             <div className="text-center py-20 bg-white dark:bg-[#0F1115] rounded-[40px] border-2 border-dashed border-gray-100 dark:border-white/5 animate-in fade-in duration-500">
+             <div className="text-center py-16 bg-white dark:bg-[#0F1115] rounded-[28px] border-2 border-dashed border-gray-100 dark:border-white/5 animate-in fade-in duration-500">
                 <BotIcon className="mx-auto w-12 h-12 text-gray-200 dark:text-gray-700 mb-4" />
-                <h3 className="text-sm font-black uppercase tracking-widest text-gray-900 dark:text-white">No Agents Found</h3>
-                <div className="mt-8">
-                    <button onClick={onNewAgent} className="flex items-center justify-center gap-3 bg-primary-600 text-white font-black uppercase tracking-[0.2em] text-[10px] px-8 py-3.5 rounded-2xl hover:bg-primary-700 transition-all shadow-xl shadow-primary-500/20 mx-auto active:scale-95">
+             <h3 className="text-sm font-black uppercase tracking-widest text-gray-900 dark:text-white">{workspace.agents.length === 0 ? 'Create your first agent' : 'No matching agents'}</h3>
+             <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-gray-500 dark:text-gray-400">
+                {workspace.agents.length === 0 ? 'Start with an agent, then configure its channels and behavior in Builder.' : 'Try a different search or status filter.'}
+             </p>
+             <div className="mt-8">
+                <button onClick={onNewAgent} className={`${workspace.agents.length === 0 ? '' : 'hidden'} flex items-center justify-center gap-3 bg-primary-600 text-white font-black uppercase tracking-[0.2em] text-[10px] px-8 py-3.5 rounded-2xl hover:bg-primary-700 transition-all shadow-xl shadow-primary-500/20 mx-auto active:scale-95`}>
                         <PlusIcon className="w-4 h-4" />
                         <span>Create Agent</span>
                     </button>
@@ -212,7 +224,15 @@ const AgentsTab: React.FC<AgentsTabProps> = ({ workspace, onOpenAgent, onNewAgen
                     </button>
                  </div>
             </div>
-            <div className="mb-10">
+            <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {statusSummary.map((item) => (
+                    <div key={item.label} className="rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 dark:border-white/5 dark:bg-white/[0.03]">
+                        <p className="text-[9px] font-black uppercase tracking-widest text-gray-400">{item.label}</p>
+                        <p className={`mt-1 text-lg font-black ${item.tone}`}>{item.value}</p>
+                    </div>
+                ))}
+            </div>
+            <div className="mb-8">
                 <div className="flex gap-2 p-1 bg-gray-100 dark:bg-white/5 rounded-2xl w-fit border border-gray-200 dark:border-white/5">
                     {(['All', 'Live', 'Draft', 'Training'] as const).map(status => (
                         <button key={status} onClick={() => setStatusFilter(status)} className={`px-5 py-2 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all ${statusFilter === status ? 'bg-white dark:bg-gray-700 text-primary-600 dark:text-white shadow-xl' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}>
@@ -227,7 +247,7 @@ const AgentsTab: React.FC<AgentsTabProps> = ({ workspace, onOpenAgent, onNewAgen
              {editingAgent && (
                 <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[200] flex items-center justify-center p-4 animate-in fade-in duration-300">
                     <div className="bg-white dark:bg-[#0F1115] rounded-[40px] shadow-2xl w-full max-w-md border border-gray-100 dark:border-white/10 p-10 m-4 relative overflow-hidden">
-                        <button onClick={() => setEditingAgent(null)} className="absolute top-6 right-6 p-2 hover:bg-gray-100 dark:hover:bg-white/5 rounded-full transition-colors">
+                        <button onClick={() => setEditingAgent(null)} aria-label="Close rename dialog" className="absolute top-6 right-6 p-2 hover:bg-gray-100 dark:hover:bg-white/5 rounded-full transition-colors">
                             <CloseIcon className="w-5 h-5 text-gray-400" />
                         </button>
                         <div className="text-center mb-8">

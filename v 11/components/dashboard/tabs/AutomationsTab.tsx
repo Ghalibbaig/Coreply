@@ -179,8 +179,9 @@ const AutomationsTab: React.FC = () => {
             <div className="p-4 sm:p-6 lg:p-8 h-full flex flex-col animate-in fade-in duration-300">
                 <div className="flex justify-between items-center mb-8">
                     <div>
-                        <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Automations</h2>
-                        <p className="text-sm text-gray-500 dark:text-gray-400">Build powerful workflows to automate your business.</p>
+                        <p className="text-[10px] font-black uppercase tracking-[0.22em] text-primary-600 dark:text-primary-300">Workflow operations</p>
+                        <h2 className="mt-1 text-2xl font-black tracking-tight text-gray-900 dark:text-white">Flows</h2>
+                        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Connect triggers and actions to keep customer operations moving.</p>
                     </div>
                     <div className="flex items-center gap-3">
                         <button onClick={handleCreateAutomation} className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2">
@@ -198,8 +199,8 @@ const AutomationsTab: React.FC = () => {
                             <div className="w-16 h-16 bg-gradient-to-br from-purple-500 to-primary-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
                                 <ZapIcon className="w-8 h-8 text-white" />
                             </div>
-                            <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">No Automations Yet</h3>
-                            <p className="text-gray-500 dark:text-gray-400 mb-6">Create your first automation to save time and scale your business.</p>
+                            <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">No Flows Yet</h3>
+                            <p className="text-gray-500 dark:text-gray-400 mb-6">Create your first flow to save time and scale your business.</p>
                             <button onClick={handleCreateAutomation} className="bg-primary-600 hover:bg-primary-700 text-white px-6 py-3 rounded-lg text-sm font-semibold flex items-center gap-2 mx-auto">
                                 <PlusIcon className="w-4 h-4" /> Create Automation
                             </button>

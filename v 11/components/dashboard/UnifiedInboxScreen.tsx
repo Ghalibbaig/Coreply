@@ -1691,12 +1691,19 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                             </div>
                         }
                         emptyFallback={
-                            <div className="p-8 text-center">
-                                <div className="w-14 h-14 rounded-2xl bg-gray-100 dark:bg-white/5 mx-auto mb-4 flex items-center justify-center">
+                            <div className="p-8 text-center sm:p-10">
+                                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-50 text-primary-600 dark:bg-primary-500/10 dark:text-primary-300">
                                     <InboxIcon className="w-6 h-6 text-gray-400" />
                                 </div>
-                                <p className="text-sm font-bold text-gray-600 dark:text-gray-300">No conversations found</p>
-                                <p className="text-xs text-gray-400 mt-1">Try changing Social Handles tab or filters.</p>
+                                <p className="text-sm font-black text-gray-700 dark:text-gray-200">{conversations.length === 0 ? 'Your inbox is ready' : 'No conversations match these filters'}</p>
+                                <p className="mx-auto mt-2 max-w-xs text-xs leading-5 text-gray-400">
+                                    {conversations.length === 0 ? 'New conversations will appear here when a connected channel receives a message.' : 'Try another channel, status, priority, or search term.'}
+                                </p>
+                                {conversations.length > 0 && (
+                                    <Button variant="ghost" size="xs" onClick={() => { setSearchQuery(''); setChannelFilter('All'); setStatusFilter('All'); setPriorityFilter('All'); setAgentFilter('All'); }} className="mt-4 text-[10px] font-black uppercase tracking-widest">
+                                        Clear filters
+                                    </Button>
+                                )}
                             </div>
                         }
                         onRetry={() => {

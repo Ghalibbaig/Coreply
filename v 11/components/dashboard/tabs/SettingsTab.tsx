@@ -275,7 +275,8 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                 <div>
                     <div className="flex justify-between items-center mb-6">
                         <div>
-                            <h2 className="text-2xl font-bold mb-1 text-gray-900 dark:text-white">Team Members</h2>
+                            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-primary-600 dark:text-primary-300">Workspace configuration</p>
+                            <h2 className="mt-1 text-2xl font-black mb-1 text-gray-900 dark:text-white">Team Members</h2>
                             <p className="text-gray-500 dark:text-gray-400">Manage team access and invitations for this workspace.</p>
                         </div>
                         <button onClick={() => setIsInviteModalOpen(true)} className="flex items-center gap-2 bg-primary-600 text-white font-semibold px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors text-sm shadow-sm">

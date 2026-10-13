@@ -154,8 +154,9 @@ const BrandingTab: React.FC<BrandingTabProps> = ({ workspace, showToast, onUpdat
             {/* Header */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
-                    <h2 className="text-2xl font-extrabold text-gray-900 dark:text-white">Branding</h2>
-                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Customise how CoReply looks for your customers.</p>
+                    <p className="text-[10px] font-black uppercase tracking-[0.22em] text-primary-600 dark:text-primary-300">Public experience</p>
+                    <h2 className="mt-1 text-2xl font-black tracking-tight text-gray-900 dark:text-white">Branding</h2>
+                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Customize the customer-facing widget without changing your dashboard theme.</p>
                 </div>
                 <button
                     onClick={handleSave}

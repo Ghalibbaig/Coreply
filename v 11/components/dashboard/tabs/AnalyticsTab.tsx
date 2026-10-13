@@ -171,7 +171,8 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ workspaceId }) => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-extrabold text-gray-900 dark:text-white">Analytics</h2>
+          <p className="text-[10px] font-black uppercase tracking-[0.22em] text-primary-600 dark:text-primary-300">Workspace insights</p>
+          <h2 className="mt-1 text-2xl font-black tracking-tight text-gray-900 dark:text-white">Analytics</h2>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
             {isLoadingKpi ? 'Loading live data' : 'Performance metrics for your workspace.'}
           </p>
@@ -182,6 +183,9 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ workspaceId }) => {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
+          <button onClick={fetchKpi} disabled={isLoadingKpi} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-bold text-gray-600 transition hover:border-primary-300 hover:text-primary-700 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-gray-300">
+            {isLoadingKpi ? 'Refreshing…' : 'Refresh'}
+          </button>
           <div className="flex bg-gray-100 dark:bg-white/5 rounded-xl p-1 border border-gray-200 dark:border-white/10">
             {(['overview','cost','activity'] as AnalyticsView[]).map(v => (
               <button key={v} onClick={() => setView(v)}

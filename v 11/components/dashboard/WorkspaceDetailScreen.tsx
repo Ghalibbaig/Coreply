@@ -120,15 +120,11 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
     const liveAgents = (workspace.agents || []).filter((agent) => agent.status === 'Live').length;
     const trainingAgents = (workspace.agents || []).filter((agent) => agent.status === 'Training').length;
     const draftAgents = (workspace.agents || []).filter((agent) => agent.status === 'Draft').length;
-    const estimatedActiveConversations = Math.max(0, liveAgents * 3 + Math.floor((workspace.channelsConnected || 0) * 0.8));
-    const estimatedBookings = Math.max(0, liveAgents * 2 + trainingAgents);
-    const estimatedAutomations = Math.max(0, trainingAgents + draftAgents + 2);
-
     const operationsCards = [
-        { id: 'conversations', label: 'Live Conversations', value: String(estimatedActiveConversations), tone: 'text-sky-600 dark:text-sky-300' },
-        { id: 'calls', label: 'Call Activity', value: String(Math.max(0, liveAgents * 4)), tone: 'text-amber-600 dark:text-amber-300' },
-        { id: 'bookings', label: 'Bookings Today', value: String(estimatedBookings), tone: 'text-emerald-600 dark:text-emerald-300' },
-        { id: 'automation', label: 'Automation Health', value: `${Math.min(99, 84 + liveAgents)}%`, tone: 'text-violet-600 dark:text-violet-300' },
+        { id: 'live-agents', label: 'Live Agents', value: String(liveAgents), tone: 'text-emerald-600 dark:text-emerald-300' },
+        { id: 'training-agents', label: 'In Training', value: String(trainingAgents), tone: 'text-amber-600 dark:text-amber-300' },
+        { id: 'draft-agents', label: 'Draft Agents', value: String(draftAgents), tone: 'text-slate-600 dark:text-slate-300' },
+        { id: 'channels', label: 'Connected Channels', value: String(workspace.channelsConnected || 0), tone: 'text-sky-600 dark:text-sky-300' },
     ];
 
     const agentStatusRows = (workspace.agents || []).slice(0, 5);
@@ -184,7 +180,31 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
                         transition={{ duration: 0.28, ease: 'easeOut' }}
                         className="relative overflow-hidden rounded-2xl border border-gray-200 dark:border-white/10 bg-gradient-to-br from-white via-slate-50 to-primary-50/60 dark:from-[#0F172A] dark:via-[#101827] dark:to-[#172554] p-4 sm:p-6 shadow-[0_10px_32px_rgba(15,23,42,0.06)]"
                     >
-                        {/* ...existing heroStats and workspace title... */}
+                        <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+                            <div className="max-w-2xl">
+                                <p className="mb-2 text-[10px] font-black uppercase tracking-[0.24em] text-primary-600 dark:text-primary-300">Workspace overview</p>
+                                <h1 className="text-2xl font-black tracking-tight text-gray-900 dark:text-white sm:text-3xl">{workspace.name}</h1>
+                                <p className="mt-2 max-w-xl text-sm leading-6 text-gray-600 dark:text-gray-300">
+                                    Monitor agent readiness and connected channels from one workspace control center.
+                                </p>
+                                <div className="mt-5 flex flex-wrap gap-2">
+                                    <button onClick={onNewAgent} className="rounded-xl bg-primary-600 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-white shadow-lg shadow-primary-500/20 transition hover:bg-primary-700">
+                                        Create agent
+                                    </button>
+                                    <button onClick={() => setActiveTab('inbox')} className="rounded-xl border border-gray-200 bg-white/80 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-gray-700 transition hover:border-primary-300 hover:text-primary-700 dark:border-white/10 dark:bg-white/[0.06] dark:text-gray-200 dark:hover:border-primary-400 dark:hover:text-primary-300">
+                                        Open inbox
+                                    </button>
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                                {heroStats.map((stat) => (
+                                    <div key={stat.label} className="min-w-[78px] rounded-xl border border-white/70 bg-white/70 px-3 py-2.5 dark:border-white/10 dark:bg-black/10">
+                                        <p className="text-[9px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400">{stat.label}</p>
+                                        <p className="mt-1 text-sm font-black text-gray-900 dark:text-white">{stat.value}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
                     </motion.section>
                     <motion.div
                         initial={{ opacity: 0, y: 12 }}
@@ -200,11 +220,43 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
                         ))}
                     </motion.div>
                     <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
-                        <div className="xl:col-span-8 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-3">
-                            {/* ...existing operational activity... */}
+                        <div className="xl:col-span-8 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-4">
+                            <div className="flex items-center justify-between gap-3">
+                                <div>
+                                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400">Next steps</p>
+                                    <h2 className="mt-1 text-sm font-black text-gray-900 dark:text-white">Keep your workspace ready</h2>
+                                </div>
+                                <button onClick={() => setActiveTab('settings')} className="text-[10px] font-black uppercase tracking-widest text-primary-600 hover:text-primary-700 dark:text-primary-300">Workspace settings</button>
+                            </div>
+                            <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                                {[
+                                    { label: liveAgents > 0 ? 'Agents are live' : 'Create your first agent', action: () => setActiveTab('agents'), done: liveAgents > 0 },
+                                    { label: workspace.channelsConnected > 0 ? 'Channels connected' : 'Connect a channel', action: () => setActiveTab('settings'), done: workspace.channelsConnected > 0 },
+                                    { label: 'Review conversations', action: () => setActiveTab('inbox'), done: false },
+                                ].map((step) => (
+                                    <button key={step.label} onClick={step.action} className="rounded-xl border border-gray-100 bg-gray-50 px-3 py-3 text-left transition hover:border-primary-200 hover:bg-primary-50 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-primary-400/40 dark:hover:bg-primary-500/10">
+                                        <span className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-black ${step.done ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' : 'bg-primary-100 text-primary-700 dark:bg-primary-500/20 dark:text-primary-300'}`}>{step.done ? '✓' : '→'}</span>
+                                        <span className="mt-2 block text-[10px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-200">{step.label}</span>
+                                    </button>
+                                ))}
+                            </div>
                         </div>
-                        <div className="xl:col-span-4 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-3">
-                            {/* ...existing agent health... */}
+                        <div className="xl:col-span-4 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-4">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400">Agent health</p>
+                                    <h2 className="mt-1 text-sm font-black text-gray-900 dark:text-white">Current readiness</h2>
+                                </div>
+                                <button onClick={() => setActiveTab('agents')} className="text-[10px] font-black uppercase tracking-widest text-primary-600 dark:text-primary-300">View all</button>
+                            </div>
+                            <div className="mt-4 space-y-2">
+                                {agentStatusRows.length > 0 ? agentStatusRows.map((agent) => (
+                                    <button key={agent.id} onClick={() => onOpenAgent(agent.id)} className="flex w-full items-center justify-between rounded-lg px-2 py-2 text-left transition hover:bg-gray-50 dark:hover:bg-white/[0.05]">
+                                        <span className="min-w-0 truncate text-xs font-bold text-gray-700 dark:text-gray-200">{agent.name}</span>
+                                        <span className={`ml-2 shrink-0 text-[9px] font-black uppercase tracking-wider ${agent.status === 'Live' ? 'text-emerald-600 dark:text-emerald-300' : agent.status === 'Training' ? 'text-amber-600 dark:text-amber-300' : 'text-gray-500 dark:text-gray-400'}`}>{agent.status}</span>
+                                    </button>
+                                )) : <p className="rounded-lg bg-gray-50 px-3 py-4 text-xs text-gray-500 dark:bg-white/[0.03] dark:text-gray-400">No agents yet. Create one to start configuring your workspace.</p>}
+                            </div>
                         </div>
                     </div>
                 </div>

@@ -152,10 +152,10 @@ const CallsTab: React.FC<{ workspace: Workspace; showToast: (msg: string) => voi
       },
       {
         id: 'infrastructure' as const,
-        label: 'Infrastructure',
+        label: 'Provider setup',
         short: 'IF',
         shortcut: '4',
-        hint: settings?.is_active ? `${settings.voice_provider} connected` : 'Provider not configured',
+        hint: settings?.is_active ? `${settings.voice_provider} connected` : 'Connect a voice provider',
       },
       {
         id: 'analytics' as const,

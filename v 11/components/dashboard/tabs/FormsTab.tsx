@@ -271,15 +271,23 @@ const FormsTab: React.FC = () => {
             <div className="p-4 sm:p-6 lg:p-8 animate-in fade-in duration-300 h-full">
                 <div className="flex justify-between items-center mb-8">
                     <div>
-                        <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Forms</h2>
-                        <p className="text-sm text-gray-500 dark:text-gray-400">Build and embed custom forms.</p>
+                        <p className="text-[10px] font-black uppercase tracking-[0.22em] text-primary-600 dark:text-primary-300">Lead capture</p>
+                        <h2 className="mt-1 text-2xl font-black tracking-tight text-gray-900 dark:text-white">Forms</h2>
+                        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Build, preview, embed, and review submissions.</p>
                     </div>
                     <button onClick={handleCreateForm} className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2">
                         <PlusIcon className="w-4 h-4" /> Create Form
                     </button>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    {forms.length === 0 && (
+                        <div className="md:col-span-2 lg:col-span-3 rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50 p-8 text-center dark:border-white/10 dark:bg-white/[0.03]">
+                            <ClipboardCheckIcon className="mx-auto h-10 w-10 text-primary-400" />
+                            <p className="mt-3 text-sm font-black text-gray-800 dark:text-gray-200">Create your first lead form</p>
+                            <p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-gray-500 dark:text-gray-400">Collect customer details, embed the form, and review submissions in one place.</p>
+                        </div>
+                    )}
                     {forms.map(form => (
                         <div key={form.id} className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700 hover:border-primary-500 transition-all group relative">
                             <div className="flex justify-between items-start mb-4">
