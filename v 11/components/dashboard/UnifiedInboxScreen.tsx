@@ -591,6 +591,9 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
             }));
         },
         staleTime: 30000,
+        refetchOnMount: 'always',
+        refetchOnWindowFocus: true,
+        retry: 2,
     });
 
     useEffect(() => {
@@ -599,7 +602,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
             setIsLoading(false);
             return;
         }
-        setIsLoading(conversationsQuery.isLoading);
+        setIsLoading(conversationsQuery.isLoading || conversationsQuery.isFetching);
         if (conversationsQuery.data) {
             setConversations(conversationsQuery.data);
         }
@@ -1673,7 +1676,10 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                 </div>
                 <div className="flex-1 overflow-y-auto custom-scrollbar">
                     <AsyncStateFrame
+                        data={conversationsQuery.data}
                         isLoading={isLoading}
+                        isRefetching={conversationsQuery.isFetching && !conversationsQuery.isLoading}
+                        error={conversationsQuery.error}
                         isEmpty={!isLoading && filteredConversations.length === 0}
                         loadingFallback={
                             <div className="p-4 sm:p-5 space-y-3 animate-pulse">
