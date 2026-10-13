@@ -33,10 +33,10 @@ const MobileWorkspaceLayout: React.FC<MobileWorkspaceLayoutProps> = ({
 
   return (
     <div className="w-full h-full bg-white dark:bg-[#020617] text-gray-900 dark:text-gray-100 flex flex-col">
-      <header className="shrink-0 border-b border-[#d9dfe3] dark:border-white/10 px-4 h-14 flex items-center justify-between bg-white dark:bg-[#020617]">
+      <header className="shrink-0 border-b border-gray-200/80 dark:border-white/10 px-4 h-16 flex items-center justify-between bg-white/90 dark:bg-[#020617]/90 backdrop-blur-xl">
         <button
           onClick={onBack}
-          className="inline-flex items-center gap-2 rounded-md border border-[#aeb8c2] dark:border-white/10 px-2.5 py-1.5 text-xs font-semibold"
+          className="inline-flex items-center gap-2 rounded-xl border border-gray-200 dark:border-white/10 px-2.5 py-2 text-xs font-semibold shadow-sm"
           title="Back"
         >
           <span
@@ -54,7 +54,7 @@ const MobileWorkspaceLayout: React.FC<MobileWorkspaceLayoutProps> = ({
         </div>
       </header>
 
-      <main className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-3 pb-24">{children}</main>
+      <main className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-4 pb-24">{children}</main>
 
       <nav className="shrink-0 fixed bottom-0 left-0 right-0 border-t border-gray-200 dark:border-white/10 bg-white/95 dark:bg-[#0a0b0f]/95 backdrop-blur px-1 py-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] z-40">
         <div className="grid grid-cols-5 gap-0.5">
