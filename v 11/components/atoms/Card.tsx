@@ -14,11 +14,11 @@ export interface CardProps {
 }
 
 const variantClasses: Record<CardVariant, string> = {
-  default: 'bg-white dark:bg-[#0D1117] border border-gray-200 dark:border-white/5 shadow-sm',
-  raised:  'bg-white dark:bg-[#161b22] border border-gray-200 dark:border-white/8 shadow-lg dark:shadow-black/40',
-  outline: 'bg-transparent border border-gray-200 dark:border-white/10',
+  default: 'bg-surface border border-border-default shadow-elev-1',
+  raised:  'bg-surface-raised border border-border-default shadow-elev-2',
+  outline: 'bg-transparent border border-border-strong',
   ghost:   'bg-transparent',
-  glass:   'bg-white/5 border border-white/8 backdrop-blur-xl shadow-lg',
+  glass:   'bg-surface/90 border border-border-default shadow-elev-2',
 };
 
 const paddingClasses: Record<CardPadding, string> = {
@@ -40,10 +40,10 @@ export const Card: React.FC<CardProps> = ({
   <Tag
     onClick={onClick}
     className={[
-      'rounded-2xl transition-all duration-200',
+      'rounded-xl transition-colors duration-150',
       variantClasses[variant],
       paddingClasses[padding],
-      hoverable || onClick ? 'cursor-pointer hover:border-primary-500/30 hover:shadow-md hover:shadow-primary-500/10' : '',
+      hoverable || onClick ? 'cursor-pointer hover:border-primary-500/30 hover:shadow-elev-2' : '',
       className,
     ].join(' ')}
   >

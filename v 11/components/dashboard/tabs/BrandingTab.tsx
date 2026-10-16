@@ -150,27 +150,27 @@ const BrandingTab: React.FC<BrandingTabProps> = ({ workspace, showToast, onUpdat
     const accent = form.accent_color || '#6366f1';
 
     return (
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-8 custom-scrollbar">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6 custom-scrollbar bg-bg-subtle text-fg-primary">
             {/* Header */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
                     <p className="text-[10px] font-black uppercase tracking-[0.22em] text-primary-600 dark:text-primary-300">Public experience</p>
-                    <h2 className="mt-1 text-2xl font-black tracking-tight text-gray-900 dark:text-white">Branding</h2>
-                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Customize the customer-facing widget without changing your dashboard theme.</p>
+                    <h2 className="mt-1 text-2xl font-semibold tracking-tight text-fg-primary">Branding</h2>
+                    <p className="text-sm text-fg-secondary mt-1">Customize the customer-facing widget without changing your dashboard theme.</p>
                 </div>
                 <button
                     onClick={handleSave}
                     disabled={isSaving || !dirty}
                     style={{ backgroundColor: dirty ? accent : undefined }}
-                    className={`px-6 py-3 rounded-2xl text-xs font-black uppercase tracking-widest text-white transition-all shadow-lg active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${!dirty ? 'bg-gray-300 dark:bg-white/10' : 'hover:opacity-90'}`}
+                    className={`px-5 py-2.5 rounded-lg text-sm font-semibold text-white transition-all shadow-sm active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed min-h-[44px] ${!dirty ? 'bg-gray-300 dark:bg-white/10' : 'hover:opacity-90'}`}
                 >
                     {isSaving ? 'Saving…' : dirty ? 'Save Changes' : 'Saved'}
                 </button>
             </div>
 
             {/* Logo */}
-            <section className="bg-white dark:bg-white/[0.03] border border-gray-200 dark:border-white/[0.06] rounded-2xl p-6 space-y-5">
-                <h3 className="text-xs font-black uppercase tracking-[0.2em] text-gray-500 dark:text-gray-400">Workspace Logo</h3>
+            <section className="bg-surface border border-border-default rounded-xl p-6 space-y-5">
+                <h3 className="text-sm font-semibold text-fg-primary">Workspace Logo</h3>
                 <div className="flex items-center gap-6 flex-wrap">
                     {/* Preview */}
                     <div
@@ -227,7 +227,7 @@ const BrandingTab: React.FC<BrandingTabProps> = ({ workspace, showToast, onUpdat
             </section>
 
             {/* Accent colour */}
-            <section className="bg-white dark:bg-white/[0.03] border border-gray-200 dark:border-white/[0.06] rounded-2xl p-6 space-y-5">
+            <section className="bg-surface border border-border-default rounded-xl p-6 space-y-5">
                 <h3 className="text-xs font-black uppercase tracking-[0.2em] text-gray-500 dark:text-gray-400">Accent Color</h3>
                 <div className="flex flex-wrap gap-3 items-center">
                     {ACCENT_PRESETS.map(c => (

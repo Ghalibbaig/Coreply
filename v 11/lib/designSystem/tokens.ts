@@ -1,180 +1,154 @@
 /**
- * CoReply Design System Tokens
- * Single source of truth for colors, spacing, typography, shadows, and breakpoints.
- * Use CSS variables (injected by ThemeProvider) in Tailwind for design consistency.
+ * Typed aliases for the canonical CSS design tokens in styles/tokens.css.
+ * Keep runtime color and layout values in that stylesheet; these aliases let
+ * TypeScript components consume the same contract without copying values.
  */
+const palette = (name: string) => `var(--color-${name})`;
 
 export const colors = {
-  // Brand
-  primary:   { 50: '#f0f4ff', 100: '#e0e9ff', 200: '#c7d2fe', 300: '#a5b4fc', 400: '#818cf8', 500: '#2563eb', 600: '#1d4ed8', 700: '#1e40af', 800: '#1e3a8a', 900: '#172554' },
-  secondary: { 50: '#fdf4ff', 100: '#fae8ff', 200: '#f5d0fe', 300: '#f0abfc', 400: '#e879f9', 500: '#d946ef', 600: '#c026d3', 700: '#a21caf', 800: '#86198f', 900: '#701a75' },
-
-  // Semantic
-  success: { light: '#dcfce7', DEFAULT: '#22c55e', dark: '#166534' },
-  warning: { light: '#fef9c3', DEFAULT: '#eab308', dark: '#713f12' },
-  error:   { light: '#fee2e2', DEFAULT: '#ef4444', dark: '#7f1d1d' },
-  info:    { light: '#dbeafe', DEFAULT: '#3b82f6', dark: '#1e3a5f' },
-
-  // Neutrals
-  neutral: {
-    0:   '#ffffff',
-    50:  '#f8fafc',
-    100: '#f1f5f9',
-    200: '#e2e8f0',
-    300: '#cbd5e1',
-    400: '#94a3b8',
-    500: '#64748b',
-    600: '#475569',
-    700: '#334155',
-    800: '#1e293b',
-    900: '#0f172a',
-    950: '#020617',
+  primary: {
+    50: palette('primary-50'),
+    100: palette('primary-100'),
+    200: palette('primary-200'),
+    300: palette('primary-300'),
+    400: palette('primary-400'),
+    500: palette('primary'),
+    600: palette('primary-hover'),
+    700: palette('primary-700'),
+    800: palette('primary-800'),
+    900: palette('primary-900'),
   },
-
-  // Channels
+  secondary: {
+    50: palette('secondary-50'),
+    100: palette('secondary-100'),
+    200: palette('secondary-200'),
+    300: palette('secondary-300'),
+    400: palette('secondary-400'),
+    500: palette('secondary-500'),
+    600: palette('secondary-600'),
+    700: palette('secondary-700'),
+    800: palette('secondary-800'),
+    900: palette('secondary-900'),
+  },
+  success: { light: 'rgb(var(--color-success-rgb) / 0.12)', DEFAULT: palette('success'), dark: palette('success') },
+  warning: { light: 'rgb(var(--color-warning-rgb) / 0.12)', DEFAULT: palette('warning'), dark: palette('warning') },
+  error: { light: 'rgb(var(--color-error-rgb) / 0.12)', DEFAULT: palette('error'), dark: palette('error') },
+  info: { light: 'rgb(var(--color-info-rgb) / 0.12)', DEFAULT: palette('info'), dark: palette('info') },
+  neutral: {
+    0: palette('neutral-0'),
+    50: palette('neutral-50'),
+    100: palette('neutral-100'),
+    200: palette('neutral-200'),
+    300: palette('neutral-300'),
+    400: palette('neutral-400'),
+    500: palette('neutral-500'),
+    600: palette('neutral-600'),
+    700: palette('neutral-700'),
+    800: palette('neutral-800'),
+    900: palette('neutral-900'),
+    950: palette('neutral-950'),
+  },
   channels: {
-    whatsapp:  '#25D366',
-    facebook:  '#1877F2',
-    instagram: '#E1306C',
-    telegram:  '#0088cc',
-    tiktok:    '#010101',
-    email:     '#2563eb',
-    web:       '#8b5cf6',
-    voice:     '#f59e0b',
+    whatsapp: palette('channel-whatsapp'),
+    facebook: palette('channel-facebook'),
+    instagram: palette('channel-instagram'),
+    telegram: palette('channel-telegram'),
+    tiktok: palette('channel-tiktok'),
+    email: palette('channel-email'),
+    web: palette('channel-web'),
+    voice: palette('channel-voice'),
   },
 } as const;
 
 export const spacing = {
-  0:   '0px',
-  1:   '4px',
-  2:   '8px',
-  3:   '12px',
-  4:   '16px',
-  5:   '20px',
-  6:   '24px',
-  8:   '32px',
-  10:  '40px',
-  12:  '48px',
-  16:  '64px',
-  20:  '80px',
-  24:  '96px',
+  0: 'var(--space-0)',
+  1: 'var(--space-1)',
+  2: 'var(--space-2)',
+  3: 'var(--space-3)',
+  4: 'var(--space-4)',
+  5: 'var(--space-5)',
+  6: 'var(--space-6)',
+  8: 'var(--space-8)',
+  10: 'var(--space-10)',
+  12: 'var(--space-12)',
+  16: 'var(--space-16)',
+  20: 'var(--space-20)',
+  24: 'var(--space-24)',
 } as const;
 
 export const typography = {
   fontFamily: {
-    sans:  "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
-    mono:  "'JetBrains Mono', 'Fira Code', 'Courier New', monospace",
+    sans: 'var(--font-sans)',
+    mono: 'var(--font-mono)',
   },
   fontSize: {
-    xs:   ['11px', { lineHeight: '16px' }],
-    sm:   ['12px', { lineHeight: '18px' }],
-    base: ['14px', { lineHeight: '20px' }],
-    md:   ['16px', { lineHeight: '24px' }],
-    lg:   ['18px', { lineHeight: '28px' }],
-    xl:   ['20px', { lineHeight: '30px' }],
-    '2xl':['24px', { lineHeight: '32px' }],
-    '3xl':['30px', { lineHeight: '36px' }],
-    '4xl':['36px', { lineHeight: '40px' }],
+    xs: ['var(--font-size-xs)', { lineHeight: 'var(--line-height-xs)' }],
+    sm: ['var(--font-size-sm)', { lineHeight: 'var(--line-height-sm)' }],
+    base: ['var(--font-size-base)', { lineHeight: 'var(--line-height-base)' }],
+    md: ['var(--font-size-md)', { lineHeight: 'var(--line-height-md)' }],
+    lg: ['var(--font-size-lg)', { lineHeight: 'var(--line-height-lg)' }],
+    xl: ['var(--font-size-xl)', { lineHeight: 'var(--line-height-xl)' }],
+    '2xl': ['var(--font-size-2xl)', { lineHeight: 'var(--line-height-2xl)' }],
+    '3xl': ['var(--font-size-3xl)', { lineHeight: 'var(--line-height-3xl)' }],
+    '4xl': ['var(--font-size-4xl)', { lineHeight: 'var(--line-height-4xl)' }],
   },
   fontWeight: {
-    normal:    400,
-    medium:    500,
-    semibold:  600,
-    bold:      700,
+    normal: 400,
+    medium: 500,
+    semibold: 600,
+    bold: 700,
     extrabold: 800,
-    black:     900,
+    black: 900,
   },
 } as const;
 
 export const radii = {
   none: '0px',
-  sm:   '4px',
-  md:   '8px',
-  lg:   '12px',
-  xl:   '16px',
-  '2xl':'20px',
-  '3xl':'24px',
-  full: '9999px',
+  sm: 'var(--radius-sm)',
+  md: 'var(--radius-md)',
+  lg: 'var(--radius-lg)',
+  xl: 'var(--radius-xl)',
+  '2xl': 'var(--radius-2xl)',
+  '3xl': 'var(--radius-3xl)',
+  full: 'var(--radius-full)',
 } as const;
 
 export const shadows = {
-  sm:    '0 1px 2px 0 rgb(0 0 0 / 0.05)',
-  md:    '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)',
-  lg:    '0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)',
-  xl:    '0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)',
-  '2xl': '0 25px 50px -12px rgb(0 0 0 / 0.25)',
-  glow:  '0 0 20px rgb(37 99 235 / 0.3)',
-  none:  'none',
+  sm: 'var(--shadow-sm)',
+  md: 'var(--shadow-md)',
+  lg: 'var(--shadow-lg)',
+  xl: 'var(--shadow-elev-3)',
+  '2xl': 'var(--shadow-elev-4)',
+  glow: 'var(--shadow-glow)',
+  none: 'none',
 } as const;
 
 export const breakpoints = {
-  xs:  '480px',
-  sm:  '640px',
-  md:  '768px',
-  lg:  '1024px',
-  xl:  '1280px',
-  '2xl':'1536px',
+  xs: '480px',
+  sm: '640px',
+  md: '768px',
+  lg: '1024px',
+  xl: '1280px',
+  '2xl': '1536px',
 } as const;
 
 export const transitions = {
-  fast:   'all 0.1s ease-out',
-  base:   'all 0.2s ease-out',
-  slow:   'all 0.3s ease-out',
-  spring: 'all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)',
+  fast: 'all var(--transition-fast)',
+  base: 'all var(--transition-base)',
+  slow: 'all var(--transition-slow)',
+  spring: 'all 320ms cubic-bezier(0.22, 1, 0.36, 1)',
 } as const;
 
 export const zIndex = {
-  base:       0,
-  raised:     10,
-  dropdown:   100,
-  sticky:     200,
-  overlay:    300,
-  modal:      400,
-  popover:    500,
-  toast:      600,
-  tooltip:    700,
+  base: 'var(--z-base)',
+  raised: 'var(--z-sticky)',
+  dropdown: 'var(--z-popover)',
+  sticky: 'var(--z-sticky)',
+  overlay: 'var(--z-drawer)',
+  modal: 'var(--z-modal)',
+  popover: 'var(--z-popover)',
+  toast: 'var(--z-toast)',
+  tooltip: 'var(--z-toast)',
 } as const;
-
-/** CSS custom properties string for injection into :root */
-export function getCSSVariables(dark = false): string {
-  const c = colors;
-  return `
-    --color-primary: ${c.primary[500]};
-    --color-primary-hover: ${c.primary[600]};
-    --color-primary-light: ${c.primary[100]};
-    --color-secondary: ${c.secondary[500]};
-    --color-success: ${c.success.DEFAULT};
-    --color-warning: ${c.warning.DEFAULT};
-    --color-error: ${c.error.DEFAULT};
-    --color-info: ${c.info.DEFAULT};
-
-    --color-bg: ${dark ? c.neutral[950] : c.neutral[0]};
-    --color-bg-subtle: ${dark ? c.neutral[900] : c.neutral[50]};
-    --color-bg-muted: ${dark ? c.neutral[800] : c.neutral[100]};
-    --color-surface: ${dark ? '#0D1117' : '#ffffff'};
-    --color-surface-raised: ${dark ? '#161b22' : '#f8fafc'};
-
-    --color-border: ${dark ? 'rgba(255,255,255,0.06)' : c.neutral[200]};
-    --color-border-strong: ${dark ? 'rgba(255,255,255,0.12)' : c.neutral[300]};
-
-    --color-text-primary: ${dark ? c.neutral[50] : c.neutral[900]};
-    --color-text-secondary: ${dark ? c.neutral[400] : c.neutral[600]};
-    --color-text-muted: ${dark ? c.neutral[600] : c.neutral[400]};
-    --color-text-inverse: ${dark ? c.neutral[900] : c.neutral[0]};
-
-    --radius-sm: ${radii.sm};
-    --radius-md: ${radii.md};
-    --radius-lg: ${radii.lg};
-    --radius-xl: ${radii.xl};
-    --radius-2xl: ${radii['2xl']};
-    --radius-full: ${radii.full};
-
-    --shadow-sm: ${shadows.sm};
-    --shadow-md: ${shadows.md};
-    --shadow-lg: ${shadows.lg};
-    --shadow-xl: ${shadows.xl};
-    --shadow-glow: ${shadows.glow};
-  `;
-}
 
 export default { colors, spacing, typography, radii, shadows, breakpoints, transitions, zIndex };

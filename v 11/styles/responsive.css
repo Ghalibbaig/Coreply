@@ -37,11 +37,6 @@
   }
 }
 
-/* ── Color scheme meta (prevents flash) ── */
-@media (prefers-color-scheme: dark) {
-  :root { color-scheme: dark; }
-}
-
 /* ── Tablet sidebar behaviour ── */
 @media (min-width: 768px) and (max-width: 1024px) {
   /* Sidebar enters collapsed state by default on tablet — JS handles the toggle */

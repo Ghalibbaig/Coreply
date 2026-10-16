@@ -4,40 +4,41 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '../atoms';
 import { supabase, isBrowserOnline } from '../../lib/supabase';
 import { InboxConversation, InboxMessage, AgentChannel, Workspace, TicketStatus, TicketPriority, CannedResponse, Contact, Agent } from '../../types';
-import { SearchIcon } from '../icons/SearchIcon';
-import { MonitorIcon } from '../icons/MonitorIcon';
+import {
+    Search as SearchIcon,
+    Monitor as MonitorIcon,
+    Send as SendIcon,
+    Inbox as InboxIcon,
+    ChevronDown as ChevronDownIcon,
+    StickyNote as NoteIcon,
+    ArrowLeft as ArrowLeftIcon,
+    CalendarDays as CalendarIcon,
+    Trash2 as TrashIcon,
+    ListFilter as FilterIcon,
+    UserRound as UserIcon,
+    Tag as TagIcon,
+    Phone as PhoneIcon,
+    Globe as GlobeIcon,
+    Plus as PlusIcon,
+    Zap as LightningIcon,
+    Pencil as EditIcon,
+    PanelLeftClose as PanelLeftCloseIcon,
+    PanelLeftOpen as PanelLeftOpenIcon,
+    X as CloseIcon,
+    EllipsisVertical as MenuVerticalIcon,
+    Sparkles as SparklesIcon,
+    AlertTriangle as AlertTriangleIcon,
+    Clock as ClockIcon,
+    MessageSquare as MessageSquareIcon,
+    Bot as BotIcon,
+    PhoneOutgoing as PhoneOutgoingIcon,
+    Paperclip as PaperclipIcon,
+} from 'lucide-react';
 import { WhatsAppIcon } from '../icons/WhatsAppIcon';
 import { FacebookIcon } from '../icons/FacebookIcon';
 import { InstagramIcon } from '../icons/InstagramIcon';
-import { VoiceIcon } from '../icons/VoiceIcon';
 import { TikTokIcon } from '../icons/TikTokIcon';
 import { TelegramIcon } from '../icons/TelegramIcon';
-import { SendIcon } from '../icons/SendIcon';
-import { InboxIcon } from '../icons/InboxIcon';
-import { ChevronDownIcon } from '../icons/ChevronDownIcon';
-import { NoteIcon } from '../icons/NoteIcon';
-import { ArrowLeftIcon } from '../icons/ArrowLeftIcon';
-import { CalendarIcon } from '../icons/CalendarIcon';
-import { TrashIcon } from '../icons/TrashIcon';
-import { FilterIcon } from '../icons/FilterIcon';
-import { UserIcon } from '../icons/UserIcon';
-import { TagIcon } from '../icons/TagIcon';
-import { PhoneIcon } from '../icons/PhoneIcon';
-import { GlobeIcon } from '../icons/GlobeIcon';
-import { PlusIcon } from '../icons/PlusIcon';
-import { LightningIcon } from '../icons/LightningIcon';
-import { EditIcon } from '../icons/EditIcon';
-import { PanelLeftCloseIcon } from '../icons/PanelLeftCloseIcon';
-import { PanelLeftOpenIcon } from '../icons/PanelLeftOpenIcon';
-import { CloseIcon } from '../icons/CloseIcon';
-import { MenuVerticalIcon } from '../icons/MenuVerticalIcon';
-import { SparklesIcon } from '../icons/SparklesIcon';
-import { AlertTriangleIcon } from '../icons/AlertTriangleIcon';
-import { ClockIcon } from '../icons/ClockIcon';
-import { MessageSquareIcon } from '../icons/MessageSquareIcon';
-import { BotIcon } from '../icons/BotIcon';
-import { PhoneOutgoingIcon } from '../icons/PhoneOutgoingIcon';
-import { PaperclipIcon } from '../icons/PaperclipIcon';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import MobileDrawerHeader from './common/MobileDrawerHeader';
@@ -59,7 +60,7 @@ const CHANNEL_ICONS: Record<string, React.FC<any>> = {
     voice: PhoneOutgoingIcon,
     call: PhoneOutgoingIcon,
     tiktok: TikTokIcon,
-    telegram: SendIcon,
+    telegram: TelegramIcon,
     chat: MonitorIcon,
     email: InboxIcon,
     sms: MessageSquareIcon,
@@ -295,6 +296,8 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
     const [isCrmOpen, setIsCrmOpen] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [isMessagesLoading, setIsMessagesLoading] = useState(false);
+    const [messagesError, setMessagesError] = useState<string | null>(null);
+    const [messagesReloadAttempt, setMessagesReloadAttempt] = useState(0);
     const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
     const [currentUserName, setCurrentUserName] = useState<string>('You');
     
@@ -810,58 +813,70 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
 
         const fetchMessages = async (appendOlder = false, offset = 0) => {
             const selected = selectedConversation;
-            if (!selected) return;
-            if (!appendOlder) setIsMessagesLoading(true);
-
-            const relatedIds = await findRelatedConversationIds(selected);
-            relatedConversationIdsRef.current = relatedIds;
-
-            // Fetch total count to determine if there are older messages
-            const { count: totalCount } = await supabase
-                .from('inbox_messages')
-                .select('*', { count: 'exact', head: true })
-                .in('conversation_id', relatedIds);
-
-            // Fetch newest MESSAGE_PAGE_SIZE messages (reverse order then re-reverse)
-            const from = Math.max(0, (totalCount ?? 0) - MESSAGE_PAGE_SIZE - offset);
-            const to = Math.max(0, (totalCount ?? 0) - 1 - offset);
-            const { data: msgs } = await supabase
-                .from('inbox_messages')
-                .select('*')
-                .in('conversation_id', relatedIds)
-                .order('created_at', { ascending: true })
-                .range(from, to);
-
-            if (!active || !msgs) return;
-
-            setHasOlderMessages(from > 0);
-
-            const formatted = msgs.map((m: any) => ({
-                id: m.id,
-                role: m.role,
-                text: m.content,
-                type: m.type,
-                timestamp: m.created_at,
-            }));
-
-            setConversations(prev => prev.map(c => c.id === selectedConversationId
-                ? {
-                    ...c,
-                    messages: appendOlder
-                        ? [...formatted, ...c.messages.filter(em =>
-                            !formatted.some(fm => fm.id === em.id) && !em.id.startsWith('offline-')
-                          )]
-                        : formatted,
-                }
-                : c
-            ));
-
-            if (!appendOlder) {
-                setTimeout(() => {
-                    if (chatScrollRef.current) chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
-                }, 100);
+            if (!selected) {
+                setIsMessagesLoading(false);
+                return;
             }
-            setIsMessagesLoading(false);
+            if (!appendOlder) setIsMessagesLoading(true);
+            setMessagesError(null);
+
+            try {
+                const relatedIds = await findRelatedConversationIds(selected);
+                relatedConversationIdsRef.current = relatedIds;
+
+                const { count: totalCount, error: countError } = await supabase
+                    .from('inbox_messages')
+                    .select('*', { count: 'exact', head: true })
+                    .in('conversation_id', relatedIds);
+                if (countError) throw countError;
+
+                const from = Math.max(0, (totalCount ?? 0) - MESSAGE_PAGE_SIZE - offset);
+                const to = Math.max(0, (totalCount ?? 0) - 1 - offset);
+                const { data: msgs, error: messagesQueryError } = await supabase
+                    .from('inbox_messages')
+                    .select('*')
+                    .in('conversation_id', relatedIds)
+                    .order('created_at', { ascending: true })
+                    .range(from, to);
+                if (messagesQueryError) throw messagesQueryError;
+
+                if (!active) return;
+
+                setHasOlderMessages(from > 0);
+
+                const formatted = (msgs ?? []).map((m: any) => ({
+                    id: m.id,
+                    role: m.role,
+                    text: m.content,
+                    type: m.type,
+                    timestamp: m.created_at,
+                }));
+
+                setConversations(prev => prev.map(c => c.id === selectedConversationId
+                    ? {
+                        ...c,
+                        messages: appendOlder
+                            ? [...formatted, ...c.messages.filter(em =>
+                                !formatted.some(fm => fm.id === em.id) && !em.id.startsWith('offline-')
+                              )]
+                            : formatted,
+                    }
+                    : c
+                ));
+
+                if (!appendOlder) {
+                    setTimeout(() => {
+                        if (chatScrollRef.current) chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+                    }, 100);
+                }
+            } catch (error) {
+                console.error('Failed to load inbox messages:', error);
+                if (active) {
+                    setMessagesError('Messages could not be loaded. Check your connection or access permissions, then retry.');
+                }
+            } finally {
+                if (active && !appendOlder) setIsMessagesLoading(false);
+            }
         };
 
         fetchMessages();
@@ -883,27 +898,33 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
             supabase.removeChannel(messageSub);
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [selectedConversationId, selectedConversation?.email, selectedConversation?.contactName]);
+    }, [selectedConversationId, selectedConversation?.email, selectedConversation?.contactName, messagesReloadAttempt]);
 
     const loadOlderMessages = useCallback(async () => {
         if (isLoadingOlder || !hasOlderMessages || !selectedConversation) return;
         setIsLoadingOlder(true);
-        const newOffset = (selectedConversation.messages?.filter(m => !m.id.startsWith('offline-')).length ?? 0);
-        const relatedIds = relatedConversationIdsRef.current;
-        const { count: totalCount } = await supabase
-            .from('inbox_messages')
-            .select('*', { count: 'exact', head: true })
-            .in('conversation_id', relatedIds);
-        const from = Math.max(0, (totalCount ?? 0) - MESSAGE_PAGE_SIZE - newOffset);
-        const to = Math.max(0, (totalCount ?? 0) - 1 - newOffset);
-        const { data: msgs } = await supabase
-            .from('inbox_messages')
-            .select('*')
-            .in('conversation_id', relatedIds)
-            .order('created_at', { ascending: true })
-            .range(from, to);
-        if (msgs) {
-            const formatted = msgs.map((m: any) => ({ id: m.id, role: m.role, text: m.content, type: m.type, timestamp: m.created_at }));
+        setMessagesError(null);
+        try {
+            const newOffset = (selectedConversation.messages?.filter(m => !m.id.startsWith('offline-')).length ?? 0);
+            const relatedIds = relatedConversationIdsRef.current.length
+                ? relatedConversationIdsRef.current
+                : [selectedConversationId];
+            const { count: totalCount, error: countError } = await supabase
+                .from('inbox_messages')
+                .select('*', { count: 'exact', head: true })
+                .in('conversation_id', relatedIds);
+            if (countError) throw countError;
+            const from = Math.max(0, (totalCount ?? 0) - MESSAGE_PAGE_SIZE - newOffset);
+            const to = Math.max(0, (totalCount ?? 0) - 1 - newOffset);
+            const { data: msgs, error: messagesQueryError } = await supabase
+                .from('inbox_messages')
+                .select('*')
+                .in('conversation_id', relatedIds)
+                .order('created_at', { ascending: true })
+                .range(from, to);
+            if (messagesQueryError) throw messagesQueryError;
+
+            const formatted = (msgs ?? []).map((m: any) => ({ id: m.id, role: m.role, text: m.content, type: m.type, timestamp: m.created_at }));
             setHasOlderMessages(from > 0);
             setMessageOffset(newOffset + MESSAGE_PAGE_SIZE);
             setConversations(prev => prev.map(c => c.id === selectedConversationId
@@ -919,8 +940,12 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                     }
                 });
             }
+        } catch (error) {
+            console.error('Failed to load older inbox messages:', error);
+            setMessagesError('Older messages could not be loaded. Check your connection, then retry.');
+        } finally {
+            setIsLoadingOlder(false);
         }
-        setIsLoadingOlder(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isLoadingOlder, hasOlderMessages, selectedConversation, selectedConversationId]);
 
@@ -1518,14 +1543,14 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
     };
 
     return (
-        <div className="flex flex-col h-full bg-white dark:bg-luxury-950 text-gray-900 dark:text-gray-200 overflow-hidden relative">
+        <div className="relative flex h-full flex-col overflow-hidden bg-surface text-fg-primary">
             {/* ── Offline banner ───────────────────────────────────────────────── */}
             {!isOnline && (
-                <div className="shrink-0 flex items-center justify-center gap-2 px-4 py-2 bg-amber-500/20 border-b border-amber-500/30 text-amber-300 text-xs font-bold">
+                <div className="flex shrink-0 items-center justify-center gap-2 border-b border-state-warning/30 bg-state-warning/10 px-4 py-2 text-xs font-medium text-state-warning">
                     <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
                     Offline — messages will be sent when reconnected
                     {offlineQueue.length > 0 && (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200">
+                        <span className="rounded-full bg-state-warning/15 px-2 py-0.5">
                             {offlineQueue.length} queued
                         </span>
                     )}
@@ -1542,8 +1567,8 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                 paneLabels={{ left: 'Chats', center: 'Conversation', right: 'CRM' }}
                 left={{
                     content: (
-                        <div className="h-full flex flex-col bg-gradient-to-b from-gray-50/80 to-white/50 dark:from-luxury-900/50 dark:to-luxury-950/30 backdrop-blur-sm">
-                <div className="px-2 pt-2 pb-2 border-b border-gray-200 dark:border-white/5 space-y-2">
+                        <div className="flex h-full flex-col bg-bg-subtle">
+                <div className="space-y-2 border-b border-border-default bg-surface px-2 pb-2 pt-2">
                     {brandLabel && (
                         <button
                             onClick={onBrandClick}
@@ -1775,36 +1800,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                 }}
                 center={{
                     content: (
-                        <div className="h-full flex flex-col bg-white dark:bg-luxury-950 relative min-w-0 overflow-hidden">
-                            {/* Debug UI: Conversation/message counts */}
-                            <div className="p-2 bg-yellow-50 text-yellow-800 text-xs rounded mb-2">
-                                <strong>Debug:</strong> {conversations.length} conversations loaded. {selectedConversation ? `${selectedConversation.messages?.length ?? 0} messages in selected conversation.` : 'No conversation selected.'}
-                            </div>
-
-                            {/* Message List Scrollable Area */}
-                            <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar bg-white dark:bg-luxury-950 px-2 pb-2">
-                                {selectedConversation ? (
-                                    (selectedConversation.messages && selectedConversation.messages.length > 0) ? (
-                                        <div ref={chatScrollRef} className="flex flex-col gap-1">
-                                            {/* ...existing code for rendering messages... */}
-                                            {/* This is a placeholder, actual message rendering is below in the file */}
-                                        </div>
-                                    ) : (
-                                        <div className="flex flex-col items-center justify-center h-full py-12 text-center text-gray-400 dark:text-gray-500">
-                                            <InboxIcon className="w-10 h-10 mb-3 opacity-40" />
-                                            <div className="font-bold text-sm">No messages in this conversation</div>
-                                            <div className="text-xs mt-1">Start the conversation by sending a message.</div>
-                                        </div>
-                                    )
-                                ) : (
-                                    <div className="flex flex-col items-center justify-center h-full py-12 text-center text-gray-400 dark:text-gray-500">
-                                        <InboxIcon className="w-10 h-10 mb-3 opacity-40" />
-                                        <div className="font-bold text-sm">No conversation selected</div>
-                                        <div className="text-xs mt-1">Select a conversation to view messages.</div>
-                                    </div>
-                                )}
-                            </div>
-
+                        <div className="relative flex h-full min-w-0 flex-col overflow-hidden bg-surface">
             {showFilterPicker && (
                 <div
                     className="fixed inset-0 z-[220] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
@@ -1978,6 +1974,18 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                             <button onClick={() => setIsCrmOpen(!isCrmOpen)} className={`flex p-1.5 rounded-lg transition-all ${isCrmOpen ? 'text-primary-500 bg-primary-50 dark:bg-primary-500/10' : 'text-gray-400 hover:text-primary-600'}`}><PanelLeftCloseIcon className={`w-4 h-4 transition-transform ${isCrmOpen ? '' : 'rotate-180'}`} /></button>
                         </header>
                         <div ref={chatScrollRef} className="flex-1 overflow-y-auto p-2 sm:p-3 bg-white dark:bg-luxury-950 custom-scrollbar scroll-smooth">
+                            {messagesError && !isMessagesLoading && (
+                                <div role="alert" className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-primary-900 dark:border-primary-500/30 dark:bg-primary-900/20 dark:text-primary-100">
+                                    <span>{messagesError}</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setMessagesReloadAttempt(attempt => attempt + 1)}
+                                        className="shrink-0 rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700"
+                                    >
+                                        Retry
+                                    </button>
+                                </div>
+                            )}
                             {/* ── Load older messages ── */}
                             {hasOlderMessages && !isMessagesLoading && (
                                 <div className="flex justify-center mb-4">
@@ -2000,6 +2008,12 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                             <div className={`h-12 ${idx % 2 === 0 ? 'w-52' : 'w-44'} rounded-2xl bg-gray-200 dark:bg-white/10`}></div>
                                         </div>
                                     ))}
+                                </div>
+                            ) : chatMessages.length === 0 && !messagesError ? (
+                                <div className="flex h-full min-h-48 flex-col items-center justify-center gap-2 text-center text-fg-muted">
+                                    <InboxIcon className="h-9 w-9 text-primary-400" aria-hidden="true" />
+                                    <p className="text-sm font-semibold text-fg-primary">No messages yet</p>
+                                    <p className="text-xs">Messages from this customer will appear here.</p>
                                 </div>
                             ) : (
                                 /* ── Virtualised message list ── */
@@ -2031,10 +2045,10 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                 </div>
                             )}
                         </div>
-                        <div className="px-3 py-2 border-t border-gray-100 dark:border-white/5 shrink-0 bg-white dark:bg-luxury-950">
+                        <div className="shrink-0 border-t border-border-default bg-surface px-3 py-2">
                             <input id="inboxFileInput" name="attachment" ref={fileInputRef} type="file" accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx" className="hidden" onChange={e => { const file = e.target.files?.[0]; if (file) handleSendFile(file); e.target.value = ''; }} />
-                            <div className="border border-gray-200 dark:border-white/10 rounded-xl">
-                                <div className="flex items-center gap-1 px-2 pt-1.5 pb-1 border-b border-gray-100 dark:border-white/5 bg-gray-50 dark:bg-white/[0.02] rounded-t-xl">
+                            <div className="rounded-xl border border-border-default">
+                                <div className="flex items-center gap-1 rounded-t-xl border-b border-border-default bg-bg-subtle px-2 pb-1 pt-1.5">
                                     <button onClick={() => setInputMode('reply')} className={`text-[9px] font-bold uppercase px-2.5 py-1 rounded-md transition-all ${inputMode === 'reply' ? 'bg-primary-600 text-white shadow-sm' : 'text-gray-500 hover:bg-white dark:hover:bg-white/5'}`}>Message</button>
                                     <button onClick={() => setInputMode('note')} className={`flex items-center gap-1 text-[9px] font-bold uppercase px-2.5 py-1 rounded-md transition-all ${inputMode === 'note' ? 'bg-yellow-500 text-white shadow-sm' : 'text-gray-500 hover:bg-white dark:hover:bg-white/5'}`}><NoteIcon className="w-3 h-3" /> Note</button>
                                 </div>
@@ -2110,7 +2124,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                 }}
                 right={selectedConversation && isCrmOpen ? {
                     content: (
-                        <div className="h-full flex flex-col bg-white dark:bg-[#0F1115] overflow-y-auto custom-scrollbar animate-in slide-in-from-right duration-300">
+                        <div className="flex h-full flex-col overflow-y-auto bg-surface animate-in slide-in-from-right duration-300">
 
                     <div className="p-3 xl:p-4 text-center flex flex-col items-center border-b border-gray-100 dark:border-white/5">
                         <div className="w-full flex items-center justify-end gap-1.5 mb-2">

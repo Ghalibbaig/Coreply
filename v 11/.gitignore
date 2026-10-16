@@ -6,6 +6,7 @@ package-lock.json
 dist/
 dist-ssr/
 build/
+storybook-static/
 
 # Environment variables (CRITICAL - NEVER COMMIT THESE)
 .env

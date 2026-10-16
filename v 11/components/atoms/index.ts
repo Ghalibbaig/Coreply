@@ -5,8 +5,20 @@ export type { ButtonProps } from './Button';
 export { Input }     from './Input';
 export type { InputProps } from './Input';
 
+export { Select } from './Select';
+export type { SelectProps } from './Select';
+
 export { Badge }     from './Badge';
 export type { BadgeProps } from './Badge';
+
+export { IconButton } from './IconButton';
+export type { IconButtonProps } from './IconButton';
+
+export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from './DropdownMenu';
+export { Tooltip } from './Tooltip';
+export type { TooltipProps } from './Tooltip';
+
+export { Table, TableHeader, TableBody, TableRow, TableHead, TableCell, TableCaption } from './Table';
 
 export { Card }      from './Card';
 export type { CardProps } from './Card';

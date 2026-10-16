@@ -13,22 +13,22 @@ export interface BadgeProps {
 }
 
 const variantClasses: Record<BadgeVariant, string> = {
-  default:  'bg-neutral-100 text-neutral-600 border border-neutral-200 dark:bg-white/10 dark:text-gray-300 dark:border-white/10',
-  primary:  'bg-primary-500/20 text-primary-700 border border-primary-500/30 dark:text-primary-300',
-  success:  'bg-emerald-500/20 text-emerald-700 border border-emerald-500/30 dark:text-emerald-300',
-  warning:  'bg-amber-500/20 text-amber-700 border border-amber-500/30 dark:text-amber-300',
-  error:    'bg-red-500/20 text-red-700 border border-red-500/30 dark:text-red-300',
-  info:     'bg-blue-500/20 text-blue-700 border border-blue-500/30 dark:text-blue-300',
-  outline:  'bg-transparent text-neutral-600 border border-neutral-200 dark:text-gray-300 dark:border-white/20',
+  default:  'bg-bg-muted text-fg-secondary border border-border-default',
+  primary:  'bg-primary-500/10 text-primary-700 border border-primary-500/20 dark:text-primary-300',
+  success:  'bg-state-success/10 text-state-success border border-state-success/20',
+  warning:  'bg-state-warning/10 text-state-warning border border-state-warning/20',
+  error:    'bg-state-error/10 text-state-error border border-state-error/20',
+  info:     'bg-state-info/10 text-state-info border border-state-info/20',
+  outline:  'bg-transparent text-fg-secondary border border-border-strong',
 };
 
 const dotColors: Record<BadgeVariant, string> = {
   default: 'bg-neutral-400',
   primary: 'bg-primary-500',
-  success: 'bg-emerald-400',
-  warning: 'bg-amber-400',
-  error:   'bg-red-400',
-  info:    'bg-blue-400',
+  success: 'bg-state-success',
+  warning: 'bg-state-warning',
+  error:   'bg-state-error',
+  info:    'bg-state-info',
   outline: 'bg-neutral-400',
 };
 

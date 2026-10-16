@@ -24,7 +24,10 @@ import { MessageSquareIcon } from '../icons/MessageSquareIcon';
 import { FileIcon } from '../icons/FileIcon';
 import { PanelLeftCloseIcon } from '../icons/PanelLeftCloseIcon';
 import { PanelLeftOpenIcon } from '../icons/PanelLeftOpenIcon';
+import { MobileNavigation, SidebarNavItem, type MobileNavigationItem } from '../layouts';
 import { supabase } from '../../lib/supabase';
+
+type AdminView = 'dashboard' | 'users' | 'plans' | 'settings' | 'templates' | 'announcements' | 'logs' | 'support' | 'gallery' | 'usage';
 
 interface AdminDashboardProps {
     user: User;
@@ -329,7 +332,7 @@ const WorkspaceUsageView: React.FC<{ showToast: (m: string) => void }> = ({ show
 // ─────────────────────────────────────────────────────────────────────────────
 
 const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLoginAs, showToast }) => {
-    const [activeView, setActiveView] = useState<'dashboard' | 'users' | 'plans' | 'settings' | 'templates' | 'announcements' | 'logs' | 'support' | 'gallery' | 'usage'>('dashboard');
+    const [activeView, setActiveView] = useState<AdminView>('dashboard');
     const [isCollapsed, setIsCollapsed] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     
@@ -1476,36 +1479,43 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
         }
     };
     
-    const NavItem = ({ view, label, icon: Icon }: { view: 'dashboard' | 'users' | 'plans' | 'settings' | 'templates' | 'announcements' | 'logs' | 'support' | 'gallery' | 'usage', label: string, icon: React.FC<any> }) => (
-        <button 
-            onClick={() => setActiveView(view)} 
-            className={`
-                w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors 
-                ${activeView === view ? 'bg-primary-50 dark:bg-primary-900/50 text-primary-700 dark:text-primary-300' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50'}
-                ${isCollapsed ? 'justify-center' : ''}
-            `}
-            title={isCollapsed ? label : ''}
-        >
-            <Icon className="w-5 h-5 shrink-0" />
-            {!isCollapsed && <span>{label}</span>}
-        </button>
+    const adminNavItems: MobileNavigationItem<AdminView>[] = [
+        { id: 'dashboard', label: 'Dashboard', icon: BarChartIcon },
+        { id: 'users', label: 'User Management', icon: UsersIcon },
+        { id: 'plans', label: 'Plans & Billing', icon: CreditCardIcon },
+        { id: 'templates', label: 'Templates', icon: LayoutIcon },
+        { id: 'usage', label: 'Usage Monitor', icon: BarChartIcon },
+        { id: 'gallery', label: 'Avatar Gallery', icon: FileIcon },
+        { id: 'announcements', label: 'Announcements', icon: MegaphoneIcon },
+        { id: 'logs', label: 'Audit Logs', icon: ClipboardListIcon },
+        { id: 'support', label: 'Support Tickets', icon: LifeBuoyIcon },
+        { id: 'settings', label: 'Settings', icon: SettingsIcon },
+    ];
+    const primaryAdminNavItems = adminNavItems.filter(({ id }) =>
+        ['dashboard', 'users', 'plans', 'usage'].includes(id)
     );
+    const secondaryAdminNavItems = adminNavItems.filter(({ id }) => !primaryAdminNavItems.some((item) => item.id === id));
+    const activeViewLabel = adminNavItems.find(({ id }) => id === activeView)?.label || 'Admin Panel';
 
     return (
-        <div className="w-full h-full flex bg-gray-100 dark:bg-gray-900">
-             <aside className={`${isCollapsed ? 'w-24' : 'w-64'} bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex-col shadow-xl z-20 transition-all duration-300 relative hidden md:flex`}>
-                <div className={`flex items-center justify-between h-16 px-4 border-b border-gray-200 dark:border-gray-700 shrink-0 ${isCollapsed ? 'flex-col justify-center gap-4 py-4 h-auto' : ''}`}>
+        <div className="flex h-full w-full bg-app text-fg-primary">
+             <aside
+                className={`relative z-20 hidden shrink-0 flex-col border-r border-border-default bg-surface transition-[width] duration-200 lg:flex ${isCollapsed ? 'w-[var(--shell-sidebar-collapsed-width)]' : 'w-[var(--shell-sidebar-width)]'}`}
+             >
+                <div className={`flex min-h-14 items-center justify-between border-b border-border-default px-4 ${isCollapsed ? 'flex-col justify-center gap-3 py-3' : ''}`}>
                      <div className="flex items-center gap-3">
-                         <div className="w-8 h-8 bg-orange-400 rounded-md flex items-center justify-center transform rotate-[-20deg] shadow-lg shrink-0">
-                            <span className="font-bold text-xl text-white transform rotate-[20deg]">C</span>
+                         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-600">
+                            <span className="text-lg font-bold text-white">C</span>
                         </div>
-                        {!isCollapsed && <h1 className="text-lg font-bold text-gray-900 dark:text-white tracking-tight">Admin Panel</h1>}
+                        {!isCollapsed && <h1 className="text-sm font-semibold tracking-tight">Admin Panel</h1>}
                     </div>
-                    {/* Toggle Button */}
                     <button 
+                        type="button"
                         onClick={() => setIsCollapsed(!isCollapsed)}
-                        className="p-1.5 text-gray-500 hover:text-gray-900 dark:hover:text-white rounded-lg transition-colors group"
+                        className="rounded-lg p-1.5 text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                         title={isCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+                        aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                        aria-expanded={!isCollapsed}
                     >
                         {isCollapsed ? (
                             <PanelLeftOpenIcon className="w-5 h-5 group-hover:scale-110 transition-transform" />
@@ -1515,60 +1525,86 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                     </button>
                 </div>
                 
-                <nav className="space-y-1 flex-1 overflow-y-auto p-4">
-                    <NavItem view="dashboard" label="Dashboard" icon={BarChartIcon} />
-                    <NavItem view="users" label="User Management" icon={UsersIcon} />
-                    <NavItem view="plans" label="Plans & Billing" icon={CreditCardIcon} />
+                <nav aria-label="Admin navigation" className="flex-1 space-y-1 overflow-y-auto p-3">
+                    {adminNavItems.slice(0, 3).map(({ id, label, icon }) => (
+                        <SidebarNavItem
+                            key={id}
+                            label={label}
+                            icon={icon}
+                            isActive={activeView === id}
+                            isCollapsed={isCollapsed}
+                            onClick={() => setActiveView(id)}
+                        />
+                    ))}
                     
                     {!isCollapsed && (
                         <div className="pt-4 pb-2">
-                            <p className="px-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Platform</p>
+                            <p className="px-3 text-xs font-semibold uppercase tracking-wider text-fg-muted">Platform</p>
                         </div>
                     )}
-                    {isCollapsed && <div className="h-4"></div>}
+                    {isCollapsed && <div className="h-3" />}
 
-                    <NavItem view="templates" label="Templates" icon={LayoutIcon} />
-                    <NavItem view="usage" label="Usage Monitor" icon={BarChartIcon} />
-                    <NavItem view="gallery" label="Avatar Gallery" icon={FileIcon} />
-                    <NavItem view="announcements" label="Announcements" icon={MegaphoneIcon} />
-                    <NavItem view="logs" label="Audit Logs" icon={ClipboardListIcon} />
-                    <NavItem view="support" label="Support Tickets" icon={LifeBuoyIcon} />
+                    {adminNavItems.slice(3, -1).map(({ id, label, icon }) => (
+                        <SidebarNavItem
+                            key={id}
+                            label={label}
+                            icon={icon}
+                            isActive={activeView === id}
+                            isCollapsed={isCollapsed}
+                            onClick={() => setActiveView(id)}
+                        />
+                    ))}
                     
                     {!isCollapsed && (
                         <div className="pt-4 pb-2">
-                             <p className="px-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">System</p>
+                             <p className="px-3 text-xs font-semibold uppercase tracking-wider text-fg-muted">System</p>
                         </div>
                     )}
-                    {isCollapsed && <div className="h-4"></div>}
+                    {isCollapsed && <div className="h-3" />}
 
-                    <NavItem view="settings" label="Settings" icon={SettingsIcon} />
+                    <SidebarNavItem
+                        label="Settings"
+                        icon={SettingsIcon}
+                        isActive={activeView === 'settings'}
+                        isCollapsed={isCollapsed}
+                        onClick={() => setActiveView('settings')}
+                    />
                 </nav>
-                 <div className="mt-auto p-4 border-t border-gray-100 dark:border-gray-700">
+                 <div className="mt-auto border-t border-border-default p-3">
                      <div className={`flex items-center gap-3 mb-4 ${isCollapsed ? 'justify-center' : ''}`}>
-                         <img src={user.avatar} className="w-8 h-8 rounded-full shrink-0" />
+                         <img src={user.avatar} alt="" className="h-8 w-8 shrink-0 rounded-full" />
                          {!isCollapsed && (
                              <div className="flex-1 min-w-0">
-                                 <p className="text-sm font-bold truncate dark:text-white">{user.name}</p>
-                                 <p className="text-xs text-gray-500 truncate">Super Admin</p>
+                                 <p className="truncate text-sm font-semibold">{user.name}</p>
+                                 <p className="truncate text-xs text-fg-muted">Super Admin</p>
                              </div>
                          )}
                      </div>
-                     <button onClick={onLogout} className={`w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2 rounded-lg transition-colors ${isCollapsed ? 'justify-center' : ''}`} title="Logout">
+                     <button type="button" onClick={onLogout} className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-state-error transition-colors hover:bg-state-error/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${isCollapsed ? 'justify-center' : ''}`} title={isCollapsed ? 'Logout' : undefined} aria-label={isCollapsed ? 'Logout' : undefined}>
                         <svg className="w-4 h-4 shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
                         {!isCollapsed && <span>Logout</span>}
                     </button>
                  </div>
             </aside>
             <div className="flex-1 flex flex-col h-full overflow-hidden relative">
-                <header className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm border-b border-gray-200 dark:border-gray-700 px-6 h-16 flex justify-between items-center flex-shrink-0 z-10 sticky top-0 md:hidden">
-                     <div className="font-bold text-lg">Admin Panel</div>
-                     <button onClick={onLogout} className="text-sm text-red-500">Logout</button>
+                <header className="z-10 flex h-14 shrink-0 items-center justify-between border-b border-border-default bg-surface px-4 md:px-6">
+                     <div className="truncate text-sm font-semibold">{activeViewLabel}</div>
+                     <button type="button" onClick={onLogout} className="rounded-lg px-3 py-2 text-sm font-medium text-state-error transition-colors hover:bg-state-error/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus lg:hidden">Logout</button>
                 </header>
-                <main className="flex-1 overflow-y-auto p-4 md:p-8">
+                <main className="flex-1 overflow-y-auto bg-bg-subtle p-4 pb-24 lg:p-6 lg:pb-6">
                     <div className="max-w-7xl mx-auto">
                        {renderContent()}
                     </div>
                 </main>
+                <div className="lg:hidden">
+                    <MobileNavigation
+                        label="Admin navigation"
+                        activeId={activeView}
+                        primaryItems={primaryAdminNavItems}
+                        secondaryItems={secondaryAdminNavItems}
+                        onSelect={(view) => { if (view) setActiveView(view); }}
+                    />
+                </div>
             </div>
         </div>
     );

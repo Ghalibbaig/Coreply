@@ -21,6 +21,8 @@ import { UserIcon } from '../../icons/UserIcon';
 // Fix: Added missing import for MessageSquareIcon
 import { MessageSquareIcon } from '../../icons/MessageSquareIcon';
 import ConfirmDialog from '../../atoms/ConfirmDialog';
+import Button from '../../atoms/Button';
+import Input from '../../atoms/Input';
 
 interface ContactsTabProps { 
     showToast?: (msg: string) => void;
@@ -412,78 +414,84 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
 
 
     return (
-        <div className="p-4 sm:p-6 lg:p-8 h-full flex animate-in fade-in duration-300 relative">
+        <div className="relative flex h-full animate-in fade-in duration-300 bg-bg-subtle p-4 text-fg-primary sm:p-6 lg:p-8">
             <div className={`flex flex-col flex-1 ${selectedContact ? 'pr-8' : ''}`}> {/* Adjusted padding for sidebar */}
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+                <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                     <div>
-                        <p className="text-[10px] font-black uppercase tracking-[0.22em] text-primary-600 dark:text-primary-300">Customer data</p>
-                        <h2 className="mt-1 text-2xl font-black tracking-tight text-gray-900 dark:text-white">Contacts</h2>
-                        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Manage leads, review history, and keep customer records current.</p>
+                        <p className="text-xs font-medium text-primary-700 dark:text-primary-300">Customer data</p>
+                        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-fg-primary">Contacts</h1>
+                        <p className="mt-1 text-sm text-fg-secondary">Manage leads, review history, and keep customer records current.</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                        <button 
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
                             onClick={handleDownloadCSV}
-                            className="bg-gray-50 dark:bg-white/5 text-gray-600 dark:text-gray-300 px-4 py-2 rounded-lg text-sm font-semibold border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors flex items-center gap-2"
+                            leftIcon={<DownloadIcon className="h-4 w-4" />}
                             title="Download Leads as CSV"
                         >
-                            <DownloadIcon className="w-4 h-4" />
-                            <span className="hidden sm:inline">Export</span>
-                        </button>
-                        <button 
+                            Export
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
                             onClick={() => fileInputRef.current?.click()}
                             disabled={isImporting}
-                            className="bg-gray-50 dark:bg-white/5 text-gray-600 dark:text-gray-300 px-4 py-2 rounded-lg text-sm font-semibold border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors flex items-center gap-2"
+                            leftIcon={<UploadIcon className="h-4 w-4" />}
                             title="Upload Leads from CSV"
                         >
-                            <UploadIcon className={`w-4 h-4 ${isImporting ? 'animate-bounce' : ''}`} />
-                            <span className="hidden sm:inline">{isImporting ? 'Importing...' : 'Import'}</span>
-                        </button>
+                            {isImporting ? 'Importing...' : 'Import'}
+                        </Button>
                         <input type="file" ref={fileInputRef} hidden accept=".csv" onChange={handleUploadCSV} />
                         
-                        <button 
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
                             onClick={handleSyncFromInbox} 
                             disabled={isSyncing}
-                            className="bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-300 px-4 py-2 rounded-lg text-sm font-semibold border border-primary-200 dark:border-primary-800 hover:bg-primary-100 dark:hover:bg-primary-900/50 transition-colors flex items-center gap-2 disabled:opacity-50"
+                            loading={isSyncing}
+                            leftIcon={!isSyncing ? <SyncIcon className="h-4 w-4" /> : undefined}
                         >
-                            <SyncIcon className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
                             {isSyncing ? 'Syncing...' : 'Sync from Inbox'}
-                        </button>
-                        <button onClick={openAddModal} className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2">
-                            <PlusIcon className="w-4 h-4" /> Add Contact
-                        </button>
+                        </Button>
+                        <Button type="button" onClick={openAddModal} size="sm" leftIcon={<PlusIcon className="h-4 w-4" />}>
+                            Add contact
+                        </Button>
                     </div>
                 </div>
 
-                <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
                     {[
                         { label: 'Total contacts', value: contacts.length },
                         { label: 'Visible', value: filteredContacts.length },
                         { label: 'Qualified', value: contacts.filter(contact => contact.status === 'Qualified').length },
                         { label: 'With history', value: contacts.filter(contact => contact.lastContacted && contact.lastContacted !== 'Never').length },
                     ].map(stat => (
-                        <div key={stat.label} className="rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 dark:border-white/5 dark:bg-white/[0.03]">
-                            <p className="text-[9px] font-black uppercase tracking-widest text-gray-400">{stat.label}</p>
-                            <p className="mt-1 text-lg font-black text-gray-900 dark:text-white">{stat.value}</p>
+                        <div key={stat.label} className="rounded-xl border border-border-default bg-surface px-4 py-3">
+                            <p className="text-xs font-medium text-fg-muted">{stat.label}</p>
+                            <p className="mt-1 text-xl font-semibold text-fg-primary">{stat.value}</p>
                         </div>
                     ))}
                 </div>
-                <div className="flex items-center gap-3 mb-6">
-                    <div className="relative flex-grow max-w-md">
-                        <SearchIcon className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                        <input
-                            type="text"
-                            placeholder="Search contacts..."
+                <div className="mb-6 flex items-center gap-3">
+                    <div className="w-full max-w-md">
+                        <Input
+                            type="search"
+                            placeholder="Search contacts"
                             value={search}
                             onChange={e => setSearch(e.target.value)}
-                            className="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg pl-9 pr-4 py-2 text-sm focus:ring-primary-500 focus:border-primary-500"
+                            leftIcon={<SearchIcon className="h-4 w-4" />}
                         />
                     </div>
-                    <button className="flex items-center gap-2 px-3 py-2 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 rounded-lg text-sm hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
+                    <button type="button" className="flex min-h-10 items-center gap-2 rounded-lg border border-border-default bg-surface px-3 text-sm text-fg-secondary transition-colors hover:bg-bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
                         <FilterIcon className="w-4 h-4" /> Filter
                     </button>
                 </div>
 
-                <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 flex-1 overflow-hidden flex flex-col relative">
+                <div className="relative flex flex-1 flex-col overflow-hidden rounded-xl border border-border-default bg-surface">
                     {selectedContactIds.size > 0 && (
                         <div className="absolute top-0 left-0 right-0 bg-primary-600 text-white p-3 z-20 flex items-center justify-between slide-in-from-top-2 duration-200">
                             <div className="flex items-center gap-4 px-4">
@@ -503,8 +511,8 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
                     )}
 
                     <div className="overflow-x-auto flex-1">
-                        <table className="w-full text-sm text-left text-gray-500 dark:text-gray-400">
-                            <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-900/50 dark:text-gray-400">
+                        <table className="w-full text-left text-sm text-fg-secondary">
+                            <thead className="bg-bg-subtle text-xs text-fg-muted">
                                 <tr>
                                     <th scope="col" className="p-4">
                                         <div className="flex items-center">
@@ -519,20 +527,20 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
                                     <th scope="col" className="px-6 py-3 text-right">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                            <tbody className="divide-y divide-border-default">
                                 {filteredContacts.length === 0 ? (
                                     <tr>
                                         <td colSpan={7} className="p-10 text-center">
-                                            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-50 text-primary-600 dark:bg-primary-500/10 dark:text-primary-300">
+                                            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
                                                 <UserIcon className="h-6 w-6" />
                                             </div>
-                                            <p className="mt-3 text-sm font-black text-gray-700 dark:text-gray-200">{contacts.length === 0 ? 'No contacts yet' : 'No matching contacts'}</p>
-                                            <p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-gray-400">{contacts.length === 0 ? 'Add a contact or sync qualified leads from your inbox to build your customer list.' : 'Try a different search term.'}</p>
-                                            {contacts.length === 0 && <button onClick={openAddModal} className="mt-4 rounded-xl bg-primary-600 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-white hover:bg-primary-700">Add contact</button>}
+                                            <p className="mt-3 text-sm font-semibold text-fg-primary">{contacts.length === 0 ? 'No contacts yet' : 'No matching contacts'}</p>
+                                            <p className="mx-auto mt-1 max-w-sm text-sm leading-5 text-fg-secondary">{contacts.length === 0 ? 'Add a contact or sync qualified leads from your inbox to build your customer list.' : 'Try a different search term.'}</p>
+                                            {contacts.length === 0 && <Button type="button" onClick={openAddModal} size="sm" className="mt-4">Add contact</Button>}
                                         </td>
                                     </tr>
                                 ) : filteredContacts.map(contact => (
-                                    <tr key={contact.id} onClick={() => handleSelectContact(contact)} className="bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors group cursor-pointer">
+                                    <tr key={contact.id} onClick={() => handleSelectContact(contact)} className="group cursor-pointer bg-surface transition-colors hover:bg-bg-subtle">
                                         <td className="w-4 p-4">
                                             <div className="flex items-center">
                                                 <input type="checkbox" className="w-4 h-4 text-primary-600 bg-gray-100 border-gray-300 rounded focus:ring-primary-500 dark:focus:ring-primary-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600" checked={selectedContactIds.has(contact.id)} onChange={(e) => {e.stopPropagation(); toggleSelect(contact.id);}} />

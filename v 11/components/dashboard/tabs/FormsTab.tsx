@@ -268,14 +268,14 @@ const FormsTab: React.FC = () => {
     // LIST VIEW
     if (view === 'list') {
         return (
-            <div className="p-4 sm:p-6 lg:p-8 animate-in fade-in duration-300 h-full">
-                <div className="flex justify-between items-center mb-8">
+            <div className="p-4 sm:p-6 lg:p-8 animate-in fade-in duration-300 h-full bg-bg-subtle text-fg-primary">
+                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-8">
                     <div>
                         <p className="text-[10px] font-black uppercase tracking-[0.22em] text-primary-600 dark:text-primary-300">Lead capture</p>
-                        <h2 className="mt-1 text-2xl font-black tracking-tight text-gray-900 dark:text-white">Forms</h2>
-                        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Build, preview, embed, and review submissions.</p>
+                        <h2 className="mt-1 text-2xl font-semibold tracking-tight text-fg-primary">Forms</h2>
+                        <p className="mt-1 text-sm text-fg-secondary">Build, preview, embed, and review submissions.</p>
                     </div>
-                    <button onClick={handleCreateForm} className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2">
+                    <button onClick={handleCreateForm} className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 min-h-[44px]">
                         <PlusIcon className="w-4 h-4" /> Create Form
                     </button>
                 </div>
@@ -289,7 +289,7 @@ const FormsTab: React.FC = () => {
                         </div>
                     )}
                     {forms.map(form => (
-                        <div key={form.id} className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700 hover:border-primary-500 transition-all group relative">
+                        <div key={form.id} className="bg-surface rounded-xl p-6 shadow-sm border border-border-default hover:border-primary-500 transition-all group relative">
                             <div className="flex justify-between items-start mb-4">
                                 <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 rounded-lg flex items-center justify-center text-purple-600 dark:text-purple-400">
                                     <ClipboardCheckIcon className="w-5 h-5" />
@@ -298,7 +298,7 @@ const FormsTab: React.FC = () => {
                                     {form.status}
                                 </span>
                             </div>
-                            <h3 className="font-bold text-lg text-gray-900 dark:text-white mb-1 truncate pr-2">{form.name}</h3>
+                            <h3 className="font-semibold text-base text-fg-primary mb-1 truncate pr-2">{form.name}</h3>
                             <p className="text-sm text-gray-500 mb-4">Created {form.created}</p>
                             
                             <div className="flex items-center justify-between border-t border-gray-100 dark:border-gray-700 pt-4">
@@ -331,14 +331,14 @@ const FormsTab: React.FC = () => {
 
     // BUILDER VIEW
     return (
-        <div className="p-4 sm:p-6 lg:p-8 animate-in fade-in duration-300 h-full flex flex-col">
-            <div className="flex justify-between items-center mb-6">
+        <div className="p-4 sm:p-6 lg:p-8 animate-in fade-in duration-300 h-full flex flex-col bg-bg-subtle text-fg-primary">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6">
                 <div className="flex items-center gap-3">
                     <button onClick={() => setView('list')} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">
                         <CloseIcon className="w-5 h-5" />
                     </button>
                     <div>
-                        <h2 className="text-2xl font-bold text-gray-900 dark:text-white">{editingForm ? 'Edit Form' : 'Create Form'}</h2>
+                        <h2 className="text-2xl font-semibold tracking-tight text-fg-primary">{editingForm ? 'Edit Form' : 'Create Form'}</h2>
 
                 <ConfirmDialog
                     isOpen={!!pendingDeleteFormId}

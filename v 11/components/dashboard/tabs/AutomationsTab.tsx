@@ -176,18 +176,18 @@ const AutomationsTab: React.FC = () => {
     if (view === 'list') {
         return (
             <>
-            <div className="p-4 sm:p-6 lg:p-8 h-full flex flex-col animate-in fade-in duration-300">
-                <div className="flex justify-between items-center mb-8">
+            <div className="p-4 sm:p-6 lg:p-8 h-full flex flex-col animate-in fade-in duration-300 bg-bg-subtle text-fg-primary">
+                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-8">
                     <div>
                         <p className="text-[10px] font-black uppercase tracking-[0.22em] text-primary-600 dark:text-primary-300">Workflow operations</p>
-                        <h2 className="mt-1 text-2xl font-black tracking-tight text-gray-900 dark:text-white">Flows</h2>
+                        <h2 className="mt-1 text-2xl font-semibold tracking-tight text-fg-primary">Flows</h2>
                         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Connect triggers and actions to keep customer operations moving.</p>
                     </div>
                     <div className="flex items-center gap-3">
-                        <button onClick={handleCreateAutomation} className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2">
+                        <button onClick={handleCreateAutomation} className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 min-h-[44px]">
                             <PlusIcon className="w-4 h-4" /> New Automation
                         </button>
-                        <button onClick={() => { setVisualEditingAutomation(null); setFlowNodes([]); setFlowEdges([]); setView('visual'); }} className="bg-gradient-to-r from-purple-600 to-primary-600 hover:from-purple-700 hover:to-primary-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 shadow-lg shadow-purple-500/20">
+                        <button onClick={() => { setVisualEditingAutomation(null); setFlowNodes([]); setFlowEdges([]); setView('visual'); }} className="bg-surface hover:bg-bg-muted text-fg-primary border border-border-default px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 min-h-[44px]">
                             <ZapIcon className="w-4 h-4" /> Visual Builder
                         </button>
                     </div>
@@ -209,7 +209,7 @@ const AutomationsTab: React.FC = () => {
                 ) : (
                     <div className="space-y-4">
                         {automations.map(rule => (
-                            <div key={rule.id} className="bg-white dark:bg-gray-800 rounded-xl p-4 shadow-sm border border-gray-200 dark:border-gray-700 hover:border-primary-500 transition-all group">
+                            <div key={rule.id} className="bg-surface rounded-xl p-4 shadow-sm border border-border-default hover:border-primary-500 transition-all group">
                                 <div className="flex items-center justify-between">
                                     <div className="flex items-center gap-4 flex-1">
                                         <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${rule.active ? 'bg-gradient-to-br from-purple-500 to-primary-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-400'}`}>
@@ -322,14 +322,14 @@ const AutomationsTab: React.FC = () => {
 
     // BUILDER VIEW
     return (
-        <div className="p-4 sm:p-6 lg:p-8 animate-in fade-in duration-300 h-full flex flex-col">
+        <div className="p-4 sm:p-6 lg:p-8 animate-in fade-in duration-300 h-full flex flex-col bg-bg-subtle text-fg-primary">
             <div className="flex justify-between items-center mb-6">
                 <div className="flex items-center gap-3">
                     <button onClick={() => setView('list')} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">
                         <ArrowLeftIcon className="w-5 h-5" />
                     </button>
                     <div>
-                        <h2 className="text-2xl font-bold text-gray-900 dark:text-white">{editingAutomation ? 'Edit Automation' : 'Create Automation'}</h2>
+                        <h2 className="text-2xl font-semibold tracking-tight text-fg-primary">{editingAutomation ? 'Edit Automation' : 'Create Automation'}</h2>
                         <p className="text-sm text-gray-500 dark:text-gray-400">Design your automation workflow.</p>
                     </div>
                 </div>

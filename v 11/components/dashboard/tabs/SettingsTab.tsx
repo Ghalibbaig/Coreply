@@ -202,11 +202,11 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
 
     if (isLoading) {
         return (
-             <div className="p-4 sm:p-6 lg:p-8 animate-pulse max-w-4xl mx-auto">
+             <div className="p-4 sm:p-6 lg:p-8 animate-pulse max-w-4xl mx-auto bg-bg-subtle">
                 <div className="space-y-10">
                     <div>
                         <div className="h-7 w-48 bg-gray-200 dark:bg-gray-700 rounded mb-6"></div>
-                        <div className="bg-white dark:bg-gray-800/50 rounded-xl p-6 space-y-4">
+                        <div className="bg-surface border border-border-default rounded-xl p-6 space-y-4">
                             <div className="h-5 w-1/4 bg-gray-200 dark:bg-gray-700 rounded"></div>
                              <div className="h-10 w-full bg-gray-200 dark:bg-gray-700 rounded"></div>
                              <div className="h-5 w-1/4 bg-gray-200 dark:bg-gray-700 rounded"></div>
@@ -219,16 +219,16 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
     }
 
     return (
-        <div className="p-4 sm:p-6 lg:p-8 animate-in fade-in duration-300 relative h-full">
+        <div className="p-4 sm:p-6 lg:p-8 animate-in fade-in duration-300 relative h-full bg-bg-subtle text-fg-primary">
             {/* Settings Navigation Tabs */}
             <div className="mb-8">
-                <div className="flex flex-wrap gap-2 mb-6 border-b border-gray-200 dark:border-gray-700">
+                <div className="flex flex-wrap gap-2 mb-6 border-b border-border-default">
                     <button
                         onClick={() => handleViewChange('team')}
                         className={`px-4 py-3 font-medium text-sm whitespace-nowrap border-b-2 transition ${
                             activeView === 'team'
                                 ? 'border-primary-600 text-primary-600 dark:text-primary-400'
-                                : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                                : 'border-transparent text-fg-secondary hover:text-fg-primary'
                         }`}
                     >
                         👥 Team
@@ -238,7 +238,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                         className={`px-4 py-3 font-medium text-sm whitespace-nowrap border-b-2 transition ${
                             activeView === 'channels'
                                 ? 'border-primary-600 text-primary-600 dark:text-primary-400'
-                                : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                                : 'border-transparent text-fg-secondary hover:text-fg-primary'
                         }`}
                     >
                         💬 Messaging
@@ -248,7 +248,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                         className={`px-4 py-3 font-medium text-sm whitespace-nowrap border-b-2 transition ${
                             activeView === 'llm'
                                 ? 'border-primary-600 text-primary-600 dark:text-primary-400'
-                                : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                                : 'border-transparent text-fg-secondary hover:text-fg-primary'
                         }`}
                     >
                         🧠 LLM Models
@@ -258,7 +258,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                         className={`px-4 py-3 font-medium text-sm whitespace-nowrap border-b-2 transition ${
                             activeView === 'voice'
                                 ? 'border-primary-600 text-primary-600 dark:text-primary-400'
-                                : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                                : 'border-transparent text-fg-secondary hover:text-fg-primary'
                         }`}
                     >
                         ☎️ Voice

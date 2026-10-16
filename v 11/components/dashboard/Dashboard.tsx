@@ -918,50 +918,53 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         <div className="w-full bg-white dark:bg-[#020617] flex flex-col overflow-hidden text-gray-900 dark:text-gray-100 transition-colors duration-300" style={{ height: '100dvh' }}>
              <Toast message={toastMessage} isVisible={isToastVisible} onClose={() => setIsToastVisible(false)} />
              {/* ── Slim top navigation bar — hidden inside inbox ── */}
-            {(mainView === 'workspaces' && workspaceScreen === 'list') && (
-                <header className="shrink-0 flex items-center justify-between px-2 sm:px-3 border-b border-gray-100 dark:border-white/5 bg-white dark:bg-[#0A0B0F] z-50 h-10">
+            {workspaceScreen === 'list' && (
+                <header className="z-50 flex h-14 shrink-0 items-center justify-between border-b border-border-default bg-surface px-3 sm:px-5">
                  {/* Left: logo */}
-                 <button onClick={() => handleSetActiveView('workspaces')} className="w-7 h-7 bg-primary-600 rounded-lg flex items-center justify-center shadow shrink-0">
+                 <button type="button" onClick={() => handleSetActiveView('workspaces')} aria-label="Go to workspaces" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-600 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
                      <span className="font-black text-sm text-white leading-none">C</span>
                  </button>
                  {/* Center: nav items */}
-                 <nav className="flex items-center gap-0.5">
+                 <nav aria-label="Main navigation" className="flex items-center gap-1">
                      {topNavItems.map(({ view, label, Icon }) => (
                          <button
+                             type="button"
                              key={view}
                              onClick={() => handleSetActiveView(view)}
-                             className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] sm:text-[10px] font-black uppercase tracking-wide transition-all ${
+                             aria-current={mainView === view ? 'page' : undefined}
+                             aria-label={label}
+                             className={`flex min-h-9 items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus sm:px-3 ${
                                  mainView === view
-                                     ? 'bg-primary-600 text-white shadow'
-                                     : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5'
+                                     ? 'bg-primary-600 text-white shadow-sm'
+                                     : 'text-fg-secondary hover:bg-bg-subtle hover:text-fg-primary'
                              }`}
                          >
-                             <Icon className="w-3.5 h-3.5 shrink-0" />
+                             <Icon className="h-4 w-4 shrink-0" />
                              <span className="hidden sm:inline">{label}</span>
                          </button>
                      ))}
                  </nav>
                  {/* Right: theme + notifications + avatar */}
                  <div className="flex items-center gap-1">
-                     <button onClick={toggleTheme} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
-                         {themeMode === 'dark' ? <SunIcon className="w-4 h-4" /> : <MoonIcon className="w-4 h-4" />}
+                     <button type="button" onClick={toggleTheme} aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`} className="rounded-lg p-2 text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+                         {isDark ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
                      </button>
-                     <button onClick={() => setNotifOpen(true)} className="relative p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
-                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
+                     <button type="button" onClick={() => setNotifOpen(true)} aria-label={`Notifications${Math.max(unreadCount, inboxUnreadCount) > 0 ? `, ${Math.max(unreadCount, inboxUnreadCount)} unread` : ''}`} className="relative rounded-lg p-2 text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+                         <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
                          {(unreadCount > 0 || inboxUnreadCount > 0) && (
-                             <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-red-500 text-white text-[7px] font-bold rounded-full flex items-center justify-center">{Math.max(unreadCount, inboxUnreadCount) > 9 ? '9+' : Math.max(unreadCount, inboxUnreadCount)}</span>
+                             <span aria-hidden="true" className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-state-error px-1 text-[9px] font-bold text-white">{Math.max(unreadCount, inboxUnreadCount) > 9 ? '9+' : Math.max(unreadCount, inboxUnreadCount)}</span>
                          )}
                      </button>
                      <div className="relative" ref={navProfileRef}>
-                         <button onClick={() => setIsNavProfileOpen(p => !p)} className="flex items-center gap-1 p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
+                         <button type="button" onClick={() => setIsNavProfileOpen(p => !p)} aria-label="Open profile menu" aria-expanded={isNavProfileOpen} className="flex items-center gap-1 rounded-lg p-1.5 transition-colors hover:bg-bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
                              <img src={dashboardUser.avatar} className="w-6 h-6 rounded-full object-cover border border-white/10" alt="" />
                          </button>
                          {isNavProfileOpen && (
-                             <div className="absolute top-full right-0 mt-1 w-40 sm:w-44 bg-white dark:bg-[#1A1D23] border border-gray-100 dark:border-white/10 rounded-xl shadow-2xl py-1 z-[200] fade-in zoom-in-95 origin-top-right">
-                                 <button onClick={() => { handleSetActiveView('profile'); setIsNavProfileOpen(false); }} className="w-full text-left px-2 py-2 text-xs font-black uppercase tracking-widest text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-2"><UserIcon className="w-3.5 h-3.5 text-primary-400" /> Profile</button>
-                                 <button onClick={() => { handleSetActiveView('settings'); setIsNavProfileOpen(false); }} className="w-full text-left px-2 py-2 text-xs font-black uppercase tracking-widest text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 flex items-center gap-2"><SettingsIcon className="w-3.5 h-3.5 text-primary-400" /> Settings</button>
-                                 <div className="h-px bg-gray-100 dark:bg-white/5 my-0.5" />
-                                 <button onClick={onLogout} className="w-full text-left px-2 py-2 text-xs font-black uppercase tracking-widest text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2">Logout</button>
+                             <div id="profile-menu" role="group" aria-label="Profile menu" className="absolute right-0 top-full z-[200] mt-2 w-48 rounded-xl border border-border-default bg-surface p-1 shadow-xl">
+                                 <button type="button" onClick={() => { handleSetActiveView('profile'); setIsNavProfileOpen(false); }} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-fg-secondary hover:bg-bg-subtle hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"><UserIcon className="h-4 w-4 text-primary-600" /> Profile</button>
+                                 <button type="button" onClick={() => { handleSetActiveView('settings'); setIsNavProfileOpen(false); }} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-fg-secondary hover:bg-bg-subtle hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"><SettingsIcon className="h-4 w-4 text-primary-600" /> Settings</button>
+                                 <div className="my-1 h-px bg-border-default" />
+                                 <button type="button" onClick={onLogout} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-state-error hover:bg-state-error/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">Logout</button>
                              </div>
                          )}
                      </div>

@@ -14,20 +14,20 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary:   'bg-primary-500 hover:bg-primary-600 active:bg-primary-700 text-white shadow-lg shadow-primary-500/25 disabled:bg-primary-800/50',
-  secondary: 'bg-neutral-100 hover:bg-neutral-200 active:bg-neutral-300 text-neutral-900 dark:bg-neutral-700 dark:hover:bg-neutral-600 dark:text-white disabled:opacity-40',
-  outline:   'bg-transparent border border-primary-500/50 hover:border-primary-400 hover:bg-primary-500/10 text-primary-500 dark:text-primary-400 disabled:opacity-40',
-  ghost:     'bg-transparent hover:bg-neutral-100 dark:hover:bg-white/5 active:bg-neutral-200 dark:active:bg-white/10 text-neutral-600 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white disabled:opacity-40',
-  danger:    'bg-red-600 hover:bg-red-500 active:bg-red-700 text-white shadow-lg shadow-red-500/25 disabled:opacity-50',
-  success:   'bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white shadow-lg shadow-emerald-500/25 disabled:opacity-50',
+  primary:   'bg-primary-600 hover:bg-primary-700 active:bg-primary-800 text-white shadow-sm disabled:opacity-50',
+  secondary: 'bg-bg-muted hover:bg-neutral-200 active:bg-neutral-300 text-fg-primary dark:hover:bg-neutral-700 dark:active:bg-neutral-600 disabled:opacity-50',
+  outline:   'border border-border-strong bg-surface text-fg-primary hover:border-primary-400 hover:bg-primary-50 dark:hover:bg-primary-500/10 disabled:opacity-50',
+  ghost:     'bg-transparent text-fg-secondary hover:bg-bg-muted hover:text-fg-primary active:bg-neutral-200 dark:hover:bg-white/5 dark:active:bg-white/10 disabled:opacity-50',
+  danger:    'bg-state-error text-white hover:bg-state-error/90 active:bg-state-error/80 shadow-sm disabled:opacity-50',
+  success:   'bg-state-success text-white hover:bg-state-success/90 active:bg-state-success/80 shadow-sm disabled:opacity-50',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  xs:  'h-6  px-2   text-[10px] font-bold  rounded-lg  gap-1',
-  sm:  'h-8  px-3   text-xs     font-bold  rounded-xl  gap-1.5',
-  md:  'h-9  px-4   text-sm     font-bold  rounded-xl  gap-2',
-  lg:  'h-11 px-5   text-sm     font-black rounded-2xl gap-2',
-  xl:  'h-14 px-8   text-base   font-black rounded-2xl gap-2.5',
+  xs:  'h-7  px-2.5 text-xs   font-semibold rounded-md gap-1',
+  sm:  'h-8  px-3   text-xs   font-semibold rounded-lg gap-1.5',
+  md:  'h-10 px-4   text-sm   font-semibold rounded-lg gap-2',
+  lg:  'h-11 px-5   text-sm   font-semibold rounded-xl gap-2',
+  xl:  'h-12 px-6   text-base font-semibold rounded-xl gap-2.5',
 };
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
@@ -49,9 +49,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
       ref={ref}
       disabled={isDisabled}
       className={[
-        'inline-flex items-center justify-center transition-all duration-200',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/60 focus-visible:ring-offset-1',
-        'select-none active:scale-[0.97] cursor-pointer',
+        'inline-flex items-center justify-center transition-colors duration-150',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 focus-visible:ring-offset-2',
+        'select-none cursor-pointer',
         'disabled:cursor-not-allowed',
         variantClasses[variant],
         sizeClasses[size],

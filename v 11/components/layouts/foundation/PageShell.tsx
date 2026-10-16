@@ -40,7 +40,7 @@ const PageShell: React.FC<PageShellProps> = ({
       {hasHeader && (
         <div
           className={cn(
-            'shrink-0 border-b border-border-default bg-white/95 dark:bg-[#0b1220]/95 backdrop-blur',
+            'shrink-0 border-b border-border-default bg-surface',
             stickyHeader && `sticky top-0 ${Z_INDEX_SCALE.pageHeader}`
           )}
         >
@@ -54,7 +54,7 @@ const PageShell: React.FC<PageShellProps> = ({
             {breadcrumbs && <div className="mb-2 text-xs text-fg-muted">{breadcrumbs}</div>}
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div className="min-w-0">
-                {title && <h1 className="truncate text-xl font-black tracking-tight text-fg-primary md:text-2xl">{title}</h1>}
+                {title && <h1 className="text-xl font-semibold tracking-tight text-fg-primary md:text-2xl">{title}</h1>}
                 {subtitle && <p className="mt-1 text-sm leading-5 text-fg-secondary">{subtitle}</p>}
               </div>
               {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
@@ -74,7 +74,7 @@ const PageShell: React.FC<PageShellProps> = ({
         </div>
       )}
 
-      <div className={cn('min-h-0 flex-1 overflow-y-auto bg-[#f8fafc] dark:bg-[#020617]', viewportClassName)}>
+      <div className={cn('min-h-0 flex-1 overflow-y-auto bg-bg-subtle', viewportClassName)}>
         <div
           className={cn(
             'mx-auto h-full w-full',

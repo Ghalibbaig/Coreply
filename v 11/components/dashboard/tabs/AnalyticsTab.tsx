@@ -167,13 +167,13 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ workspaceId }) => {
   const fmtCost   = (v: number) => v < 0.01 ? `$${(v * 1000).toFixed(3)}m` : `$${v.toFixed(4)}`;
 
   return (
-    <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6 custom-scrollbar">
+    <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6 custom-scrollbar bg-bg-subtle text-fg-primary">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <p className="text-[10px] font-black uppercase tracking-[0.22em] text-primary-600 dark:text-primary-300">Workspace insights</p>
-          <h2 className="mt-1 text-2xl font-black tracking-tight text-gray-900 dark:text-white">Analytics</h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-fg-primary">Analytics</h2>
+          <p className="text-sm text-fg-secondary mt-1">
             {isLoadingKpi ? 'Loading live data' : 'Performance metrics for your workspace.'}
           </p>
           {isUsingFallbackData && !isLoadingKpi && (
@@ -216,16 +216,16 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ workspaceId }) => {
               { label: 'Resolution',    value: `${kpi.resolutionRate}%` },
               { label: 'Active Agents', value: kpi.activeAgents.toString() },
             ].map((k, i) => (
-              <div key={i} className="bg-white dark:bg-white/[0.03] border border-gray-200 dark:border-white/[0.06] rounded-2xl p-5 hover:border-primary-500/30 transition-all">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">{k.label}</p>
-                <p className={`text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white ${isLoadingKpi ? 'blur-sm' : ''}`}>{k.value}</p>
+              <div key={i} className="bg-surface border border-border-default rounded-xl p-5 hover:border-primary-500/30 transition-all">
+                <p className="text-xs font-medium uppercase tracking-wider text-fg-secondary mb-2">{k.label}</p>
+                <p className={`text-2xl sm:text-3xl font-semibold tracking-tight text-fg-primary ${isLoadingKpi ? 'blur-sm' : ''}`}>{k.value}</p>
               </div>
             ))}
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-white dark:bg-white/[0.03] border border-gray-200 dark:border-white/[0.06] rounded-2xl p-6">
-              <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-6 uppercase tracking-wider">Weekly Volume</h3>
+            <div className="bg-surface border border-border-default rounded-xl p-6">
+              <h3 className="text-sm font-semibold text-fg-primary mb-6">Weekly Volume</h3>
               <div className="flex items-end gap-3 h-48">
                 {kpi.weeklyTrend.map((day, i) => (
                   <div key={i} className="flex-1 flex flex-col items-center gap-2">

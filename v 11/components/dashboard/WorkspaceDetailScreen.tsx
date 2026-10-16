@@ -11,6 +11,7 @@ import { ZapIcon } from '../icons/ZapIcon';
 import { ClipboardCheckIcon } from '../icons/ClipboardCheckIcon';
 import { BarChartIcon } from '../icons/BarChartIcon';
 import { PhoneIcon } from '../icons/PhoneIcon';
+import Button from '../atoms/Button';
 
 import AgentsTab from './tabs/AgentsTab';
 import InboxTab from './tabs/InboxTab';
@@ -121,10 +122,10 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
     const trainingAgents = (workspace.agents || []).filter((agent) => agent.status === 'Training').length;
     const draftAgents = (workspace.agents || []).filter((agent) => agent.status === 'Draft').length;
     const operationsCards = [
-        { id: 'live-agents', label: 'Live Agents', value: String(liveAgents), tone: 'text-emerald-600 dark:text-emerald-300' },
-        { id: 'training-agents', label: 'In Training', value: String(trainingAgents), tone: 'text-amber-600 dark:text-amber-300' },
-        { id: 'draft-agents', label: 'Draft Agents', value: String(draftAgents), tone: 'text-slate-600 dark:text-slate-300' },
-        { id: 'channels', label: 'Connected Channels', value: String(workspace.channelsConnected || 0), tone: 'text-sky-600 dark:text-sky-300' },
+        { id: 'live-agents', label: 'Live Agents', value: String(liveAgents), tone: 'text-state-success' },
+        { id: 'training-agents', label: 'In Training', value: String(trainingAgents), tone: 'text-state-warning' },
+        { id: 'draft-agents', label: 'Draft Agents', value: String(draftAgents), tone: 'text-fg-secondary' },
+        { id: 'channels', label: 'Connected Channels', value: String(workspace.channelsConnected || 0), tone: 'text-primary-700 dark:text-primary-300' },
     ];
 
     const agentStatusRows = (workspace.agents || []).slice(0, 5);
@@ -178,29 +179,29 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
                         initial={{ opacity: 0, y: 12 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.28, ease: 'easeOut' }}
-                        className="relative overflow-hidden rounded-2xl border border-gray-200 dark:border-white/10 bg-gradient-to-br from-white via-slate-50 to-primary-50/60 dark:from-[#0F172A] dark:via-[#101827] dark:to-[#172554] p-4 sm:p-6 shadow-[0_10px_32px_rgba(15,23,42,0.06)]"
+                        className="rounded-xl border border-border-default bg-surface p-5 sm:p-6"
                     >
                         <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
                             <div className="max-w-2xl">
-                                <p className="mb-2 text-[10px] font-black uppercase tracking-[0.24em] text-primary-600 dark:text-primary-300">Workspace overview</p>
-                                <h1 className="text-2xl font-black tracking-tight text-gray-900 dark:text-white sm:text-3xl">{workspace.name}</h1>
-                                <p className="mt-2 max-w-xl text-sm leading-6 text-gray-600 dark:text-gray-300">
+                                <p className="mb-2 text-xs font-medium text-primary-700 dark:text-primary-300">Workspace overview</p>
+                                <h1 className="text-2xl font-semibold tracking-tight text-fg-primary sm:text-3xl">{workspace.name}</h1>
+                                <p className="mt-2 max-w-xl text-sm leading-6 text-fg-secondary">
                                     Monitor agent readiness and connected channels from one workspace control center.
                                 </p>
                                 <div className="mt-5 flex flex-wrap gap-2">
-                                    <button onClick={onNewAgent} className="rounded-xl bg-primary-600 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-white shadow-lg shadow-primary-500/20 transition hover:bg-primary-700">
+                                    <Button onClick={onNewAgent} size="sm">
                                         Create agent
-                                    </button>
-                                    <button onClick={() => setActiveTab('inbox')} className="rounded-xl border border-gray-200 bg-white/80 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-gray-700 transition hover:border-primary-300 hover:text-primary-700 dark:border-white/10 dark:bg-white/[0.06] dark:text-gray-200 dark:hover:border-primary-400 dark:hover:text-primary-300">
+                                    </Button>
+                                    <Button variant="outline" size="sm" onClick={() => setActiveTab('inbox')}>
                                         Open inbox
-                                    </button>
+                                    </Button>
                                 </div>
                             </div>
                             <div className="grid grid-cols-3 gap-2 sm:gap-3">
                                 {heroStats.map((stat) => (
-                                    <div key={stat.label} className="min-w-[78px] rounded-xl border border-white/70 bg-white/70 px-3 py-2.5 dark:border-white/10 dark:bg-black/10">
-                                        <p className="text-[9px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400">{stat.label}</p>
-                                        <p className="mt-1 text-sm font-black text-gray-900 dark:text-white">{stat.value}</p>
+                                    <div key={stat.label} className="min-w-[78px] rounded-lg border border-border-default bg-surface-raised px-3 py-2.5">
+                                        <p className="text-xs font-medium text-fg-muted">{stat.label}</p>
+                                        <p className="mt-1 text-sm font-semibold text-fg-primary">{stat.value}</p>
                                     </div>
                                 ))}
                             </div>
@@ -210,23 +211,23 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
                         initial={{ opacity: 0, y: 12 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.28, delay: 0.04, ease: 'easeOut' }}
-                        className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3"
+                        className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4"
                     >
                         {operationsCards.map((card) => (
-                            <div key={card.id} className="rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-3">
-                                <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400 mb-1">{card.label}</p>
-                                <p className={`text-lg font-black ${card.tone}`}>{card.value}</p>
+                            <div key={card.id} className="rounded-xl border border-border-default bg-surface p-4">
+                                <p className="mb-1 text-xs font-medium text-fg-muted">{card.label}</p>
+                                <p className={`text-lg font-semibold ${card.tone}`}>{card.value}</p>
                             </div>
                         ))}
                     </motion.div>
                     <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
-                        <div className="xl:col-span-8 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-4">
+                        <div className="rounded-xl border border-border-default bg-surface p-4 xl:col-span-8">
                             <div className="flex items-center justify-between gap-3">
                                 <div>
-                                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400">Next steps</p>
-                                    <h2 className="mt-1 text-sm font-black text-gray-900 dark:text-white">Keep your workspace ready</h2>
+                                    <p className="text-xs font-medium text-fg-muted">Next steps</p>
+                                    <h2 className="mt-1 text-sm font-semibold text-fg-primary">Keep your workspace ready</h2>
                                 </div>
-                                <button onClick={() => setActiveTab('settings')} className="text-[10px] font-black uppercase tracking-widest text-primary-600 hover:text-primary-700 dark:text-primary-300">Workspace settings</button>
+                                <button type="button" onClick={() => setActiveTab('settings')} className="text-sm font-medium text-primary-700 hover:text-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-primary-300">Workspace settings</button>
                             </div>
                             <div className="mt-4 grid gap-2 sm:grid-cols-3">
                                 {[
@@ -234,28 +235,28 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
                                     { label: workspace.channelsConnected > 0 ? 'Channels connected' : 'Connect a channel', action: () => setActiveTab('settings'), done: workspace.channelsConnected > 0 },
                                     { label: 'Review conversations', action: () => setActiveTab('inbox'), done: false },
                                 ].map((step) => (
-                                    <button key={step.label} onClick={step.action} className="rounded-xl border border-gray-100 bg-gray-50 px-3 py-3 text-left transition hover:border-primary-200 hover:bg-primary-50 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-primary-400/40 dark:hover:bg-primary-500/10">
-                                        <span className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-black ${step.done ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' : 'bg-primary-100 text-primary-700 dark:bg-primary-500/20 dark:text-primary-300'}`}>{step.done ? '✓' : '→'}</span>
-                                        <span className="mt-2 block text-[10px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-200">{step.label}</span>
+                                    <button type="button" key={step.label} onClick={step.action} className="rounded-lg border border-border-default bg-surface-raised px-3 py-3 text-left transition-colors hover:border-primary-300 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+                                        <span className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-xs font-semibold ${step.done ? 'bg-state-success/10 text-state-success' : 'bg-primary-100 text-primary-700 dark:bg-primary-500/20 dark:text-primary-300'}`}>{step.done ? '✓' : '→'}</span>
+                                        <span className="mt-2 block text-sm font-medium text-fg-primary">{step.label}</span>
                                     </button>
                                 ))}
                             </div>
                         </div>
-                        <div className="xl:col-span-4 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-4">
+                        <div className="rounded-xl border border-border-default bg-surface p-4 xl:col-span-4">
                             <div className="flex items-center justify-between">
                                 <div>
-                                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400">Agent health</p>
-                                    <h2 className="mt-1 text-sm font-black text-gray-900 dark:text-white">Current readiness</h2>
+                                    <p className="text-xs font-medium text-fg-muted">Agent health</p>
+                                    <h2 className="mt-1 text-sm font-semibold text-fg-primary">Current readiness</h2>
                                 </div>
-                                <button onClick={() => setActiveTab('agents')} className="text-[10px] font-black uppercase tracking-widest text-primary-600 dark:text-primary-300">View all</button>
+                                <button type="button" onClick={() => setActiveTab('agents')} className="text-sm font-medium text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-primary-300">View all</button>
                             </div>
                             <div className="mt-4 space-y-2">
                                 {agentStatusRows.length > 0 ? agentStatusRows.map((agent) => (
-                                    <button key={agent.id} onClick={() => onOpenAgent(agent.id)} className="flex w-full items-center justify-between rounded-lg px-2 py-2 text-left transition hover:bg-gray-50 dark:hover:bg-white/[0.05]">
-                                        <span className="min-w-0 truncate text-xs font-bold text-gray-700 dark:text-gray-200">{agent.name}</span>
-                                        <span className={`ml-2 shrink-0 text-[9px] font-black uppercase tracking-wider ${agent.status === 'Live' ? 'text-emerald-600 dark:text-emerald-300' : agent.status === 'Training' ? 'text-amber-600 dark:text-amber-300' : 'text-gray-500 dark:text-gray-400'}`}>{agent.status}</span>
+                                    <button type="button" key={agent.id} onClick={() => onOpenAgent(agent.id)} className="flex w-full items-center justify-between rounded-lg px-2 py-2 text-left transition-colors hover:bg-bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+                                        <span className="min-w-0 truncate text-sm font-medium text-fg-primary">{agent.name}</span>
+                                        <span className={`ml-2 shrink-0 text-xs font-medium ${agent.status === 'Live' ? 'text-state-success' : agent.status === 'Training' ? 'text-state-warning' : 'text-fg-muted'}`}>{agent.status}</span>
                                     </button>
-                                )) : <p className="rounded-lg bg-gray-50 px-3 py-4 text-xs text-gray-500 dark:bg-white/[0.03] dark:text-gray-400">No agents yet. Create one to start configuring your workspace.</p>}
+                                )) : <p className="rounded-lg bg-bg-subtle px-3 py-4 text-sm text-fg-secondary">No agents yet. Create one to start configuring your workspace.</p>}
                             </div>
                         </div>
                     </div>

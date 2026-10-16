@@ -3,6 +3,7 @@ import DesktopCommandPalette, { type CommandPaletteItem } from './DesktopCommand
 import DesktopTopbar from './DesktopTopbar';
 import { PanelLeftCloseIcon } from '../../icons/PanelLeftCloseIcon';
 import { PanelLeftOpenIcon } from '../../icons/PanelLeftOpenIcon';
+import SidebarNavItem from '../shared/SidebarNavItem';
 
 export type DesktopNavItem = {
   id: string;
@@ -70,66 +71,72 @@ const DesktopWorkspaceLayout: React.FC<DesktopWorkspaceLayoutProps> = ({
   }, []);
 
   return (
-    <div className="w-full h-full bg-white dark:bg-[#020617] text-gray-900 dark:text-gray-100">
-      <div className={`grid h-full bg-[#f6f8fc] dark:bg-[#020617] ${isSidebarCollapsed ? 'grid-cols-[76px_minmax(0,1fr)]' : 'grid-cols-[248px_minmax(0,1fr)]'}`}>
-        <aside className="border-r border-gray-200/80 dark:border-white/10 bg-white/75 dark:bg-[#0a0b0f]/90 px-0 py-4 overflow-y-auto backdrop-blur-xl">
+    <div className="h-full w-full bg-app text-fg-primary">
+      <div
+        className="grid h-full bg-app"
+        style={{
+          gridTemplateColumns: `var(${isSidebarCollapsed ? '--shell-sidebar-collapsed-width' : '--shell-sidebar-width'}) minmax(0, 1fr)`,
+        }}
+      >
+        <aside className="flex flex-col overflow-y-auto border-r border-border-default bg-surface py-4">
           <button
+            type="button"
             onClick={onBack}
-            className={`${isSidebarCollapsed ? 'mx-2 w-[calc(100%-1rem)] justify-center px-1' : 'mx-3 w-[calc(100%-1.5rem)] px-3'} flex items-center gap-3 border-b border-[#d9dfe3] dark:border-white/10 bg-transparent pb-3 text-left transition-colors`}
+            aria-label="Back to workspaces"
+            className={`${isSidebarCollapsed ? 'mx-2 w-[calc(100%-1rem)] justify-center px-1' : 'mx-3 w-[calc(100%-1.5rem)] px-3'} mb-3 flex min-h-12 items-center gap-3 border-b border-border-default bg-transparent pb-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus`}
             title="Back to workspaces"
           >
             <span
-              className="w-8 h-8 rounded-lg flex items-center justify-center font-black"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-bold"
               style={{ color: workspaceColor || '#2563eb', backgroundColor: `${workspaceColor || '#2563eb'}20` }}
             >
               {workspaceName.slice(0, 1).toUpperCase()}
             </span>
             {!isSidebarCollapsed && <span className="min-w-0">
-              <span className="block text-[10px] uppercase tracking-widest text-gray-500 dark:text-gray-400">Workspace</span>
-              <span className="block text-sm font-black truncate">{workspaceName}</span>
+              <span className="block text-xs font-medium text-fg-muted">Workspace</span>
+              <span className="block truncate text-sm font-semibold">{workspaceName}</span>
             </span>}
           </button>
 
-          <nav className="mt-5 space-y-1 px-2">
+          <nav aria-label="Workspace navigation" className="mt-2 flex-1 space-y-1 px-2">
             <button
               type="button"
               onClick={() => setIsSidebarCollapsed((collapsed) => !collapsed)}
-              className="mb-2 flex w-full items-center justify-center rounded-xl px-3 py-2 text-gray-500 transition-all hover:bg-primary-50 hover:text-primary-600 dark:hover:bg-white/[0.06] dark:hover:text-primary-300"
+              className="mb-2 flex min-h-10 w-full items-center justify-center rounded-lg px-3 py-2 text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               title={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               aria-label={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!isSidebarCollapsed}
             >
               {isSidebarCollapsed ? <PanelLeftOpenIcon className="h-4 w-4" /> : <PanelLeftCloseIcon className="h-4 w-4" />}
             </button>
             <button
+              type="button"
               onClick={() => onSelectTab(null)}
-              className={`w-full flex items-center gap-3 rounded-xl border-l-2 px-3 py-2.5 text-sm font-semibold transition-all ${
+              aria-current={activeTab === null ? 'page' : undefined}
+              aria-label={isSidebarCollapsed ? 'Home' : undefined}
+              title={isSidebarCollapsed ? 'Home' : undefined}
+              className={`flex w-full items-center gap-3 rounded-lg border-l-2 px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+                isSidebarCollapsed ? 'justify-center px-2' : ''
+              } ${
                 activeTab === null
                   ? 'border-primary-600 bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300'
-                  : 'border-transparent text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5'
+                  : 'border-transparent text-fg-secondary hover:bg-bg-subtle dark:hover:bg-white/[0.06]'
               }`}
             >
-              <span className="w-2 h-2 rounded-full bg-primary-500" />
-              {!isSidebarCollapsed && 'Home'}
+              <span className="h-4 w-4 shrink-0 rounded-md border-2 border-current" aria-hidden="true" />
+              {!isSidebarCollapsed && <span>Home</span>}
             </button>
 
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const selected = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => onSelectTab(item.id)}
-                  className={`w-full flex items-center gap-3 rounded-xl border-l-2 px-3 py-2.5 text-sm transition-all ${
-                    selected
-                      ? 'border-primary-600 bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300'
-                      : 'border-transparent text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  {!isSidebarCollapsed && <span className="font-semibold truncate">{item.label}</span>}
-                </button>
-              );
-            })}
+            {navItems.map((item) => (
+              <SidebarNavItem
+                key={item.id}
+                label={item.label}
+                icon={item.icon}
+                isActive={activeTab === item.id}
+                isCollapsed={isSidebarCollapsed}
+                onClick={() => onSelectTab(item.id)}
+              />
+            ))}
           </nav>
         </aside>
 
@@ -140,7 +147,7 @@ const DesktopWorkspaceLayout: React.FC<DesktopWorkspaceLayoutProps> = ({
             onOpenCommandPalette={() => setIsPaletteOpen(true)}
           />
 
-          <main className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-4 md:p-6">{children}</main>
+          <main className="min-h-0 flex-1 overflow-y-auto bg-bg-subtle p-4 md:p-6">{children}</main>
         </section>
       </div>
 

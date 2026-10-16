@@ -11,10 +11,13 @@ export const Toast: React.FC<ToastProps> = ({ message, isVisible, onClose }) => 
   if (!isVisible) return null;
 
   return (
-    <div className="fixed top-3 sm:top-6 left-1/2 transform -translate-x-1/2 z-[100] slide-in-from-top-2 fade-in duration-300 w-[95vw] max-w-xs sm:max-w-md">
-      <div className="bg-gray-800 text-white dark:bg-gray-100 dark:text-gray-900 px-3 sm:px-6 py-2 sm:py-3 rounded-xl sm:rounded-full shadow-xl sm:shadow-2xl flex items-center gap-2 sm:gap-3 border border-gray-700 dark:border-gray-200">
-        <CheckCircleIcon className="w-4 h-4 sm:w-5 sm:h-5 text-green-400 dark:text-green-500" />
-        <span className="font-medium text-xs sm:text-sm tracking-wide">{message}</span>
+    <div className="fixed left-1/2 top-[calc(env(safe-area-inset-top)+0.75rem)] z-[var(--z-toast)] w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 slide-in-from-top-2 fade-in duration-300">
+      <div role="status" aria-live="polite" aria-atomic="true" className="flex items-center gap-3 rounded-lg border border-border-default bg-surface px-4 py-3 text-sm text-fg-primary shadow-elev-3">
+        <CheckCircleIcon className="h-5 w-5 shrink-0 text-state-success" />
+        <span className="min-w-0 flex-1 font-medium">{message}</span>
+        <button type="button" onClick={onClose} aria-label="Dismiss notification" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-bg-muted hover:text-fg-primary">
+          <span aria-hidden="true">×</span>
+        </button>
       </div>
     </div>
   );

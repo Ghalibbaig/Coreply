@@ -20,10 +20,10 @@ const TaskCard: React.FC<{ task: Task; onDragStart: (e: React.DragEvent, id: str
         draggable 
         onDragStart={(e) => onDragStart(e, task.id)}
         onClick={() => onEdit(task)}
-        className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 mb-3 hover:shadow-md hover:border-primary-300 dark:hover:border-primary-700 transition-all cursor-grab active:cursor-grabbing group relative"
+        className="bg-surface p-4 rounded-xl shadow-sm border border-border-default mb-3 hover:shadow-md hover:border-primary-300 transition-all cursor-grab active:cursor-grabbing group relative"
     >
         <div className="flex justify-between items-start mb-2">
-            <div className={`w-fit px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide ${task.tagColor}`}>{task.tag}</div>
+            <div className={`w-fit px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wide ${task.tagColor}`}>{task.tag}</div>
             <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                 <button 
                     onClick={(e) => { e.stopPropagation(); onDelete(task.id); }}
@@ -33,12 +33,12 @@ const TaskCard: React.FC<{ task: Task; onDragStart: (e: React.DragEvent, id: str
                 </button>
             </div>
         </div>
-        <h4 className="text-sm font-bold text-gray-900 dark:text-white mb-1">{task.title}</h4>
+        <h4 className="text-sm font-semibold text-fg-primary mb-1">{task.title}</h4>
         <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 mb-3">
             <div className="w-5 h-5 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center text-gray-500 dark:text-gray-300"><UserIcon className="w-3 h-3" /></div>
             <span>{task.customer}</span>
         </div>
-        <div className="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-gray-700/50">
+        <div className="flex items-center justify-between pt-2 border-t border-border-default">
             <div className={`flex items-center gap-1 text-[10px] font-medium ${task.dueDate === 'Overdue' ? 'text-red-500' : 'text-gray-400'}`}>
                 <ClockIcon className="w-3 h-3" /> {task.dueDate}
             </div>
@@ -145,13 +145,13 @@ const TasksTab: React.FC = () => {
     };
 
     return (
-        <div className="p-4 sm:p-6 lg:p-8 h-full flex flex-col animate-in fade-in duration-300 relative">
-            <div className="flex justify-between items-center mb-6">
+        <div className="p-4 sm:p-6 lg:p-8 h-full flex flex-col animate-in fade-in duration-300 relative bg-bg-subtle text-fg-primary">
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6">
                 <div>
-                    <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Sales Pipeline</h2>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">Drag and drop to move deals through the pipeline.</p>
+                    <h2 className="text-2xl font-semibold tracking-tight text-fg-primary">Sales Pipeline</h2>
+                    <p className="text-sm text-fg-secondary">Drag and drop to move deals through the pipeline.</p>
                 </div>
-                <button onClick={handleOpenAddModal} className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-colors">
+                <button onClick={handleOpenAddModal} className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 transition-colors min-h-[44px]">
                     <PlusIcon className="w-4 h-4" /> Add Deal
                 </button>
             </div>

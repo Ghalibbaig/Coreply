@@ -1,10 +1,11 @@
-import React, { useId } from 'react';
+import React, { useRef } from 'react';
 
 export interface Tab {
   id:       string;
   label:    string;
   icon?:    React.ReactNode;
   badge?:   number | string;
+  panelId?: string;
   disabled?: boolean;
 }
 
@@ -18,6 +19,7 @@ export interface TabsProps {
   variant?:   TabsVariant;
   size?:      TabsSize;
   fullWidth?: boolean;
+  ariaLabel?: string;
   className?: string;
   children?:  React.ReactNode;
 }
@@ -35,10 +37,30 @@ export const Tabs: React.FC<TabsProps> = ({
   variant   = 'underline',
   size      = 'md',
   fullWidth = false,
+  ariaLabel = 'Content sections',
   className = '',
   children,
 }) => {
-  const id = useId();
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const enabledIndexes = tabs.reduce<number[]>((indexes, tab, tabIndex) => {
+      if (!tab.disabled) indexes.push(tabIndex);
+      return indexes;
+    }, []);
+    if (enabledIndexes.length === 0) return;
+
+    const activePosition = enabledIndexes.indexOf(index);
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight') nextIndex = enabledIndexes[(activePosition + 1) % enabledIndexes.length];
+    if (event.key === 'ArrowLeft') nextIndex = enabledIndexes[(activePosition - 1 + enabledIndexes.length) % enabledIndexes.length];
+    if (event.key === 'Home') nextIndex = enabledIndexes[0];
+    if (event.key === 'End') nextIndex = enabledIndexes[enabledIndexes.length - 1];
+    if (nextIndex === null) return;
+    event.preventDefault();
+    tabRefs.current[nextIndex]?.focus();
+    onChange(tabs[nextIndex].id);
+  };
 
   const isUnderline = variant === 'underline';
   const isPill      = variant === 'pill';
@@ -46,33 +68,33 @@ export const Tabs: React.FC<TabsProps> = ({
 
   const containerCls = [
     'flex items-center',
-    isUnderline ? 'border-b border-white/8 gap-0' : 'gap-1',
-    isSegment   ? 'bg-white/5 rounded-2xl p-1' : '',
+    isUnderline ? 'border-b border-border-default gap-0' : 'gap-1',
+    isSegment   ? 'bg-bg-muted rounded-lg p-1' : '',
     fullWidth   ? 'w-full' : '',
     className,
   ].join(' ');
 
   return (
     <>
-      <div role="tablist" aria-labelledby={id} className={containerCls}>
-        {tabs.map(tab => {
+      <div role="tablist" aria-label={ariaLabel} className={containerCls}>
+        {tabs.map((tab, index) => {
           const isActive = tab.id === activeTab;
 
           const tabCls = [
-            'inline-flex items-center font-black uppercase tracking-widest whitespace-nowrap',
-            'transition-all duration-200 cursor-pointer select-none',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/60',
+            'inline-flex items-center font-medium whitespace-nowrap',
+            'transition-colors duration-150 cursor-pointer select-none',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40',
             sizeMap[size],
             fullWidth ? 'flex-1 justify-center' : '',
 
-            isUnderline && isActive  ? 'text-white border-b-2 border-primary-500 -mb-px' : '',
-            isUnderline && !isActive ? 'text-gray-400 hover:text-gray-200 border-b-2 border-transparent -mb-px' : '',
+            isUnderline && isActive  ? 'text-primary-700 dark:text-primary-300 border-b-2 border-primary-600 -mb-px' : '',
+            isUnderline && !isActive ? 'text-fg-muted hover:text-fg-primary border-b-2 border-transparent -mb-px' : '',
 
-            isPill && isActive  ? 'bg-primary-600 text-white rounded-xl shadow-lg shadow-primary-500/25' : '',
-            isPill && !isActive ? 'text-gray-400 hover:text-gray-200 hover:bg-white/5 rounded-xl' : '',
+            isPill && isActive  ? 'bg-primary-600 text-white rounded-lg shadow-sm' : '',
+            isPill && !isActive ? 'text-fg-secondary hover:text-fg-primary hover:bg-bg-muted rounded-lg' : '',
 
-            isSegment && isActive  ? 'bg-white/10 text-white rounded-xl shadow-sm' : '',
-            isSegment && !isActive ? 'text-gray-400 hover:text-gray-200 rounded-xl' : '',
+            isSegment && isActive  ? 'bg-surface text-fg-primary rounded-md shadow-sm' : '',
+            isSegment && !isActive ? 'text-fg-secondary hover:text-fg-primary rounded-md' : '',
 
             tab.disabled ? 'opacity-40 cursor-not-allowed pointer-events-none' : '',
           ].join(' ');
@@ -80,10 +102,15 @@ export const Tabs: React.FC<TabsProps> = ({
           return (
             <button
               key={tab.id}
+              ref={(element) => { tabRefs.current[index] = element; }}
+              type="button"
               role="tab"
               aria-selected={isActive}
-              aria-controls={`${id}-panel-${tab.id}`}
+              aria-disabled={!!tab.disabled}
+              aria-controls={tab.panelId}
               onClick={() => !tab.disabled && onChange(tab.id)}
+              onKeyDown={(event) => handleKeyDown(event, index)}
+              disabled={tab.disabled}
               className={tabCls}
               tabIndex={isActive ? 0 : -1}
             >
@@ -91,7 +118,7 @@ export const Tabs: React.FC<TabsProps> = ({
               <span>{tab.label}</span>
               {tab.badge !== undefined && (
                 <span className={`min-w-[18px] h-[18px] px-1 rounded-full text-[9px] font-black flex items-center justify-center
-                  ${isActive ? 'bg-white/20 text-white' : 'bg-white/8 text-gray-400'}`}>
+                  ${isActive ? 'bg-white/20 text-white' : 'bg-bg-muted text-fg-muted'}`}>
                   {tab.badge}
                 </span>
               )}

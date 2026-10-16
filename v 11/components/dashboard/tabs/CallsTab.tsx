@@ -335,13 +335,13 @@ const CallsTab: React.FC<{ workspace: Workspace; showToast: (msg: string) => voi
   const activeSectionEmptyFallback =
     activeTab === 'campaigns'
       ? (
-        <div className="rounded-[28px] border border-gray-200 dark:border-white/10 bg-gradient-to-br from-white via-sky-50/40 to-primary-50/30 dark:from-[#0f172a] dark:via-[#0b1220] dark:to-[#121a2f] p-6 md:p-8">
+        <div className="rounded-xl border border-border-default bg-surface p-6 md:p-8">
           <div className="mx-auto max-w-2xl text-center">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-600 text-white shadow-lg shadow-primary-500/25">
               <PhoneIcon className="h-7 w-7" />
             </div>
-            <h3 className="mt-5 text-xl font-extrabold tracking-tight text-gray-900 dark:text-white">Your voice workspace is ready</h3>
-            <p className="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-300">
+            <h3 className="mt-5 text-xl font-semibold tracking-tight text-fg-primary">Your voice workspace is ready</h3>
+            <p className="mt-2 text-sm leading-6 text-fg-secondary">
               Set up the provider once, choose the speaking agent, then create a campaign to start your first outbound call.
             </p>
           </div>
@@ -355,24 +355,24 @@ const CallsTab: React.FC<{ workspace: Workspace; showToast: (msg: string) => voi
                 key={item.step}
                 type="button"
                 onClick={() => setActiveTab(item.tab)}
-                className="rounded-2xl border border-gray-200 bg-white p-4 text-left transition-all hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-md dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-primary-500/40"
+                className="rounded-lg border border-border-default bg-surface-raised p-4 text-left transition-colors hover:border-primary-400 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
-                <span className="text-[10px] font-black tracking-[0.2em] text-primary-600 dark:text-primary-300">{item.step}</span>
-                <p className="mt-2 text-sm font-bold text-gray-900 dark:text-white">{item.title}</p>
-                <p className="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400">{item.detail}</p>
+                <span className="text-xs font-medium text-primary-700 dark:text-primary-300">{item.step}</span>
+                <p className="mt-2 text-sm font-semibold text-fg-primary">{item.title}</p>
+                <p className="mt-1 text-sm leading-5 text-fg-secondary">{item.detail}</p>
               </button>
             ))}
           </div>
         </div>
       )
       : (
-        <div className="rounded-[28px] border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-8 text-center">
+        <div className="rounded-xl border border-border-default bg-surface p-8 text-center">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-50 text-primary-600 dark:bg-primary-500/10 dark:text-primary-300">
             <PhoneIcon className="h-7 w-7" />
           </div>
-          <h3 className="mt-5 text-xl font-extrabold tracking-tight text-gray-900 dark:text-white">No call history yet</h3>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-gray-600 dark:text-gray-300">Run a test call from the Dialer to populate response time, completion, and channel analytics.</p>
-          <button type="button" onClick={() => setActiveTab('dialer')} className="mt-5 rounded-xl bg-primary-600 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-primary-500/20 transition hover:bg-primary-700">
+          <h3 className="mt-5 text-xl font-semibold tracking-tight text-fg-primary">No call history yet</h3>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-fg-secondary">Run a test call from the Dialer to populate response time, completion, and channel analytics.</p>
+          <button type="button" onClick={() => setActiveTab('dialer')} className="mt-5 inline-flex min-h-10 items-center rounded-lg bg-primary-600 px-4 text-sm font-medium text-white transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
             Open dialer
           </button>
         </div>
@@ -380,41 +380,45 @@ const CallsTab: React.FC<{ workspace: Workspace; showToast: (msg: string) => voi
 
   const leftPaneContent = (
     <div className="h-full overflow-y-auto p-3">
-      <div className="rounded-[24px] border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-3">
+      <div className="rounded-xl border border-border-default bg-surface p-3">
         <div className="flex items-center px-2 pt-1 pb-3">
-          <p className="text-[11px] uppercase tracking-[0.14em] font-black text-gray-500 dark:text-gray-400">Outbound Console</p>
+          <p className="text-xs font-semibold text-fg-muted">Call sections</p>
         </div>
         <div className="space-y-1">
           {sidebarSections.map((section) => (
             <button
               key={section.id}
+              type="button"
               onClick={() => setActiveTab(section.id)}
-              className={`w-full text-left rounded-xl px-3 py-2.5 transition-colors border ${activeTab === section.id ? 'border-sky-200 dark:border-sky-500/30 bg-sky-50 dark:bg-sky-500/10' : 'border-transparent hover:border-gray-200 dark:hover:border-white/10 hover:bg-gray-50 dark:hover:bg-white/[0.04]'}`}
+              aria-current={activeTab === section.id ? 'page' : undefined}
+              className={`w-full rounded-lg border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${activeTab === section.id ? 'border-primary-200 bg-primary-50 dark:border-primary-500/30 dark:bg-primary-500/10' : 'border-transparent hover:border-border-default hover:bg-bg-subtle'}`}
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <p className={`text-xs font-bold ${activeTab === section.id ? 'text-sky-700 dark:text-sky-200' : 'text-gray-800 dark:text-gray-100'}`}>{section.label}</p>
-                  <span className="text-[10px] font-black text-gray-500 dark:text-gray-400">{section.shortcut}</span>
+                  <p className={`text-sm font-medium ${activeTab === section.id ? 'text-primary-700 dark:text-primary-200' : 'text-fg-primary'}`}>{section.label}</p>
+                  <span className="text-xs font-medium text-fg-muted">{section.shortcut}</span>
                 </div>
-                <p className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">{section.hint}</p>
+                <p className="mt-0.5 text-xs text-fg-muted">{section.hint}</p>
               </div>
             </button>
           ))}
         </div>
-        <p className="mt-3 px-2 text-[10px] font-semibold text-gray-500 dark:text-gray-400">Shortcuts: `1-5`</p>
+        <p className="mt-3 px-2 text-xs text-fg-muted">Shortcuts: 1-5</p>
       </div>
     </div>
   );
 
   const centerPaneContent = (
     <div className="h-full space-y-6 overflow-y-auto p-3 md:p-4">
-      <div className="xl:hidden rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-3">
+      <div className="rounded-xl border border-border-default bg-surface p-3 xl:hidden">
         <div className="flex gap-2 overflow-x-auto pb-1">
           {sidebarSections.map((section) => (
             <button
               key={section.id}
+              type="button"
               onClick={() => setActiveTab(section.id)}
-              className={`shrink-0 px-3 py-2 rounded-xl text-xs font-semibold border ${activeTab === section.id ? 'border-sky-200 dark:border-sky-500/30 bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-200' : 'border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300'}`}
+              aria-current={activeTab === section.id ? 'page' : undefined}
+              className={`shrink-0 rounded-lg border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${activeTab === section.id ? 'border-primary-200 bg-primary-50 text-primary-700 dark:border-primary-500/30 dark:bg-primary-500/10 dark:text-primary-200' : 'border-border-default text-fg-secondary hover:bg-bg-subtle'}`}
             >
               <span>{section.label}</span>
               <span className="ml-1 text-[10px] opacity-80">{section.shortcut}</span>
@@ -423,7 +427,7 @@ const CallsTab: React.FC<{ workspace: Workspace; showToast: (msg: string) => voi
         </div>
       </div>
 
-      <section className="rounded-[24px] border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] h-[calc(100vh-240px)] min-h-[420px] max-h-[calc(100vh-180px)] overflow-hidden">
+      <section className="h-[calc(100vh-240px)] min-h-[420px] max-h-[calc(100vh-180px)] overflow-hidden rounded-xl border border-border-default bg-surface">
         <div className="h-full overflow-y-auto custom-scrollbar p-3 md:p-4">
           <AsyncStateFrame
             isLoading={!!activeSectionLoading}
@@ -464,36 +468,21 @@ const CallsTab: React.FC<{ workspace: Workspace; showToast: (msg: string) => voi
     <PageShell
       title="Outbound Voice Operations"
       subtitle="Configure provider credentials, assign speaking agents, launch calls, and monitor outcomes from a single control center."
-      className="max-w-6xl mx-auto animate-in fade-in duration-300"
+      className="mx-auto w-full max-w-7xl animate-in fade-in duration-300"
       viewportClassName="overflow-visible"
       bodyClassName="space-y-6"
       actions={
-        <div className="rounded-2xl border border-gray-200/80 dark:border-white/10 bg-white/90 dark:bg-white/[0.04] px-5 py-4 min-w-[280px]">
-          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">Current setup</p>
-          <p className="mt-2 text-sm font-bold text-gray-900 dark:text-white">
+        <div className="w-full max-w-sm rounded-xl border border-border-default bg-surface px-4 py-3">
+          <p className="text-xs font-medium text-fg-muted">Current setup</p>
+          <p className="mt-1 text-sm font-semibold text-fg-primary">
             {settings?.is_active ? `${settings.voice_provider} connected` : 'No voice provider connected'}
           </p>
-          <p className="mt-1.5 text-sm text-gray-600 dark:text-gray-300">
+          <p className="mt-1 text-sm text-fg-secondary">
             Default outbound agent: <span className="font-semibold">{selectedOutboundAgent?.name || 'Not selected'}</span>
           </p>
         </div>
       }
     >
-      <section className="rounded-[30px] border border-gray-200 dark:border-white/10 bg-gradient-to-br from-white via-sky-50/50 to-primary-50/40 dark:from-[#0f172a] dark:via-[#0b1220] dark:to-[#121a2f] p-6 md:p-7">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-200 text-xs font-semibold">
-              <PhoneIcon className="w-4 h-4" />
-              Calls Workspace App
-            </div>
-            <h2 className="mt-4 text-2xl md:text-[30px] font-extrabold tracking-tight text-gray-900 dark:text-white">Outbound Voice Operations</h2>
-            <p className="mt-2 max-w-3xl text-sm md:text-[15px] font-medium text-gray-600 dark:text-gray-300 leading-relaxed">
-              Configure provider credentials, assign the speaking agent, launch outbound calls, and monitor outcomes from a single control center.
-            </p>
-          </div>
-        </div>
-      </section>
-
       <div className="h-[calc(100vh-220px)] min-h-[620px]">
         <SplitPanelLayout
           className="h-full bg-transparent"
@@ -509,7 +498,7 @@ const CallsTab: React.FC<{ workspace: Workspace; showToast: (msg: string) => voi
 
       {selectedCall && (
         <div className="fixed inset-0 z-[120] bg-black/70 backdrop-blur-sm p-4 flex items-center justify-center xl:hidden">
-          <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0b0f1a] p-6">
+          <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-xl border border-border-default bg-surface p-6">
             <CallDetailContent call={selectedCall} onClose={() => setSelectedCall(null)} formatDuration={formatCallDuration} />
           </div>
         </div>

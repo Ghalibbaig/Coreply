@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════
-   Utility Classes — Glass, Scrollbar, Focus, Skip Link
+   Utility Classes — Glass, Scrollbar, Skip Link
    ═══════════════════════════════════════════════════════════════ */
 
 /* ── Glass morphism ── */
@@ -33,13 +33,6 @@
 .scrollbar-thin::-webkit-scrollbar-thumb {
   background: rgba(99, 102, 241, 0.3);
   border-radius: 2px;
-}
-
-/* ── Focus visible ring (accessibility) ── */
-*:focus-visible {
-  outline: 2px solid rgba(99, 102, 241, 0.7);
-  outline-offset: 2px;
-  border-radius: 4px;
 }
 
 /* ── Skip to main content (keyboard nav) ── */
