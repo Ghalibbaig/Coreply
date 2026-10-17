@@ -10,8 +10,7 @@ import {
     LifeBuoy,
     LogOut,
     Megaphone,
-    PanelLeftClose,
-    PanelLeftOpen,
+    Menu,
     Settings2,
     UsersRound,
 } from 'lucide-react';
@@ -1526,15 +1525,11 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                         type="button"
                         onClick={() => setIsCollapsed(!isCollapsed)}
                         className="rounded-lg p-1.5 text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                        title={isCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+                        title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
                         aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
                         aria-expanded={!isCollapsed}
                     >
-                        {isCollapsed ? (
-                            <PanelLeftOpen className="w-5 h-5 transition-transform group-hover:scale-110" strokeWidth={1.8} />
-                        ) : (
-                            <PanelLeftClose className="w-5 h-5 transition-transform group-hover:scale-110" strokeWidth={1.8} />
-                        )}
+                        <Menu className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
                     </button>
                 </div>
                 

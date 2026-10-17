@@ -1,7 +1,7 @@
 import React from 'react';
 import DesktopCommandPalette, { type CommandPaletteItem } from './DesktopCommandPalette';
 import DesktopTopbar from './DesktopTopbar';
-import { Home, PanelLeftClose, PanelLeftOpen, type LucideIcon } from 'lucide-react';
+import { Home, Menu, type LucideIcon } from 'lucide-react';
 import SidebarNavItem from '../shared/SidebarNavItem';
 
 export type DesktopNavItem = {
@@ -101,12 +101,12 @@ const DesktopWorkspaceLayout: React.FC<DesktopWorkspaceLayoutProps> = ({
             <button
               type="button"
               onClick={() => setIsSidebarCollapsed((collapsed) => !collapsed)}
-              className="mb-2 flex min-h-10 w-full items-center justify-center rounded-lg px-3 py-2 text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              className="mb-2 flex min-h-10 w-full items-center justify-center rounded-xl px-3 py-2 text-fg-muted transition-colors hover:bg-bg-muted hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               title={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               aria-label={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               aria-expanded={!isSidebarCollapsed}
             >
-              {isSidebarCollapsed ? <PanelLeftOpen className="h-5 w-5" strokeWidth={1.8} /> : <PanelLeftClose className="h-5 w-5" strokeWidth={1.8} />}
+              <Menu className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
             </button>
             <button
               type="button"

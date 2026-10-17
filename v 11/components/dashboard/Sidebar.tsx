@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { Menu } from 'lucide-react';
 import { BriefcaseIcon } from '../icons/BriefcaseIcon';
 import { BotIcon } from '../icons/BotIcon';
 import { InboxIcon } from '../icons/InboxIcon';
@@ -7,8 +8,6 @@ import { SettingsIcon } from '../icons/SettingsIcon';
 import { UserIcon } from '../icons/UserIcon';
 import { MainView } from './Dashboard';
 import { User } from '../../types';
-import { PanelLeftCloseIcon } from '../icons/PanelLeftCloseIcon';
-import { PanelLeftOpenIcon } from '../icons/PanelLeftOpenIcon';
 
 const NavItem: React.FC<{
     icon: React.FC<any>;
@@ -94,10 +93,14 @@ const Sidebar: React.FC<{
                         )}
                     </div>
                     <button
+                        type="button"
                         onClick={() => setIsCollapsed(!isCollapsed)}
-                        className="hidden md:flex p-1 text-gray-500 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+                        className="hidden min-h-10 min-w-10 items-center justify-center rounded-xl text-fg-muted transition-colors hover:bg-bg-muted hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus md:flex"
+                        title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                        aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                        aria-expanded={!isCollapsed}
                     >
-                        {isCollapsed ? <PanelLeftOpenIcon className="w-4 h-4" /> : <PanelLeftCloseIcon className="w-4 h-4" />}
+                        <Menu className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
                     </button>
                 </div>
                 <nav className="w-full space-y-0.5">

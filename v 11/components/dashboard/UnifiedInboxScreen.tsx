@@ -22,8 +22,8 @@ import {
     Plus as PlusIcon,
     Zap as LightningIcon,
     Pencil as EditIcon,
-    PanelLeftClose as PanelLeftCloseIcon,
-    PanelLeftOpen as PanelLeftOpenIcon,
+    PanelRightClose as PanelRightCloseIcon,
+    PanelRightOpen as PanelRightOpenIcon,
     X as CloseIcon,
     EllipsisVertical as MenuVerticalIcon,
     Sparkles as SparklesIcon,
@@ -1971,7 +1971,18 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                                     </div>
                                 </div>
                             </div>
-                            <button onClick={() => setIsCrmOpen(!isCrmOpen)} className={`flex p-1.5 rounded-lg transition-all ${isCrmOpen ? 'text-primary-500 bg-primary-50 dark:bg-primary-500/10' : 'text-gray-400 hover:text-primary-600'}`}><PanelLeftCloseIcon className={`w-4 h-4 transition-transform ${isCrmOpen ? '' : 'rotate-180'}`} /></button>
+                            <button
+                                type="button"
+                                onClick={() => setIsCrmOpen(!isCrmOpen)}
+                                aria-label={isCrmOpen ? 'Close customer details panel' : 'Open customer details panel'}
+                                aria-expanded={isCrmOpen}
+                                title={isCrmOpen ? 'Close customer details panel' : 'Open customer details panel'}
+                                className={`flex rounded-lg p-1.5 transition-all ${isCrmOpen ? 'bg-primary-50 text-primary-500 dark:bg-primary-500/10' : 'text-fg-muted hover:bg-bg-subtle hover:text-primary-600'}`}
+                            >
+                                {isCrmOpen
+                                    ? <PanelRightCloseIcon className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+                                    : <PanelRightOpenIcon className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />}
+                            </button>
                         </header>
                         <div ref={chatScrollRef} className="flex-1 overflow-y-auto p-2 sm:p-3 bg-white dark:bg-luxury-950 custom-scrollbar scroll-smooth">
                             {messagesError && !isMessagesLoading && (
