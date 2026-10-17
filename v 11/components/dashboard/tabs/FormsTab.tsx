@@ -275,7 +275,7 @@ const FormsTab: React.FC = () => {
                         <h2 className="mt-1 text-2xl font-semibold tracking-tight text-fg-primary">Forms</h2>
                         <p className="mt-1 text-sm text-fg-secondary">Build, preview, embed, and review submissions.</p>
                     </div>
-                    <button onClick={handleCreateForm} className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 min-h-[44px]">
+                    <button onClick={handleCreateForm} className="flex min-h-[44px] items-center gap-2 rounded-lg bg-create px-4 py-2.5 text-sm font-semibold text-fg-primary transition-colors hover:bg-create/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
                         <PlusIcon className="w-4 h-4" /> Create Form
                     </button>
                 </div>

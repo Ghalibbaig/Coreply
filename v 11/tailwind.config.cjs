@@ -31,6 +31,8 @@ module.exports = {
         'state-warning': 'rgb(var(--color-warning-rgb) / <alpha-value>)',
         'state-error': 'rgb(var(--color-error-rgb) / <alpha-value>)',
         'state-info': 'rgb(var(--color-info-rgb) / <alpha-value>)',
+        'brand-navy': 'rgb(var(--color-brand-navy-rgb) / <alpha-value>)',
+        create: 'rgb(var(--color-create-rgb) / <alpha-value>)',
         primary: {
           50: 'rgb(var(--color-primary-50-rgb) / <alpha-value>)',
           100: 'rgb(var(--color-primary-100-rgb) / <alpha-value>)',

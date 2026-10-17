@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { cn } from '../../../lib/cn';
 import { SPLIT_PANEL_WIDTHS, Z_INDEX_SCALE } from './layoutTokens';
 
@@ -59,7 +59,14 @@ const SplitPanelLayout: React.FC<SplitPanelLayoutProps> = ({
   paneLabels,
 }) => {
   const [internalPane, setInternalPane] = useState<SplitPane>(defaultMobilePane);
+  const [isDesktopLayout, setIsDesktopLayout] = useState(() => window.innerWidth >= 1024);
   const currentMobilePane = mobilePane ?? internalPane;
+
+  useEffect(() => {
+    const updateLayout = () => setIsDesktopLayout(window.innerWidth >= 1024);
+    window.addEventListener('resize', updateLayout);
+    return () => window.removeEventListener('resize', updateLayout);
+  }, []);
 
   const setPane = (pane: SplitPane) => {
     if (mobilePane === undefined) {
@@ -79,7 +86,7 @@ const SplitPanelLayout: React.FC<SplitPanelLayoutProps> = ({
 
   return (
     <div className={cn('relative flex h-full min-h-0 overflow-hidden rounded-xl border border-border-default', className)}>
-      <div className="hidden h-full min-h-0 flex-1 overflow-hidden lg:flex">
+      {isDesktopLayout && <div className="hidden h-full min-h-0 flex-1 overflow-hidden lg:flex">
         {showLeftPane && (
           <div className={cn('hidden min-h-0 shrink-0 border-r border-border-default xl:flex', leftWidthClassName)} style={leftWidthStyle}>
             <PaneContainer header={left.header} content={left.content} className={left.className} />
@@ -95,7 +102,7 @@ const SplitPanelLayout: React.FC<SplitPanelLayoutProps> = ({
             <PaneContainer header={right.header} content={right.content} className={right.className} />
           </div>
         )}
-      </div>
+      </div>}
 
       {right && showRightPane && (
         <aside
@@ -111,7 +118,7 @@ const SplitPanelLayout: React.FC<SplitPanelLayoutProps> = ({
         </aside>
       )}
 
-      <div className="flex h-full min-h-0 flex-1 flex-col lg:hidden">
+      {!isDesktopLayout && <div className="flex h-full min-h-0 flex-1 flex-col lg:hidden">
         <div className={cn('sticky top-0 shrink-0 border-b border-border-default bg-surface p-2', Z_INDEX_SCALE.pageHeader)}>
           <div className="grid grid-cols-3 gap-2">
             <button
@@ -155,7 +162,7 @@ const SplitPanelLayout: React.FC<SplitPanelLayoutProps> = ({
             <PaneContainer header={right.header} content={right.content} className={right.className} />
           )}
         </div>
-      </div>
+      </div>}
     </div>
   );
 };

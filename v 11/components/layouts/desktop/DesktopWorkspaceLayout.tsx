@@ -78,7 +78,7 @@ const DesktopWorkspaceLayout: React.FC<DesktopWorkspaceLayoutProps> = ({
           gridTemplateColumns: `var(${isSidebarCollapsed ? '--shell-sidebar-collapsed-width' : '--shell-sidebar-width'}) minmax(0, 1fr)`,
         }}
       >
-        <aside className="flex flex-col overflow-y-auto border-r border-border-default bg-surface py-4">
+        <aside className="flex flex-col overflow-y-auto border-r border-border-default bg-bg-subtle py-4">
           <button
             type="button"
             onClick={onBack}
@@ -140,14 +140,14 @@ const DesktopWorkspaceLayout: React.FC<DesktopWorkspaceLayoutProps> = ({
           </nav>
         </aside>
 
-        <section className="min-w-0 h-full flex flex-col">
+        <section className="min-w-0 min-h-0 h-full flex flex-col">
           <DesktopTopbar
             workspaceName={workspaceName}
             currentSection={currentSection}
             onOpenCommandPalette={() => setIsPaletteOpen(true)}
           />
 
-          <main className="min-h-0 flex-1 overflow-y-auto bg-bg-subtle p-4 md:p-6">{children}</main>
+          <main className="min-h-0 flex-1 overflow-y-auto bg-app p-4 md:p-6">{children}</main>
         </section>
       </div>
 

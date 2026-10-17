@@ -7,10 +7,9 @@ interface InboxTabProps {
     onBookingClick?: (date: Date) => void;
     initialConversationId?: string | null;
     onConversationIdReset?: () => void;
-    onBack?: () => void;
 }
 
-const InboxTab: React.FC<InboxTabProps> = ({ workspace, onBookingClick, initialConversationId, onConversationIdReset, onBack }) => {
+const InboxTab: React.FC<InboxTabProps> = ({ workspace, onBookingClick, initialConversationId, onConversationIdReset }) => {
     const workspacesProp = workspace ? [workspace] : [];
     
     return (
@@ -18,12 +17,10 @@ const InboxTab: React.FC<InboxTabProps> = ({ workspace, onBookingClick, initialC
             <UnifiedInboxScreen 
                 workspaces={workspacesProp} 
                 onBookingClick={onBookingClick} 
-                title=""
+                title="Inbox"
                 showWorkspaceIdentity={false}
                 initialConversationId={initialConversationId}
                 onConversationIdReset={onConversationIdReset}
-                brandLabel={workspace?.name}
-                onBrandClick={onBack}
             />
         </div>
     );

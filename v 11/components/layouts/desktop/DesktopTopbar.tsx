@@ -12,22 +12,22 @@ const DesktopTopbar: React.FC<DesktopTopbarProps> = ({
   onOpenCommandPalette,
 }) => {
   return (
-    <header className="z-10 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border-default bg-surface px-4 md:px-6">
+    <header className="z-10 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-white/10 bg-brand-navy px-4 text-white md:px-6">
       <div className="min-w-0">
-        <p className="truncate text-xs font-medium text-fg-muted">{workspaceName}</p>
-        <h1 className="truncate text-sm font-semibold text-fg-primary md:text-base">{currentSection}</h1>
+        <p className="truncate text-xs font-medium text-white/70">{workspaceName}</p>
+        <h1 className="truncate text-sm font-semibold text-white md:text-base">{currentSection}</h1>
       </div>
 
       <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={onOpenCommandPalette}
-          className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border-default bg-surface px-3 text-sm font-medium text-fg-secondary transition-colors hover:border-border-strong hover:bg-bg-subtle hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3 text-sm font-medium text-white transition-colors hover:border-white/30 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           title="Open command palette"
           aria-label="Open command palette"
         >
           <span>Search</span>
-          <kbd className="rounded border border-border-default bg-bg-subtle px-1.5 py-0.5 text-[10px] font-medium text-fg-muted">Ctrl+K</kbd>
+          <kbd className="rounded border border-white/20 bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-white/70">Ctrl+K</kbd>
         </button>
       </div>
     </header>
