@@ -1,16 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import {
+    BarChart3 as BarChartIcon,
+    Bot as BotIcon,
+    CalendarDays as CalendarIcon,
+    ClipboardCheck as ClipboardCheckIcon,
+    Inbox as InboxIcon,
+    ListChecks as ListCheckIcon,
+    Palette as PaletteIcon,
+    Phone as PhoneIcon,
+    Settings2 as SettingsIcon,
+    UsersRound as UsersIcon,
+    Workflow as ZapIcon,
+    type LucideIcon,
+} from 'lucide-react';
 import { Workspace } from '../../types';
-import { BotIcon } from '../icons/BotIcon';
-import { InboxIcon } from '../icons/InboxIcon';
-import { SettingsIcon } from '../icons/SettingsIcon';
-import { CalendarIcon } from '../icons/CalendarIcon';
-import { UsersIcon } from '../icons/UsersIcon';
-import { ListCheckIcon } from '../icons/ListCheckIcon';
-import { ZapIcon } from '../icons/ZapIcon';
-import { ClipboardCheckIcon } from '../icons/ClipboardCheckIcon';
-import { BarChartIcon } from '../icons/BarChartIcon';
-import { PhoneIcon } from '../icons/PhoneIcon';
 import Button from '../atoms/Button';
 
 import AgentsTab from './tabs/AgentsTab';
@@ -45,7 +49,7 @@ interface WorkspaceDetailScreenProps {
 type ModuleCard = {
     id: TabName;
     label: string;
-    icon: React.FC<any>;
+    icon: LucideIcon;
     desc: string;
     eyebrow: string;
     accentClass: string;
@@ -108,7 +112,7 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
         { id: 'tasks', label: 'Pipeline', icon: ListCheckIcon, desc: 'Move deals across stages and monitor follow-ups.', eyebrow: 'Sales Flow', accentClass: 'text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/10', glowClass: 'from-indigo-500/20 to-primary-500/5' },
         { id: 'automations', label: 'Flows', icon: ZapIcon, desc: 'Launch automations and visual workflow sequences.', eyebrow: 'Automation', accentClass: 'text-fuchsia-600 dark:text-fuchsia-300 bg-fuchsia-50 dark:bg-fuchsia-500/10', glowClass: 'from-fuchsia-500/20 to-violet-500/5' },
         { id: 'analytics', label: 'Analytics', icon: BarChartIcon, desc: 'Inspect activity, costs, and operational performance.', eyebrow: 'Insights', accentClass: 'text-cyan-600 dark:text-cyan-300 bg-cyan-50 dark:bg-cyan-500/10', glowClass: 'from-cyan-500/20 to-sky-500/5' },
-        { id: 'branding', label: 'Branding', icon: SettingsIcon, desc: 'Customize widget look, theme, and customer-facing identity.', eyebrow: 'Brand Layer', accentClass: 'text-orange-600 dark:text-orange-300 bg-orange-50 dark:bg-orange-500/10', glowClass: 'from-orange-500/20 to-amber-500/5' },
+        { id: 'branding', label: 'Branding', icon: PaletteIcon, desc: 'Customize widget look, theme, and customer-facing identity.', eyebrow: 'Brand Layer', accentClass: 'text-orange-600 dark:text-orange-300 bg-orange-50 dark:bg-orange-500/10', glowClass: 'from-orange-500/20 to-amber-500/5' },
         { id: 'settings', label: 'Settings', icon: SettingsIcon, desc: 'Control team access, channels, and LLM configuration.', eyebrow: 'Workspace Config', accentClass: 'text-gray-700 dark:text-gray-200 bg-gray-100 dark:bg-white/10', glowClass: 'from-white/15 to-white/0' },
     ];
 

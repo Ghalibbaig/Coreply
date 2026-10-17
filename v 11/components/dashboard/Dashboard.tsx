@@ -1,6 +1,18 @@
 
 import React, { useState, useEffect, useCallback, Suspense, lazy, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
+import {
+    Bell,
+    Bot as BotIcon,
+    Briefcase as BriefcaseIcon,
+    Inbox as InboxIcon,
+    LogOut,
+    Moon as MoonIcon,
+    Settings2 as SettingsIcon,
+    Sun as SunIcon,
+    UserRound as UserIcon,
+    type LucideIcon,
+} from 'lucide-react';
 import { supabase, isBrowserOnline } from '../../lib/supabase';
 import { Toast } from '../Toast';
 import LoadingSpinner from '../LoadingSpinner';
@@ -21,13 +33,6 @@ import NotificationCenter from '../NotificationCenter';
 import { useNotifications } from '../../hooks/useNotifications';
 import ErrorBoundary from '../ErrorBoundary';
 import PWABanner from '../PWABanner';
-import { BriefcaseIcon } from '../icons/BriefcaseIcon';
-import { InboxIcon } from '../icons/InboxIcon';
-import { BotIcon } from '../icons/BotIcon';
-import { SettingsIcon } from '../icons/SettingsIcon';
-import { UserIcon } from '../icons/UserIcon';
-import { MoonIcon } from '../icons/MoonIcon';
-import { SunIcon } from '../icons/SunIcon';
 import { useTheme } from '../../context/ThemeContext';
 import { AsyncStateFrame, PageShell } from '../layouts';
 
@@ -454,7 +459,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         setContextTheme(next);
     };
 
-    const topNavItems: { view: MainView; label: string; Icon: React.FC<any> }[] = [
+    const topNavItems: { view: MainView; label: string; Icon: LucideIcon }[] = [
         { view: 'workspaces', label: user.role === 'agency' ? 'Envs' : 'Workspaces', Icon: BriefcaseIcon },
         { view: 'inbox',      label: 'Inbox',    Icon: InboxIcon },
         { view: 'agents',     label: 'Builders', Icon: BotIcon },
@@ -939,7 +944,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                                      : 'text-fg-secondary hover:bg-bg-subtle hover:text-fg-primary'
                              }`}
                          >
-                             <Icon className="h-4 w-4 shrink-0" />
+                             <Icon className="h-5 w-5 shrink-0" strokeWidth={1.8} />
                              <span className="hidden sm:inline">{label}</span>
                          </button>
                      ))}
@@ -947,10 +952,10 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                  {/* Right: theme + notifications + avatar */}
                  <div className="flex items-center gap-1">
                      <button type="button" onClick={toggleTheme} aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`} className="rounded-lg p-2 text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-                         {isDark ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
+                         {isDark ? <SunIcon className="h-5 w-5" strokeWidth={1.8} /> : <MoonIcon className="h-5 w-5" strokeWidth={1.8} />}
                      </button>
                      <button type="button" onClick={() => setNotifOpen(true)} aria-label={`Notifications${Math.max(unreadCount, inboxUnreadCount) > 0 ? `, ${Math.max(unreadCount, inboxUnreadCount)} unread` : ''}`} className="relative rounded-lg p-2 text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-                         <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
+                         <Bell className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
                          {(unreadCount > 0 || inboxUnreadCount > 0) && (
                              <span aria-hidden="true" className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-state-error px-1 text-[9px] font-bold text-white">{Math.max(unreadCount, inboxUnreadCount) > 9 ? '9+' : Math.max(unreadCount, inboxUnreadCount)}</span>
                          )}
@@ -961,10 +966,10 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                          </button>
                          {isNavProfileOpen && (
                              <div id="profile-menu" role="group" aria-label="Profile menu" className="absolute right-0 top-full z-[200] mt-2 w-48 rounded-xl border border-border-default bg-surface p-1 shadow-xl">
-                                 <button type="button" onClick={() => { handleSetActiveView('profile'); setIsNavProfileOpen(false); }} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-fg-secondary hover:bg-bg-subtle hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"><UserIcon className="h-4 w-4 text-primary-600" /> Profile</button>
-                                 <button type="button" onClick={() => { handleSetActiveView('settings'); setIsNavProfileOpen(false); }} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-fg-secondary hover:bg-bg-subtle hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"><SettingsIcon className="h-4 w-4 text-primary-600" /> Settings</button>
+                                 <button type="button" onClick={() => { handleSetActiveView('profile'); setIsNavProfileOpen(false); }} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-fg-secondary hover:bg-bg-subtle hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"><UserIcon className="h-5 w-5 text-primary-600" strokeWidth={1.8} /> Profile</button>
+                                 <button type="button" onClick={() => { handleSetActiveView('settings'); setIsNavProfileOpen(false); }} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-fg-secondary hover:bg-bg-subtle hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"><SettingsIcon className="h-5 w-5 text-primary-600" strokeWidth={1.8} /> Settings</button>
                                  <div className="my-1 h-px bg-border-default" />
-                                 <button type="button" onClick={onLogout} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-state-error hover:bg-state-error/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">Logout</button>
+                                 <button type="button" onClick={onLogout} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-state-error hover:bg-state-error/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"><LogOut className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" /> Logout</button>
                              </div>
                          )}
                      </div>

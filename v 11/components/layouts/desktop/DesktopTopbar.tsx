@@ -1,4 +1,5 @@
 import React from 'react';
+import { Search } from 'lucide-react';
 
 interface DesktopTopbarProps {
   workspaceName: string;
@@ -26,6 +27,7 @@ const DesktopTopbar: React.FC<DesktopTopbarProps> = ({
           title="Open command palette"
           aria-label="Open command palette"
         >
+          <Search className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
           <span>Search</span>
           <kbd className="rounded border border-white/20 bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-white/70">Ctrl+K</kbd>
         </button>

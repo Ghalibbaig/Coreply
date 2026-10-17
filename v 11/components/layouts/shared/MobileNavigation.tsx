@@ -1,10 +1,11 @@
 import React from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
+import { Ellipsis, Home, X, type LucideIcon } from 'lucide-react';
 
 export type MobileNavigationItem<T extends string = string> = {
   id: T;
   label: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: LucideIcon;
 };
 
 interface MobileNavigationProps<T extends string> {
@@ -51,7 +52,7 @@ const MobileNavigation = <T extends string,>({
                 homeSelected ? 'text-primary-700 dark:text-primary-300' : 'text-fg-muted hover:text-fg-primary'
               }`}
             >
-              <span className="h-4 w-4 rounded-md border-2 border-current" aria-hidden="true" />
+              <Home className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
               <span className="max-w-full truncate">{homeLabel}</span>
             </button>
           )}
@@ -86,11 +87,7 @@ const MobileNavigation = <T extends string,>({
                       : 'text-fg-muted hover:text-fg-primary'
                   }`}
                 >
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <circle cx="5" cy="12" r="1.8" />
-                    <circle cx="12" cy="12" r="1.8" />
-                    <circle cx="19" cy="12" r="1.8" />
-                  </svg>
+                  <Ellipsis className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
                   <span>{moreLabel}</span>
                 </button>
               </Dialog.Trigger>
@@ -106,9 +103,7 @@ const MobileNavigation = <T extends string,>({
                       aria-label="Close navigation"
                       className="rounded-md p-1 text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                     >
-                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                        <path d="m18 6-12 12M6 6l12 12" />
-                      </svg>
+                      <X className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
                     </Dialog.Close>
                   </div>
                   <Dialog.Description className="sr-only">

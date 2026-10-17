@@ -1,5 +1,20 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
+import {
+    Activity,
+    BarChart3,
+    ClipboardList,
+    CreditCard,
+    Image,
+    LayoutGrid,
+    LifeBuoy,
+    LogOut,
+    Megaphone,
+    PanelLeftClose,
+    PanelLeftOpen,
+    Settings2,
+    UsersRound,
+} from 'lucide-react';
 import { User, UserRole, BillingPlan, AgentTemplate, Announcement, AuditLog, SupportTicket, TemplateIcon } from '../../types';
 import { UsersIcon } from '../icons/UsersIcon';
 import { CreditCardIcon } from '../icons/CreditCardIcon';
@@ -22,8 +37,6 @@ import { ClipboardListIcon } from '../icons/ClipboardListIcon';
 import { LifeBuoyIcon } from '../icons/LifeBuoyIcon';
 import { MessageSquareIcon } from '../icons/MessageSquareIcon';
 import { FileIcon } from '../icons/FileIcon';
-import { PanelLeftCloseIcon } from '../icons/PanelLeftCloseIcon';
-import { PanelLeftOpenIcon } from '../icons/PanelLeftOpenIcon';
 import { MobileNavigation, SidebarNavItem, type MobileNavigationItem } from '../layouts';
 import { supabase } from '../../lib/supabase';
 
@@ -1480,16 +1493,16 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
     };
     
     const adminNavItems: MobileNavigationItem<AdminView>[] = [
-        { id: 'dashboard', label: 'Dashboard', icon: BarChartIcon },
-        { id: 'users', label: 'User Management', icon: UsersIcon },
-        { id: 'plans', label: 'Plans & Billing', icon: CreditCardIcon },
-        { id: 'templates', label: 'Templates', icon: LayoutIcon },
-        { id: 'usage', label: 'Usage Monitor', icon: BarChartIcon },
-        { id: 'gallery', label: 'Avatar Gallery', icon: FileIcon },
-        { id: 'announcements', label: 'Announcements', icon: MegaphoneIcon },
-        { id: 'logs', label: 'Audit Logs', icon: ClipboardListIcon },
-        { id: 'support', label: 'Support Tickets', icon: LifeBuoyIcon },
-        { id: 'settings', label: 'Settings', icon: SettingsIcon },
+        { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
+        { id: 'users', label: 'User Management', icon: UsersRound },
+        { id: 'plans', label: 'Plans & Billing', icon: CreditCard },
+        { id: 'templates', label: 'Templates', icon: LayoutGrid },
+        { id: 'usage', label: 'Usage Monitor', icon: Activity },
+        { id: 'gallery', label: 'Avatar Gallery', icon: Image },
+        { id: 'announcements', label: 'Announcements', icon: Megaphone },
+        { id: 'logs', label: 'Audit Logs', icon: ClipboardList },
+        { id: 'support', label: 'Support Tickets', icon: LifeBuoy },
+        { id: 'settings', label: 'Settings', icon: Settings2 },
     ];
     const primaryAdminNavItems = adminNavItems.filter(({ id }) =>
         ['dashboard', 'users', 'plans', 'usage'].includes(id)
@@ -1518,9 +1531,9 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                         aria-expanded={!isCollapsed}
                     >
                         {isCollapsed ? (
-                            <PanelLeftOpenIcon className="w-5 h-5 group-hover:scale-110 transition-transform" />
+                            <PanelLeftOpen className="w-5 h-5 transition-transform group-hover:scale-110" strokeWidth={1.8} />
                         ) : (
-                            <PanelLeftCloseIcon className="w-5 h-5 group-hover:scale-110 transition-transform" />
+                            <PanelLeftClose className="w-5 h-5 transition-transform group-hover:scale-110" strokeWidth={1.8} />
                         )}
                     </button>
                 </div>
@@ -1564,7 +1577,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
 
                     <SidebarNavItem
                         label="Settings"
-                        icon={SettingsIcon}
+                        icon={Settings2}
                         isActive={activeView === 'settings'}
                         isCollapsed={isCollapsed}
                         onClick={() => setActiveView('settings')}
@@ -1581,7 +1594,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                          )}
                      </div>
                      <button type="button" onClick={onLogout} className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-state-error transition-colors hover:bg-state-error/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${isCollapsed ? 'justify-center' : ''}`} title={isCollapsed ? 'Logout' : undefined} aria-label={isCollapsed ? 'Logout' : undefined}>
-                        <svg className="w-4 h-4 shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                        <LogOut className="w-4 h-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
                         {!isCollapsed && <span>Logout</span>}
                     </button>
                  </div>

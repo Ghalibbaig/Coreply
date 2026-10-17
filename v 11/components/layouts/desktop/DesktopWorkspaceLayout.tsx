@@ -1,14 +1,13 @@
 import React from 'react';
 import DesktopCommandPalette, { type CommandPaletteItem } from './DesktopCommandPalette';
 import DesktopTopbar from './DesktopTopbar';
-import { PanelLeftCloseIcon } from '../../icons/PanelLeftCloseIcon';
-import { PanelLeftOpenIcon } from '../../icons/PanelLeftOpenIcon';
+import { Home, PanelLeftClose, PanelLeftOpen, type LucideIcon } from 'lucide-react';
 import SidebarNavItem from '../shared/SidebarNavItem';
 
 export type DesktopNavItem = {
   id: string;
   label: string;
-  icon: React.FC<any>;
+  icon: LucideIcon;
 };
 
 interface DesktopWorkspaceLayoutProps {
@@ -107,7 +106,7 @@ const DesktopWorkspaceLayout: React.FC<DesktopWorkspaceLayoutProps> = ({
               aria-label={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               aria-expanded={!isSidebarCollapsed}
             >
-              {isSidebarCollapsed ? <PanelLeftOpenIcon className="h-4 w-4" /> : <PanelLeftCloseIcon className="h-4 w-4" />}
+              {isSidebarCollapsed ? <PanelLeftOpen className="h-5 w-5" strokeWidth={1.8} /> : <PanelLeftClose className="h-5 w-5" strokeWidth={1.8} />}
             </button>
             <button
               type="button"
@@ -115,15 +114,23 @@ const DesktopWorkspaceLayout: React.FC<DesktopWorkspaceLayoutProps> = ({
               aria-current={activeTab === null ? 'page' : undefined}
               aria-label={isSidebarCollapsed ? 'Home' : undefined}
               title={isSidebarCollapsed ? 'Home' : undefined}
-              className={`flex w-full items-center gap-3 rounded-lg border-l-2 px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
-                isSidebarCollapsed ? 'justify-center px-2' : ''
+              className={`group flex min-h-11 w-full items-center gap-3 rounded-xl px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+                isSidebarCollapsed ? 'justify-center px-1.5' : ''
               } ${
                 activeTab === null
-                  ? 'border-primary-600 bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300'
-                  : 'border-transparent text-fg-secondary hover:bg-bg-subtle dark:hover:bg-white/[0.06]'
+                  ? 'bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300'
+                  : 'text-fg-secondary hover:bg-bg-muted dark:hover:bg-white/[0.06]'
               }`}
             >
-              <span className="h-4 w-4 shrink-0 rounded-md border-2 border-current" aria-hidden="true" />
+              <span
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
+                  activeTab === null
+                    ? 'bg-primary-600 text-white shadow-sm dark:bg-primary-500'
+                    : 'text-fg-muted group-hover:bg-surface group-hover:text-fg-primary'
+                }`}
+              >
+                <Home className="h-5 w-5 transition-transform duration-200 group-hover:scale-105" strokeWidth={1.8} aria-hidden="true" />
+              </span>
               {!isSidebarCollapsed && <span>Home</span>}
             </button>
 

@@ -1,10 +1,11 @@
 import React from 'react';
+import type { LucideIcon } from 'lucide-react';
 import MobileNavigation from '../shared/MobileNavigation';
 
 export type MobileTabItem = {
   id: string;
   label: string;
-  icon: React.FC<any>;
+  icon: LucideIcon;
 };
 
 interface MobileWorkspaceLayoutProps {
