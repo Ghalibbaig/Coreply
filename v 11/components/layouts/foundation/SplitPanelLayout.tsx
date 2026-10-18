@@ -21,6 +21,7 @@ export interface SplitPanelLayoutProps {
   rightWidthStyle?: React.CSSProperties;
   showLeftPane?: boolean;
   showRightPane?: boolean;
+  showMobilePaneSwitcher?: boolean;
   defaultMobilePane?: SplitPane;
   mobilePane?: SplitPane;
   onMobilePaneChange?: (pane: SplitPane) => void;
@@ -38,7 +39,7 @@ const PaneContainer: React.FC<{
         {header}
       </div>
     )}
-    <div className="min-h-0 flex-1 overflow-y-auto">{content}</div>
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{content}</div>
   </section>
 );
 
@@ -53,6 +54,7 @@ const SplitPanelLayout: React.FC<SplitPanelLayoutProps> = ({
   rightWidthStyle,
   showLeftPane = true,
   showRightPane = true,
+  showMobilePaneSwitcher = true,
   defaultMobilePane = 'center',
   mobilePane,
   onMobilePaneChange,
@@ -119,43 +121,45 @@ const SplitPanelLayout: React.FC<SplitPanelLayoutProps> = ({
       )}
 
       {!isDesktopLayout && <div className="flex h-full min-h-0 flex-1 flex-col lg:hidden">
-        <div className={cn('sticky top-0 shrink-0 border-b border-border-default bg-surface p-2', Z_INDEX_SCALE.pageHeader)}>
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              className={cn(
-                'min-h-11 rounded-lg px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30',
-                currentMobilePane === 'left' ? 'bg-primary-500 text-white' : 'bg-bg-muted text-fg-secondary'
-              )}
-              onClick={() => setPane('left')}
-            >
-              {labels.left}
-            </button>
-            <button
-              type="button"
-              className={cn(
-                'min-h-11 rounded-lg px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30',
-                currentMobilePane === 'center' ? 'bg-primary-500 text-white' : 'bg-bg-muted text-fg-secondary'
-              )}
-              onClick={() => setPane('center')}
-            >
-              {labels.center}
-            </button>
-            <button
-              type="button"
-              disabled={!right}
-              className={cn(
-                'min-h-11 rounded-lg px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 disabled:cursor-not-allowed disabled:opacity-40',
-                currentMobilePane === 'right' ? 'bg-primary-500 text-white' : 'bg-bg-muted text-fg-secondary'
-              )}
-              onClick={() => setPane('right')}
-            >
-              {labels.right}
-            </button>
+        {showMobilePaneSwitcher && (
+          <div className={cn('sticky top-0 shrink-0 border-b border-border-default bg-surface p-2', Z_INDEX_SCALE.pageHeader)}>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                className={cn(
+                  'min-h-11 rounded-lg px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30',
+                  currentMobilePane === 'left' ? 'bg-primary-500 text-white' : 'bg-bg-muted text-fg-secondary'
+                )}
+                onClick={() => setPane('left')}
+              >
+                {labels.left}
+              </button>
+              <button
+                type="button"
+                className={cn(
+                  'min-h-11 rounded-lg px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30',
+                  currentMobilePane === 'center' ? 'bg-primary-500 text-white' : 'bg-bg-muted text-fg-secondary'
+                )}
+                onClick={() => setPane('center')}
+              >
+                {labels.center}
+              </button>
+              <button
+                type="button"
+                disabled={!right}
+                className={cn(
+                  'min-h-11 rounded-lg px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 disabled:cursor-not-allowed disabled:opacity-40',
+                  currentMobilePane === 'right' ? 'bg-primary-500 text-white' : 'bg-bg-muted text-fg-secondary'
+                )}
+                onClick={() => setPane('right')}
+              >
+                {labels.right}
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
-        <div className="min-h-0 flex-1 overflow-hidden">
+        <div className="flex min-h-0 flex-1 overflow-hidden">
           {currentMobilePane === 'left' && <PaneContainer header={left.header} content={left.content} className={left.className} />}
           {currentMobilePane === 'center' && <PaneContainer header={center.header} content={center.content} className={center.className} />}
           {currentMobilePane === 'right' && right && (

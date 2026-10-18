@@ -52,7 +52,7 @@ const WorkspacesScreen: React.FC<WorkspacesScreenProps> = ({ workspaces, onOpenW
                         />
                     </div>
                 </motion.header>
-                <div className="p-4 sm:p-8 pb-24 sm:pb-16">
+                <div className="p-4 sm:p-8 pb-6 sm:pb-16">
                     <motion.div
                         variants={containerVariants}
                         initial="hidden"

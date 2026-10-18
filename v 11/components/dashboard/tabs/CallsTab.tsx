@@ -409,8 +409,8 @@ const CallsTab: React.FC<{ workspace: Workspace; showToast: (msg: string) => voi
   );
 
   const centerPaneContent = (
-    <div className="h-full space-y-6 overflow-y-auto p-3 md:p-4">
-      <div className="rounded-xl border border-border-default bg-surface p-3 xl:hidden">
+    <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden p-3 md:p-4">
+      <div className="shrink-0 rounded-xl border border-border-default bg-surface p-3 xl:hidden">
         <div className="flex gap-2 overflow-x-auto pb-1">
           {sidebarSections.map((section) => (
             <button
@@ -427,7 +427,7 @@ const CallsTab: React.FC<{ workspace: Workspace; showToast: (msg: string) => voi
         </div>
       </div>
 
-      <section className="h-[calc(100vh-240px)] min-h-[420px] max-h-[calc(100vh-180px)] overflow-hidden rounded-xl border border-border-default bg-surface">
+      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border-default bg-surface">
         <div className="h-full overflow-y-auto custom-scrollbar p-3 md:p-4">
           <AsyncStateFrame
             isLoading={!!activeSectionLoading}
@@ -483,7 +483,7 @@ const CallsTab: React.FC<{ workspace: Workspace; showToast: (msg: string) => voi
         </div>
       }
     >
-      <div className="h-[calc(100vh-220px)] min-h-[620px]">
+      <div className="h-full min-h-0">
         <SplitPanelLayout
           className="h-full bg-transparent"
           left={{ content: leftPaneContent }}

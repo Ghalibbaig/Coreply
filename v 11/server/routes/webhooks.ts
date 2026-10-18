@@ -44,7 +44,7 @@ function verifyProviderSignature(
     const configuredSecret = String(
       credentials.webhookSecret || credentials.webhook_secret || credentials.secret_token || ''
     );
-    if (!configuredSecret) return true;
+    if (!configuredSecret) return false;
     const incomingSecret = readHeader(req, 'x-telegram-bot-api-secret-token');
     return timingSafeEqual(incomingSecret, configuredSecret);
   }
@@ -509,12 +509,13 @@ function parseTelegram(payload: any): {
     const msg = payload.message || payload.edited_message || payload.channel_post;
     if (!msg) return null;
     const text = msg.text || msg.caption;
-    if (!text) return null;
+    const chatId = msg.chat?.id ?? msg.from?.id;
+    if (!text || chatId == null || msg.message_id == null) return null;
     return {
-      from: String(msg.from?.id || msg.chat?.id),
+      from: String(chatId),
       contact_name: [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' ') || msg.from?.username,
       text,
-      message_id: String(msg.message_id)
+      message_id: `${chatId}:${msg.message_id}`
     };
   } catch (error) {
     console.error('Error parsing Telegram payload:', error);

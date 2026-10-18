@@ -61,6 +61,8 @@ export function resolveChannelConfigType(provider: ProviderAlias): ChannelType[]
       return ['facebook_messenger'];
     case 'instagram':
       return ['instagram_messaging'];
+    case 'telegram_bot':
+      return ['telegram_bot'];
     default:
       return [];
   }

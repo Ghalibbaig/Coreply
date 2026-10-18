@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { GoogleIcon } from '../icons/GoogleIcon';
 import { ShopifyIcon } from '../icons/ShopifyIcon';
 import { WooCommerceIcon } from '../icons/WooCommerceIcon';
@@ -8,6 +8,7 @@ import { CheckCircleIcon } from '../icons/CheckCircleIcon';
 import { SlackIcon } from '../icons/SlackIcon';
 import { ClipboardListIcon } from '../icons/ClipboardListIcon';
 import { CloseIcon } from '../icons/CloseIcon';
+import { TelegramIcon } from '../icons/TelegramIcon';
 import { useConfig } from '../../context/ConfigContext';
 import { supabase } from '../../lib/supabase';
 
@@ -39,6 +40,7 @@ const INTEGRATION_CHANNEL_TYPE: Record<string, string> = {
     'whatsapp': 'whatsapp_business_api',
     'facebook': 'facebook_messenger',
     'instagram': 'instagram_messaging',
+    'telegram': 'telegram_bot',
     'shopify': 'shopify',
     'woocommerce': 'woocommerce',
     'slack': 'slack_webhook',
@@ -64,6 +66,22 @@ const AVAILABLE_INTEGRATIONS: IntegrationDefinition[] = [
             { key: 'phone_number_id', label: 'Phone Number ID', placeholder: '1234567890', type: 'text', required: true },
             { key: 'business_account_id', label: 'Business Account ID', placeholder: 'WhatsApp Business Account ID', type: 'text', required: true },
             { key: 'webhook_verify_token', label: 'Webhook Verify Token', placeholder: 'Custom verify token', type: 'password', required: true }
+        ]
+    },
+    {
+        id: 'telegram',
+        name: 'Telegram Bot',
+        description: 'Connect a Telegram bot. CoReply verifies the bot token, stores it encrypted, and registers a protected webhook.',
+        category: 'Communication',
+        icon: TelegramIcon,
+        steps: [
+            'In Telegram, open @BotFather and create a bot with /newbot.',
+            'Copy the bot token BotFather gives you and paste it below.',
+            'CoReply will verify the token and configure an encrypted webhook automatically.',
+            'Users must start a chat with your bot before it can reply to them.'
+        ],
+        fields: [
+            { key: 'bot_token', label: 'Telegram Bot Token', placeholder: '123456789:AA...', type: 'password', required: true }
         ]
     },
     {
@@ -196,22 +214,33 @@ const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast, worksp
     const [formValues, setFormValues] = useState<Record<string, string>>({});
     const [isSaving, setIsSaving] = useState(false);
     const [isOAuthConnecting, setIsOAuthConnecting] = useState(false);
+    const metaOAuthOrigin = useRef<string | null>(null);
+    const metaOAuthPopup = useRef<Window | null>(null);
 
     useEffect(() => {
         const onMessage = (event: MessageEvent) => {
-            if (event.origin !== window.location.origin) return;
+            if (!metaOAuthOrigin.current || event.origin !== metaOAuthOrigin.current || event.source !== metaOAuthPopup.current) return;
             const data = event.data as any;
             if (!data || data.type !== 'meta_oauth_result') return;
-            if (!data.success || !data.integrationId || !data.credentials) return;
+            metaOAuthOrigin.current = null;
+            metaOAuthPopup.current = null;
+            setIsOAuthConnecting(false);
+            if (!data.success) {
+                showToast(typeof data.error === 'string' ? data.error : 'Meta OAuth connection failed.');
+                return;
+            }
+            if (!data.integrationId) {
+                showToast('Meta OAuth completed without a verified channel result.');
+                return;
+            }
 
             const integrationId = data.integrationId as string;
             const nextIntegrations = Array.from(new Set([...config.activeIntegrations, integrationId]));
             const nextConfig = {
                 ...config.integrationConfig,
                 [integrationId]: {
-                    ...data.credentials,
-                    _securelyStored: true,
                     connected: true,
+                    _securelyStored: true,
                 },
             };
 
@@ -220,21 +249,20 @@ const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast, worksp
                 activeIntegrations: nextIntegrations,
                 integrationConfig: nextConfig,
             }));
-
             if (selectedIntegration?.id === integrationId) {
-                setFormValues(data.credentials);
+            if (selectedIntegration?.id === integrationId) {
                 setSelectedIntegration(null);
             }
+            }
 
-            setIsOAuthConnecting(false);
-            showToast(`${integrationId === 'facebook' ? 'Facebook Messenger' : 'Instagram Messaging'} connected via Meta OAuth`);
+            showToast(`${integrationId === 'facebook' ? 'Facebook Messenger' : 'Instagram Messaging'} connected and stored securely. Commit changes to sync the agent status.`);
         };
 
         window.addEventListener('message', onMessage);
         return () => window.removeEventListener('message', onMessage);
     }, [config.activeIntegrations, config.integrationConfig, selectedIntegration?.id, setConfig, showToast]);
 
-    const handleIntegrationClick = (integration: IntegrationDefinition) => {
+    const handleIntegrationClick = async (integration: IntegrationDefinition) => {
         const isConnected = config.activeIntegrations.includes(integration.id);
         
         if (isConnected) {
@@ -244,7 +272,30 @@ const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast, worksp
             delete newConfig[integration.id];
 
             const channelType = INTEGRATION_CHANNEL_TYPE[integration.id];
-            if (channelType) {
+            if (channelType === 'telegram_bot') {
+                try {
+                    const { data: { session } } = await supabase.auth.getSession();
+                    if (!session?.access_token) {
+                        throw new Error('Please sign in again before disconnecting Telegram.');
+                    }
+                    const response = await fetch(`/api/channels/config/${channelType}`, {
+                        method: 'DELETE',
+                        headers: {
+                            Authorization: `Bearer ${session.access_token}`,
+                            ...(workspaceId ? { 'x-workspace-id': workspaceId } : {}),
+                        },
+                    });
+                    const result = await response.json().catch(() => ({}));
+                    if (!response.ok || result.success !== true) {
+                        throw new Error(result.error || 'Telegram webhook cleanup was not confirmed.');
+                    }
+                } catch (error) {
+                    console.error('Could not disconnect Telegram:', error);
+                    const message = error instanceof Error ? error.message : 'Telegram disconnect failed.';
+                    showToast(message);
+                    return;
+                }
+            } else if (channelType) {
                 supabase.auth.getSession().then(({ data: { session } }) => {
                     if (!session?.access_token) return;
                     fetch(`/api/channels/config/${channelType}`, {
@@ -273,6 +324,8 @@ const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast, worksp
     const handleMetaOAuthConnect = async (provider: 'facebook' | 'instagram') => {
         try {
             setIsOAuthConnecting(true);
+            metaOAuthOrigin.current = null;
+            metaOAuthPopup.current = null;
             const { data: { session } } = await supabase.auth.getSession();
             const token = session?.access_token;
             if (!token) {
@@ -293,24 +346,31 @@ const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast, worksp
             });
 
             const bootstrapPayload = await bootstrapResponse.json().catch(() => ({}));
-            if (!bootstrapResponse.ok || !bootstrapPayload.auth_url) {
+            if (!bootstrapResponse.ok || !bootstrapPayload.auth_url || !bootstrapPayload.callback_origin) {
                 throw new Error(bootstrapPayload.error || 'Failed to initialize Meta OAuth');
             }
 
             const popupUrl = String(bootstrapPayload.auth_url);
+            const callbackOrigin = new URL(String(bootstrapPayload.callback_origin)).origin;
             const width = 640;
             const height = 760;
             const left = Math.max(0, Math.round((window.screen.width - width) / 2));
             const top = Math.max(0, Math.round((window.screen.height - height) / 2));
-            window.open(
+            const popup = window.open(
                 popupUrl,
                 'meta_oauth_connect',
                 `popup=yes,width=${width},height=${height},left=${left},top=${top}`
             );
+            if (!popup) throw new Error('The Meta OAuth popup was blocked by the browser.');
+            metaOAuthOrigin.current = callbackOrigin;
+            metaOAuthPopup.current = popup;
         } catch (err) {
             console.error('Failed to start Meta OAuth', err);
+            metaOAuthOrigin.current = null;
+            metaOAuthPopup.current = null;
             setIsOAuthConnecting(false);
-            showToast('Could not start Meta OAuth. Please use manual credentials below.');
+            const message = err instanceof Error ? err.message : 'Could not start Meta OAuth.';
+            showToast(`${message} Please use manual credentials below if needed.`);
         }
     };
 
@@ -324,7 +384,14 @@ const handleConfirmConnection = async (e: React.FormEvent) => {
         let securelyStored = false;
         try {
             const { data: { session } } = await supabase.auth.getSession();
+            if (!session?.access_token || !channelType) {
+                throw new Error('Sign in and use an integration with secure storage enabled.');
+            }
             if (session?.access_token && channelType) {
+                const credentials = Object.fromEntries(selectedIntegration.fields.flatMap(field => {
+                    const value = formValues[field.key];
+                    return typeof value === 'string' && value.trim() ? [[field.key, value]] : [];
+                }));
                 const resp = await fetch('/api/channels/config', {
                     method: 'POST',
                     headers: {
@@ -335,21 +402,27 @@ const handleConfirmConnection = async (e: React.FormEvent) => {
                     body: JSON.stringify({
                         channel_type: channelType,
                         display_name: selectedIntegration.name,
-                        credentials: formValues,
+                        credentials,
                     }),
                 });
-                const result = await resp.json();
-                securelyStored = result.success === true;
+                const result = await resp.json().catch(() => ({}));
+                if (!resp.ok || result.success !== true) {
+                    throw new Error(result.error || 'The server did not confirm encrypted credential storage.');
+                }
+                securelyStored = true;
             }
         } catch (err) {
-            console.warn('Could not reach channel config backend, saving locally:', err);
+            console.error('Secure integration connection failed:', err);
+            const message = err instanceof Error ? err.message : 'Secure credential storage failed.';
+            showToast(`Could not connect ${selectedIntegration.name}: ${message}`);
+            setIsSaving(false);
+            return;
         }
 
-        // Always persist in local config (enables runtime usage within the agent)
         const newIntegrations = Array.from(new Set([...config.activeIntegrations, selectedIntegration.id]));
         const newConfig = {
             ...config.integrationConfig,
-            [selectedIntegration.id]: { ...formValues, _securelyStored: securelyStored }
+            [selectedIntegration.id]: { connected: true, _securelyStored: securelyStored }
         };
 
         setConfig(prev => ({
@@ -359,10 +432,7 @@ const handleConfirmConnection = async (e: React.FormEvent) => {
         }));
 
         setIsSaving(false);
-        showToast(securelyStored
-            ? `${selectedIntegration.name} Connected & Secured 🔒`
-            : `${selectedIntegration.name} Connected (saved locally)`
-        );
+        showToast(`${selectedIntegration.name} connected and stored securely. Commit changes to sync the agent status.`);
         setSelectedIntegration(null);
     };
 
@@ -382,6 +452,8 @@ const handleConfirmConnection = async (e: React.FormEvent) => {
                                 {AVAILABLE_INTEGRATIONS.filter(i => i.category === category).map(integration => {
                                     const Icon = integration.icon;
                                     const isConnected = config.activeIntegrations.includes(integration.id);
+                                    const integrationConfig = config.integrationConfig[integration.id] || {};
+                                    const isSecurelyStored = integrationConfig._securelyStored === true || integrationConfig.credentialsStoredSecurely === true;
                                     
                                     return (
                                         <div key={integration.id} className={`bg-white dark:bg-gray-900 p-6 rounded-xl shadow-sm border transition-all duration-200 hover:shadow-md ${isConnected ? 'border-green-500 ring-1 ring-green-500/20' : 'border-gray-200 dark:border-gray-700'}`}>
@@ -391,13 +463,28 @@ const handleConfirmConnection = async (e: React.FormEvent) => {
                                                 </div>
                                                 <div className="flex flex-col items-end gap-1">
                                                     {isConnected && <span className="bg-green-100 text-green-700 dark:bg-green-900/50 dark:text-green-400 text-[10px] px-2 py-1 rounded-full font-bold uppercase flex items-center gap-1"><CheckCircleIcon className="w-3 h-3" /> Active</span>}
-                                                    {isConnected && (config.integrationConfig[integration.id] as any)?._securelyStored && (
+                                                    {isConnected && isSecurelyStored && (
                                                         <span className="inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 px-1.5 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800/40">🔒 Secured</span>
+                                                    )}
+                                                    {isConnected && !isSecurelyStored && (
+                                                        <span title="Secure storage has not been confirmed for this existing connection." className="text-[8px] font-black uppercase tracking-widest text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 px-1.5 py-0.5 rounded-md border border-amber-200 dark:border-amber-800/40">Storage unverified</span>
                                                     )}
                                                 </div>
                                             </div>
                                             <h4 className="font-bold text-gray-900 dark:text-white mb-1">{integration.name}</h4>
                                             <p className="text-sm text-gray-500 dark:text-gray-400 mb-6 h-10 line-clamp-2">{integration.description}</p>
+                                            {isConnected && !isSecurelyStored && INTEGRATION_CHANNEL_TYPE[integration.id] && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setFormValues(config.integrationConfig[integration.id] || {});
+                                                        setSelectedIntegration(integration);
+                                                    }}
+                                                    className="w-full mb-2 py-2 rounded-xl text-xs font-bold text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800 hover:bg-primary-50 dark:hover:bg-primary-900/20"
+                                                >
+                                                    Secure existing credentials
+                                                </button>
+                                            )}
                                             <button 
                                                 onClick={() => handleIntegrationClick(integration)}
                                                 className={`w-full py-2.5 rounded-xl text-sm font-bold tracking-wide transition-colors ${isConnected ? 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:text-red-500' : 'bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-500/20'}`}

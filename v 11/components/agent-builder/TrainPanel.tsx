@@ -25,7 +25,7 @@ import { MicOffIcon } from '../icons/MicOffIcon';
 // TYPE DEFINITIONS (Recommendation #5)
 // ─────────────────────────────────────────────────────────
 interface TrainPanelProps {
-  onSave: () => void;
+  onSave: () => Promise<boolean>;
 }
 
 interface LiveMessage {
@@ -724,15 +724,20 @@ const TrainPanel: React.FC<TrainPanelProps> = ({ onSave }) => {
   // ─────────────────────────────────────────────────────
   // SAVE
   // ─────────────────────────────────────────────────────
-  const handleSave = useCallback(() => {
+  const handleSave = useCallback(async () => {
     setShowValidation(true);
     if (!validateForm()) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
+      return false;
     }
     setSaveStatus('saving');
-    onSave();
+    const saved = await onSave();
+    if (!saved) {
+      setSaveStatus('idle');
+      return false;
+    }
     setTimeout(() => { setSaveStatus('saved'); setTimeout(() => setSaveStatus('idle'), 2000); }, 300);
+    return true;
   }, [validateForm, onSave]);
 
   // ─────────────────────────────────────────────────────

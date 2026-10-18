@@ -1594,25 +1594,27 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                     </button>
                  </div>
             </aside>
-            <div className="flex-1 flex flex-col h-full overflow-hidden relative">
-                <header className="z-10 flex h-14 shrink-0 items-center justify-between border-b border-border-default bg-surface px-4 md:px-6">
-                     <div className="truncate text-sm font-semibold">{activeViewLabel}</div>
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden relative">
+                <header className="z-10 flex min-h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center justify-between border-b border-border-default bg-surface px-4 pb-0 pt-[env(safe-area-inset-top)] md:px-6">
+                     <div className="flex min-w-0 items-center gap-2">
+                         <div className="lg:hidden">
+                             <MobileNavigation
+                                 label="Admin navigation"
+                                 activeId={activeView}
+                                 primaryItems={primaryAdminNavItems}
+                                 secondaryItems={secondaryAdminNavItems}
+                                 onSelect={(view) => { if (view) setActiveView(view); }}
+                             />
+                         </div>
+                         <div className="truncate text-sm font-semibold">{activeViewLabel}</div>
+                     </div>
                      <button type="button" onClick={onLogout} className="rounded-lg px-3 py-2 text-sm font-medium text-state-error transition-colors hover:bg-state-error/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus lg:hidden">Logout</button>
                 </header>
-                <main className="flex-1 overflow-y-auto bg-bg-subtle p-4 pb-24 lg:p-6 lg:pb-6">
+                <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-bg-subtle p-4 lg:p-6">
                     <div className="max-w-7xl mx-auto">
                        {renderContent()}
                     </div>
                 </main>
-                <div className="lg:hidden">
-                    <MobileNavigation
-                        label="Admin navigation"
-                        activeId={activeView}
-                        primaryItems={primaryAdminNavItems}
-                        secondaryItems={secondaryAdminNavItems}
-                        onSelect={(view) => { if (view) setActiveView(view); }}
-                    />
-                </div>
             </div>
         </div>
     );

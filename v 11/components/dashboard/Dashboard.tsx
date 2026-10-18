@@ -34,7 +34,7 @@ import { useNotifications } from '../../hooks/useNotifications';
 import ErrorBoundary from '../ErrorBoundary';
 import PWABanner from '../PWABanner';
 import { useTheme } from '../../context/ThemeContext';
-import { AsyncStateFrame, PageShell } from '../layouts';
+import { AsyncStateFrame, MobileNavigation, PageShell, type MobileNavigationItem } from '../layouts';
 
 // Code-split screens still used for workspace detail + agent builder paths
 const WorkspaceDetailScreen = lazy(() => import('./WorkspaceDetailScreen'));
@@ -463,6 +463,11 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         { view: 'workspaces', label: user.role === 'agency' ? 'Envs' : 'Workspaces', Icon: BriefcaseIcon },
         { view: 'inbox',      label: 'Inbox',    Icon: InboxIcon },
         { view: 'agents',     label: 'Builders', Icon: BotIcon },
+    ];
+    const mobileNavItems: MobileNavigationItem<MainView>[] = [
+        ...topNavItems.map(({ view, label, Icon }) => ({ id: view, label, icon: Icon })),
+        { id: 'profile', label: 'Profile', icon: UserIcon },
+        { id: 'settings', label: 'Settings', icon: SettingsIcon },
     ];
 
     const handleCreateWorkspace = async (name: string, color: string, logo: string | null) => {
@@ -924,13 +929,23 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
              <Toast message={toastMessage} isVisible={isToastVisible} onClose={() => setIsToastVisible(false)} />
              {/* ── Slim top navigation bar — hidden inside inbox ── */}
             {workspaceScreen === 'list' && (
-                <header className="z-50 flex h-14 shrink-0 items-center justify-between border-b border-border-default bg-surface px-3 sm:px-5">
-                 {/* Left: logo */}
-                 <button type="button" onClick={() => handleSetActiveView('workspaces')} aria-label="Go to workspaces" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-600 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-                     <span className="font-black text-sm text-white leading-none">C</span>
-                 </button>
+                <header className="z-50 flex min-h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center justify-between border-b border-border-default bg-surface px-3 pb-0 pt-[env(safe-area-inset-top)] sm:px-5">
+                 <div className="flex min-w-0 items-center gap-1">
+                     <div className="md:hidden">
+                         <MobileNavigation
+                             label="Main navigation"
+                             activeId={mainView}
+                             primaryItems={mobileNavItems.slice(0, 3)}
+                             secondaryItems={mobileNavItems.slice(3)}
+                             onSelect={(view) => { if (view) handleSetActiveView(view); }}
+                         />
+                     </div>
+                     <button type="button" onClick={() => handleSetActiveView('workspaces')} aria-label="Go to workspaces" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-600 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+                         <span className="font-black text-sm text-white leading-none">C</span>
+                     </button>
+                 </div>
                  {/* Center: nav items */}
-                 <nav aria-label="Main navigation" className="flex items-center gap-1">
+                 <nav aria-label="Main navigation" className="hidden items-center gap-1 md:flex">
                      {topNavItems.map(({ view, label, Icon }) => (
                          <button
                              type="button"

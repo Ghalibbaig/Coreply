@@ -2,6 +2,7 @@ import express, { Request, Response, Router } from 'express';
 import crypto from 'crypto';
 import { ChannelKeyManager, type ChannelType, type ChannelCredentials } from '../services/channelKeyManager.js';
 import { MessagingAdapter, type MessagePayload } from '../adapters/messagingAdapter.js';
+import { deleteTelegramWebhook, setTelegramWebhook } from '../services/telegramBotApi.js';
 import { verifyAuth } from '../middleware/auth.js';
 import { getSupabase, supabase } from '../lib/supabase.js';
 
@@ -13,6 +14,7 @@ interface MetaOAuthState {
   userId: string;
   workspaceId: string;
   provider: MetaProvider;
+  frontendOrigin: string;
   createdAt: number;
 }
 
@@ -26,6 +28,35 @@ function cleanupMetaOAuthState() {
       metaOAuthState.delete(key);
     }
   }
+}
+
+function sendMetaOAuthResult(
+  res: Response,
+  result: { success: boolean; integrationId?: string; error?: string },
+  status = 200,
+  frontendOrigin?: string
+) {
+  const payload = JSON.stringify({ type: 'meta_oauth_result', ...result }).replace(/</g, '\\u003c');
+  const targetOrigin = JSON.stringify(frontendOrigin || '');
+  const heading = result.success ? 'Connected successfully' : 'Could not connect';
+
+  return res.status(status).send(`<!doctype html>
+<html>
+  <body style="font-family: Arial, sans-serif; padding: 24px;">
+    <h2>${heading}</h2>
+    <p>You can close this window.</p>
+    <script>
+      (function () {
+        var payload = ${payload};
+        var targetOrigin = ${targetOrigin};
+        if (window.opener && targetOrigin) {
+          window.opener.postMessage(payload, targetOrigin);
+        }
+        setTimeout(function () { window.close(); }, 200);
+      })();
+    </script>
+  </body>
+</html>`);
 }
 
 // ============================================================================
@@ -52,17 +83,80 @@ router.post('/config', verifyAuth, async (req: Request, res: Response) => {
       });
     }
 
+    let credentialsToSave = credentials;
+    let telegramWebhookSecret: string | undefined;
+    let telegramWebhookToken: string | undefined;
+    let telegramBotToken: string | undefined;
+    let previousTelegramConfig: Awaited<ReturnType<typeof ChannelKeyManager.getChannelConfig>> | null = null;
+    if (channel_type === 'telegram_bot') {
+      const botToken = credentials.bot_token;
+      if (typeof botToken !== 'string' || !botToken) {
+        return res.status(400).json({ error: 'A Telegram bot token is required.' });
+      }
+      telegramBotToken = botToken;
+      try {
+        const baseUrl = new URL(process.env.BASE_URL || '');
+        if (baseUrl.protocol !== 'https:') {
+          return res.status(503).json({ error: 'Telegram webhooks require a configured public HTTPS BASE_URL.' });
+        }
+      } catch {
+        return res.status(503).json({ error: 'A valid public HTTPS BASE_URL is required for Telegram webhooks.' });
+      }
+
+      const validation = await ChannelKeyManager.validateChannelCredentials('telegram_bot', credentials);
+      if (!validation.valid) {
+        return res.status(400).json({ error: validation.error || 'Telegram rejected this bot token.' });
+      }
+
+      previousTelegramConfig = await ChannelKeyManager.getChannelConfig(req.workspace_id!, 'telegram_bot');
+      telegramWebhookSecret = crypto.randomBytes(32).toString('hex');
+      telegramWebhookToken = crypto.randomBytes(32).toString('hex');
+      credentialsToSave = { ...credentials, webhook_secret: telegramWebhookSecret };
+      const webhookUrl = `${process.env.BASE_URL}/api/webhooks/${req.workspace_id}/telegram_bot/${telegramWebhookToken}`;
+      const webhookResult = await setTelegramWebhook(botToken, webhookUrl, telegramWebhookSecret);
+      if (!webhookResult.success) {
+        return res.status(502).json({ error: webhookResult.error || 'Telegram webhook registration failed.' });
+      }
+    }
+
     const result = await ChannelKeyManager.saveChannelConfig(
       req.workspace_id!,
       channel_type as ChannelType,
       display_name,
-      credentials,
+      credentialsToSave,
       phone_number,
-      config_metadata
+      config_metadata,
+      telegramWebhookToken
     );
 
     if (!result.success) {
+      if (channel_type === 'telegram_bot' && telegramBotToken && telegramWebhookToken) {
+        const previousCredentials = previousTelegramConfig?.credentials as { bot_token?: string; webhook_secret?: string } | undefined;
+        const previousWebhookUrl = previousTelegramConfig?.webhook_url;
+        const previousBotToken = previousCredentials?.bot_token;
+        const previousSecret = previousCredentials?.webhook_secret;
+        const restoreResult = previousBotToken === telegramBotToken && previousWebhookUrl && previousSecret
+          ? await setTelegramWebhook(
+            previousBotToken,
+            previousWebhookUrl,
+            previousSecret
+          )
+          : await deleteTelegramWebhook(telegramBotToken);
+        if (!restoreResult.success) {
+          console.error('Could not restore Telegram webhook after channel configuration failed.');
+        }
+      }
       return res.status(400).json({ error: result.error });
+    }
+
+    if (channel_type === 'telegram_bot') {
+      const previousBotToken = (previousTelegramConfig?.credentials as { bot_token?: string } | undefined)?.bot_token;
+      if (previousBotToken && previousBotToken !== telegramBotToken) {
+        const cleanupResult = await deleteTelegramWebhook(previousBotToken);
+        if (!cleanupResult.success) {
+          console.warn('Previous Telegram bot webhook could not be removed after successful replacement.');
+        }
+      }
     }
 
     // Don't expose credentials in response
@@ -119,6 +213,18 @@ router.get('/config', verifyAuth, async (req: Request, res: Response) => {
 router.delete('/config/:channel_type', verifyAuth, async (req: Request, res: Response) => {
   try {
     const { channel_type } = req.params;
+    let existingTelegramConfig: Awaited<ReturnType<typeof ChannelKeyManager.getChannelConfig>> | null = null;
+
+    if (channel_type === 'telegram_bot') {
+      existingTelegramConfig = await ChannelKeyManager.getChannelConfig(req.workspace_id!, 'telegram_bot');
+      const botToken = (existingTelegramConfig?.credentials as { bot_token?: string } | undefined)?.bot_token;
+      if (botToken) {
+        const webhookResult = await deleteTelegramWebhook(botToken);
+        if (!webhookResult.success) {
+          return res.status(502).json({ error: webhookResult.error || 'Could not remove Telegram webhook.' });
+        }
+      }
+    }
 
     const result = await ChannelKeyManager.deleteChannelConfig(
       req.workspace_id!,
@@ -126,6 +232,19 @@ router.delete('/config/:channel_type', verifyAuth, async (req: Request, res: Res
     );
 
     if (!result.success) {
+      if (channel_type === 'telegram_bot' && existingTelegramConfig?.webhook_url) {
+        const credentials = existingTelegramConfig.credentials as { bot_token?: string; webhook_secret?: string };
+        if (credentials.bot_token && credentials.webhook_secret) {
+          const restoreResult = await setTelegramWebhook(
+            credentials.bot_token,
+            existingTelegramConfig.webhook_url,
+            credentials.webhook_secret
+          );
+          if (!restoreResult.success) {
+            console.error('Could not restore Telegram webhook after channel deletion failed.');
+          }
+        }
+      }
       return res.status(400).json({ error: result.error });
     }
 
@@ -393,6 +512,21 @@ router.post('/oauth/meta/start', verifyAuth, async (req: Request, res: Response)
       return res.status(500).json({ error: 'Missing META_APP_ID, META_APP_SECRET, or BASE_URL' });
     }
 
+    const requestedOrigin = req.get('origin') || process.env.FRONTEND_URL;
+    if (!requestedOrigin) {
+      return res.status(500).json({ error: 'Missing trusted frontend origin for Meta OAuth' });
+    }
+    let frontendOrigin: string;
+    try {
+      const parsedOrigin = new URL(requestedOrigin);
+      if (parsedOrigin.protocol !== 'https:' && parsedOrigin.protocol !== 'http:') {
+        throw new Error('Unsupported frontend origin protocol');
+      }
+      frontendOrigin = parsedOrigin.origin;
+    } catch {
+      return res.status(500).json({ error: 'Invalid frontend origin for Meta OAuth' });
+    }
+
     const sb = getSupabase();
     const userId = req.user?.id;
     if (!userId) {
@@ -435,6 +569,7 @@ router.post('/oauth/meta/start', verifyAuth, async (req: Request, res: Response)
       userId,
       workspaceId,
       provider,
+      frontendOrigin,
       createdAt: Date.now(),
     });
 
@@ -452,7 +587,7 @@ router.post('/oauth/meta/start', verifyAuth, async (req: Request, res: Response)
     });
 
     const auth_url = `https://www.facebook.com/v18.0/dialog/oauth?${params.toString()}`;
-    return res.json({ auth_url });
+    return res.json({ auth_url, callback_origin: new URL(baseUrl).origin });
   } catch (error) {
     console.error('Meta OAuth start error:', error);
     return res.status(500).json({ error: 'Failed to start Meta OAuth' });
@@ -460,21 +595,32 @@ router.post('/oauth/meta/start', verifyAuth, async (req: Request, res: Response)
 });
 
 router.get('/oauth/meta/callback', async (req: Request, res: Response) => {
+  let frontendOrigin: string | undefined;
   try {
     cleanupMetaOAuthState();
 
     const code = req.query.code as string;
     const state = req.query.state as string;
 
-    if (!code || !state) {
-      return res.status(400).send('Missing code or state');
+    if (!state) {
+      return sendMetaOAuthResult(res, { success: false, error: 'Meta OAuth did not return a valid session.' }, 400);
     }
 
     const stateData = metaOAuthState.get(state);
     metaOAuthState.delete(state);
 
     if (!stateData) {
-      return res.status(400).send('OAuth state expired or invalid');
+      return sendMetaOAuthResult(res, { success: false, error: 'Meta OAuth session expired. Please try again.' }, 400);
+    }
+    frontendOrigin = stateData.frontendOrigin;
+
+    if (!code) {
+      return sendMetaOAuthResult(
+        res,
+        { success: false, integrationId: stateData.provider, error: 'Meta OAuth did not return an authorization code.' },
+        400,
+        frontendOrigin
+      );
     }
 
     const appId = process.env.META_APP_ID;
@@ -482,7 +628,7 @@ router.get('/oauth/meta/callback', async (req: Request, res: Response) => {
     const baseUrl = process.env.BASE_URL;
 
     if (!appId || !appSecret || !baseUrl) {
-      return res.status(500).send('Server missing Meta OAuth env variables');
+      return sendMetaOAuthResult(res, { success: false, error: 'Meta OAuth is not configured on the server.' }, 500, frontendOrigin);
     }
 
     const redirectUri = `${baseUrl}/api/channels/oauth/meta/callback`;
@@ -498,7 +644,7 @@ router.get('/oauth/meta/callback', async (req: Request, res: Response) => {
     const tokenData = await tokenResp.json() as { access_token?: string; error?: { message?: string } };
 
     if (!tokenResp.ok || !tokenData.access_token) {
-      return res.status(400).send(tokenData.error?.message || 'Failed to exchange OAuth code');
+      return sendMetaOAuthResult(res, { success: false, error: 'Meta could not verify this account. Please try again.' }, 400, frontendOrigin);
     }
 
     const userToken = tokenData.access_token;
@@ -506,7 +652,7 @@ router.get('/oauth/meta/callback', async (req: Request, res: Response) => {
     const pagesData = await pagesResp.json() as { data?: Array<{ id: string; name: string; access_token: string; instagram_business_account?: { id: string } }>; error?: { message?: string } };
 
     if (!pagesResp.ok || !pagesData.data || pagesData.data.length === 0) {
-      return res.status(400).send(pagesData.error?.message || 'No Facebook Pages found for this account');
+      return sendMetaOAuthResult(res, { success: false, error: 'No Facebook Page was available for this account.' }, 400, frontendOrigin);
     }
 
     const selectedPage = stateData.provider === 'instagram'
@@ -514,13 +660,13 @@ router.get('/oauth/meta/callback', async (req: Request, res: Response) => {
       : pagesData.data[0];
 
     if (!selectedPage) {
-      return res.status(400).send('No Instagram-enabled Facebook Page found');
+      return sendMetaOAuthResult(res, { success: false, error: 'No Instagram-enabled Facebook Page was found.' }, 400, frontendOrigin);
     }
 
     const verifyToken = crypto.randomBytes(18).toString('hex');
 
-    if (stateData.provider === 'facebook') {
-      await ChannelKeyManager.saveChannelConfig(
+    const saveResult = stateData.provider === 'facebook'
+      ? await ChannelKeyManager.saveChannelConfig(
         stateData.workspaceId,
         'facebook_messenger',
         'Facebook Messenger',
@@ -531,9 +677,8 @@ router.get('/oauth/meta/callback', async (req: Request, res: Response) => {
           page_id: selectedPage.id,
           verify_token: verifyToken,
         }
-      );
-    } else {
-      await ChannelKeyManager.saveChannelConfig(
+      )
+      : await ChannelKeyManager.saveChannelConfig(
         stateData.workspaceId,
         'instagram_messaging',
         'Instagram Messaging',
@@ -543,48 +688,20 @@ router.get('/oauth/meta/callback', async (req: Request, res: Response) => {
           page_id: selectedPage.id,
         }
       );
+
+    if (!saveResult.success) {
+      return sendMetaOAuthResult(
+        res,
+        { success: false, integrationId: stateData.provider, error: 'Encrypted credential storage failed. Please try again.' },
+        500,
+        frontendOrigin
+      );
     }
 
-    const channelId = stateData.provider;
-    const resultPayload = JSON.stringify({
-      type: 'meta_oauth_result',
-      provider: stateData.provider,
-      success: true,
-      credentials: stateData.provider === 'facebook'
-        ? {
-            page_access_token: selectedPage.access_token,
-            app_id: appId,
-            app_secret: appSecret,
-            page_id: selectedPage.id,
-            verify_token: verifyToken,
-          }
-        : {
-            page_access_token: selectedPage.access_token,
-            instagram_account_id: selectedPage.instagram_business_account!.id,
-            page_id: selectedPage.id,
-          },
-      integrationId: channelId,
-    });
-
-    return res.send(`<!doctype html>
-<html>
-  <body style="font-family: Arial, sans-serif; padding: 24px;">
-    <h2>Connected successfully</h2>
-    <p>You can close this window.</p>
-    <script>
-      (function () {
-        var payload = ${resultPayload};
-        if (window.opener) {
-          window.opener.postMessage(payload, window.location.origin);
-        }
-        setTimeout(function () { window.close(); }, 200);
-      })();
-    </script>
-  </body>
-</html>`);
+    return sendMetaOAuthResult(res, { success: true, integrationId: stateData.provider }, 200, frontendOrigin);
   } catch (error) {
     console.error('Meta OAuth callback error:', error);
-    return res.status(500).send('Failed to complete Meta OAuth');
+    return sendMetaOAuthResult(res, { success: false, error: 'Failed to complete Meta OAuth. Please try again.' }, 500, frontendOrigin);
   }
 });
 

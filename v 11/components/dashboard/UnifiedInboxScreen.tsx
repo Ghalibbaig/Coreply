@@ -1563,6 +1563,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                 rightWidthClassName="xl:w-[300px]"
                 mobilePane={activeSplitPane}
                 onMobilePaneChange={handleSplitPaneChange}
+                showMobilePaneSwitcher={false}
                 showRightPane={!!selectedConversation && isCrmOpen}
                 paneLabels={{ left: 'Chats', center: 'Conversation', right: 'CRM' }}
                 left={{
@@ -1871,14 +1872,27 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
                     <>
                         <header className="px-3 sm:px-4 py-2 border-b border-gray-100 dark:border-white/5 flex items-center justify-between shrink-0 bg-white dark:bg-luxury-950 z-10">
                             <div className="flex items-center gap-2 min-w-0 flex-1">
-                                <button onClick={() => setSelectedConversationId(null)} className="md:hidden p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-white/5 flex items-center justify-center"><ArrowLeftIcon className="w-4 h-4" /></button>
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedConversationId(null)}
+                                    aria-label="Back to conversations"
+                                    className="md:hidden flex min-h-11 min-w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-white/5"
+                                >
+                                    <ArrowLeftIcon className="w-5 h-5" />
+                                </button>
                                 <img src={selectedConversation.contactAvatar} alt="" className="w-7 h-7 rounded-lg object-cover shrink-0 ring-1 ring-primary-500/20" />
                                 <div className="min-w-0 flex-1">
                                     <div className="flex items-center gap-1.5">
                                         <h3 className="font-semibold text-gray-900 dark:text-white text-xs truncate max-w-[120px] sm:max-w-[200px]">{selectedConversation.contactName}</h3>
-                                        <button onClick={() => setConversationToDelete(selectedConversation.id)} className="cursor-pointer inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-gray-400 hover:text-red-500 transition-colors" title="Delete this conversation">
+                                        <button
+                                            type="button"
+                                            onClick={() => setConversationToDelete(selectedConversation.id)}
+                                            className="cursor-pointer inline-flex min-h-9 min-w-9 items-center justify-center gap-1 text-[9px] font-bold uppercase tracking-wide text-gray-400 transition-colors hover:text-red-500"
+                                            aria-label="Delete this conversation"
+                                            title="Delete this conversation"
+                                        >
                                             <TrashIcon className="w-3 h-3" />
-                                            Delete Chat
+                                            <span className="hidden sm:inline">Delete Chat</span>
                                         </button>
                                     </div>
                                     <div className="flex items-center gap-1 flex-wrap mt-0.5">
@@ -2393,7 +2407,7 @@ const UnifiedInboxScreen: React.FC<UnifiedInboxScreenProps> = ({
             )}
 
             {crmActionFeedback && (
-                <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[1100] pointer-events-none">
+                <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 z-[1100] -translate-x-1/2 pointer-events-none">
                     <div className="px-4 py-2 rounded-xl bg-gray-900 text-white text-[10px] font-black uppercase tracking-widest shadow-2xl dark:bg-white dark:text-gray-900 fade-in zoom-in-95 duration-200">
                         {crmActionFeedback}
                     </div>

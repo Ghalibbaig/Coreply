@@ -1,6 +1,6 @@
 import React from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Ellipsis, Home, X, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, Home, Menu, X, type LucideIcon } from 'lucide-react';
 
 export type MobileNavigationItem<T extends string = string> = {
   id: T;
@@ -15,7 +15,8 @@ interface MobileNavigationProps<T extends string> {
   secondaryItems: MobileNavigationItem<T>[];
   onSelect: (id: T | null) => void;
   homeLabel?: string;
-  moreLabel?: string;
+  backLabel?: string;
+  onBack?: () => void;
 }
 
 const MobileNavigation = <T extends string,>({
@@ -25,118 +26,99 @@ const MobileNavigation = <T extends string,>({
   secondaryItems,
   onSelect,
   homeLabel,
-  moreLabel = 'More',
+  backLabel,
+  onBack,
 }: MobileNavigationProps<T>) => {
-  const [isMoreOpen, setIsMoreOpen] = React.useState(false);
+  const [isOpen, setIsOpen] = React.useState(false);
 
-  const selectSecondary = (id: T) => {
+  const selectItem = (id: T | null) => {
     onSelect(id);
-    setIsMoreOpen(false);
+    setIsOpen(false);
   };
 
-  const homeSelected = homeLabel !== undefined && activeId === null;
+  const items = [...primaryItems, ...secondaryItems];
 
   return (
-    <>
-      <nav
-        aria-label={label}
-        className="fixed inset-x-0 bottom-0 z-40 shrink-0 border-t border-border-default bg-surface px-1 py-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgb(15_23_42_/_0.06)]"
-      >
-        <div className="grid grid-cols-5 gap-0.5">
-          {homeLabel !== undefined && (
-            <button
-              type="button"
-              onClick={() => onSelect(null)}
-              aria-current={homeSelected ? 'page' : undefined}
-              className={`flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-2 text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
-                homeSelected ? 'text-primary-700 dark:text-primary-300' : 'text-fg-muted hover:text-fg-primary'
-              }`}
+    <Dialog.Root open={isOpen} onOpenChange={setIsOpen}>
+      <Dialog.Trigger asChild>
+        <button
+          type="button"
+          aria-label="Open navigation menu"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-fg-secondary transition-colors hover:bg-bg-subtle hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          <Menu className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+        </button>
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px]" />
+        <Dialog.Content className="fixed inset-y-0 left-0 z-50 flex w-[min(86vw,320px)] flex-col border-r border-border-default bg-surface p-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-elev-3 focus:outline-none">
+          <div className="mb-4 flex items-center justify-between gap-3 border-b border-border-default pb-4">
+            <Dialog.Title className="min-w-0 truncate text-sm font-semibold text-fg-primary">{label}</Dialog.Title>
+            <Dialog.Close
+              aria-label="Close navigation menu"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
-              <Home className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
-              <span className="max-w-full truncate">{homeLabel}</span>
-            </button>
-          )}
+              <X className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+            </Dialog.Close>
+          </div>
+          <Dialog.Description className="sr-only">Choose a section to open.</Dialog.Description>
 
-          {primaryItems.map(({ id, label: itemLabel, icon: Icon }) => {
-            const selected = activeId === id;
-            return (
+          <nav aria-label={label} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain">
+            {homeLabel && (
               <button
-                key={id}
                 type="button"
-                onClick={() => onSelect(id)}
-                aria-current={selected ? 'page' : undefined}
-                className={`flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-2 text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
-                  selected ? 'text-primary-700 dark:text-primary-300' : 'text-fg-muted hover:text-fg-primary'
+                onClick={() => selectItem(null)}
+                aria-current={activeId === null ? 'page' : undefined}
+                className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+                  activeId === null
+                    ? 'bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300'
+                    : 'text-fg-secondary hover:bg-bg-subtle hover:text-fg-primary'
                 }`}
               >
-                <Icon className="h-4 w-4" />
-                <span className="max-w-full truncate">{itemLabel}</span>
+                <Home className="h-5 w-5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                <span>{homeLabel}</span>
               </button>
-            );
-          })}
+            )}
 
-          {secondaryItems.length > 0 && (
-            <Dialog.Root open={isMoreOpen} onOpenChange={setIsMoreOpen}>
-              <Dialog.Trigger asChild>
+            {items.map(({ id, label: itemLabel, icon: Icon }) => {
+              const selected = activeId === id;
+              return (
                 <button
+                  key={id}
                   type="button"
-                  aria-label="More navigation"
-                  className={`flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-2 text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
-                    secondaryItems.some(({ id }) => id === activeId)
-                      ? 'text-primary-700 dark:text-primary-300'
-                      : 'text-fg-muted hover:text-fg-primary'
+                  onClick={() => selectItem(id)}
+                  aria-current={selected ? 'page' : undefined}
+                  className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+                    selected
+                      ? 'bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300'
+                      : 'text-fg-secondary hover:bg-bg-subtle hover:text-fg-primary'
                   }`}
                 >
-                  <Ellipsis className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
-                  <span>{moreLabel}</span>
+                  <Icon className="h-5 w-5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                  <span>{itemLabel}</span>
                 </button>
-              </Dialog.Trigger>
-              <Dialog.Portal>
-                <Dialog.Overlay className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm" />
-                <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[75dvh] overflow-y-auto rounded-t-2xl border border-border-default bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl focus:outline-none">
-                  <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-border-strong" aria-hidden="true" />
-                  <div className="mb-3 flex items-center justify-between px-1">
-                    <Dialog.Title className="text-xs font-semibold uppercase tracking-wider text-fg-muted">
-                      {moreLabel}
-                    </Dialog.Title>
-                    <Dialog.Close
-                      aria-label="Close navigation"
-                      className="rounded-md p-1 text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                    >
-                      <X className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
-                    </Dialog.Close>
-                  </div>
-                  <Dialog.Description className="sr-only">
-                    Choose a workspace module to open.
-                  </Dialog.Description>
-                  <div className="grid grid-cols-2 gap-2">
-                    {secondaryItems.map(({ id, label: itemLabel, icon: Icon }) => {
-                      const selected = activeId === id;
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          onClick={() => selectSecondary(id)}
-                          aria-current={selected ? 'page' : undefined}
-                          className={`flex min-h-16 items-center gap-3 rounded-xl border px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
-                            selected
-                              ? 'border-primary-500 bg-primary-50 text-primary-700 dark:border-primary-400 dark:bg-primary-500/15 dark:text-primary-200'
-                              : 'border-border-default bg-bg-subtle text-fg-secondary hover:bg-bg-muted'
-                          }`}
-                        >
-                          <Icon className="h-4 w-4 shrink-0" />
-                          <span className="text-sm font-medium">{itemLabel}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </Dialog.Content>
-              </Dialog.Portal>
-            </Dialog.Root>
+              );
+            })}
+          </nav>
+
+          {onBack && backLabel && (
+            <div className="mt-3 border-t border-border-default pt-3">
+              <button
+                type="button"
+                onClick={() => {
+                  onBack();
+                  setIsOpen(false);
+                }}
+                className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-fg-secondary transition-colors hover:bg-bg-subtle hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                <ArrowLeft className="h-5 w-5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                <span>{backLabel}</span>
+              </button>
+            </div>
           )}
-        </div>
-      </nav>
-    </>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 };
 

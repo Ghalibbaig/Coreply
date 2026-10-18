@@ -144,13 +144,6 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
         setActiveTab('inbox');
     };
 
-    // Unified back button logic: Only one clear back action per context
-    const handleGoBack = () => {
-        setActiveTab(null);
-        setPreSelectedDate(null);
-        setPreSelectedConversationId(null);
-    };
-
     // Flatten navigation: No tabs-within-tabs, each module is a single surface
     const renderContent = () => {
         switch (activeTab) {
@@ -173,10 +166,9 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
     const mobilePrimaryTabs = navItems.filter((item) => ['inbox', 'agents', 'analytics'].includes(item.id));
     const mobileSecondaryTabs = navItems.filter((item) => !['inbox', 'agents', 'analytics'].includes(item.id));
 
-    // Only one back button, always at the top of the module view on mobile
-    // Layout and sizing cleanup: tighter spacing, more minimal cards
+    // Keep overview pages content-sized while module pages fill the available viewport.
     const content = (
-        <div className={activeTab ? 'h-full' : 'h-full'}>
+        <div className={activeTab ? 'h-full min-h-0' : 'min-h-full'}>
             {!activeTab ? (
                 <div className="max-w-6xl mx-auto space-y-4 sm:space-y-6">
                     <motion.section
@@ -266,28 +258,7 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
                     </div>
                 </div>
             ) : (
-                <div className="h-full">
-                    {!isDesktop && (
-                        <button
-                            onClick={handleGoBack}
-                            className="group inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white/80 px-2.5 py-2 shadow-sm transition-all hover:border-primary-300 hover:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-primary-400 dark:hover:bg-white/[0.06]"
-                            title="Back to Workspace Home"
-                        >
-                            <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-lg relative overflow-hidden ring-1 ring-black/5 dark:ring-white/10">
-                                <div className="absolute inset-0 opacity-25" style={{ backgroundColor: workspace.color || '#6366f1' }}></div>
-                                <div className="absolute inset-0 bg-gradient-to-br from-white/25 to-transparent"></div>
-                                <span className="font-black text-base relative z-10" style={{ color: workspace.color || '#6366f1' }}>{workspace.name[0]}</span>
-                            </div>
-                            <div className="text-left min-w-0">
-                                <p className="text-[8px] font-black uppercase tracking-[0.22em] text-gray-400 dark:text-gray-500">Workspace</p>
-                                <h2 className="text-xs font-black text-gray-900 dark:text-white uppercase tracking-tight truncate group-hover:text-primary-600 dark:group-hover:text-primary-300 transition-colors">{workspace.name}</h2>
-                                <p className="text-[8px] text-gray-500 font-black uppercase tracking-widest">{workspace.currentPlanId} Plan</p>
-                            </div>
-                            <span className="ml-1 inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-[0.22em] text-primary-600 dark:text-primary-300">
-                                Back <span className="text-xs leading-none transition-transform group-hover:translate-x-0.5">&rarr;</span>
-                            </span>
-                        </button>
-                    )}
+                <div className="h-full min-h-0">
                     {renderContent()}
                 </div>
             )}
@@ -302,7 +273,7 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
                 activeTab={activeTab}
                 navItems={desktopNavItems}
                 onSelectTab={(tab) => setActiveTab(tab as TabName | null)}
-                onBack={handleGoBack}
+                onBack={onBack}
             >
                 {content}
             </DesktopWorkspaceLayout>
@@ -314,10 +285,16 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
             workspaceName={workspace.name}
             workspaceColor={workspace.color}
             activeTab={activeTab}
-            bottomTabs={mobilePrimaryTabs}
+            primaryTabs={mobilePrimaryTabs}
             secondaryTabs={mobileSecondaryTabs}
-            onSelectTab={(tab) => setActiveTab(tab as TabName | null)}
-            onBack={handleGoBack}
+            onSelectTab={(tab) => {
+                if (tab === null) {
+                    setPreSelectedDate(null);
+                    setPreSelectedConversationId(null);
+                }
+                setActiveTab(tab as TabName | null);
+            }}
+            onBack={onBack}
         >
             {content}
         </MobileWorkspaceLayout>

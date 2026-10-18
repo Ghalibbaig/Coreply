@@ -13,5 +13,6 @@ test('resolveChannelConfigType returns expected modern config preference order',
   assert.deepEqual(resolveChannelConfigType('whatsapp'), ['whatsapp_twilio', 'whatsapp_business_api']);
   assert.deepEqual(resolveChannelConfigType('facebook'), ['facebook_messenger']);
   assert.deepEqual(resolveChannelConfigType('instagram'), ['instagram_messaging']);
+  assert.deepEqual(resolveChannelConfigType('telegram_bot'), ['telegram_bot']);
   assert.deepEqual(resolveChannelConfigType('tiktok'), []);
 });

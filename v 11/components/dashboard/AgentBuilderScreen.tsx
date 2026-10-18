@@ -1,26 +1,19 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { ArrowLeft, Globe, Menu, Monitor, Phone, Plus, Settings2, Smartphone, Tablet, X } from 'lucide-react';
 import { Agent, AgentChannel, ChatbotConfig, TranscriptEntry } from '../../types';
 import ToolsMcpTab from '../agents/ToolsMcpTab';
 import { ConfigProvider, useConfig } from '../../context/ConfigContext';
-import { ArrowLeftIcon } from '../icons/ArrowLeftIcon';
 import ChatbotPreview from '../ChatbotPreview';
 import BuilderPanel, { buildFlowFromAgentConfig } from '../BuilderPanel';
 import TrainPanel from '../agent-builder/TrainPanel';
 import IntegrationsPanel from '../agent-builder/IntegrationsPanel';
 import PublishPanel from '../agent-builder/PublishPanel';
 import WorkflowMonitorPanel from '../agent-builder/WorkflowMonitorPanel';
-import { MonitorIcon } from '../icons/MonitorIcon';
-import { SmartphoneIcon } from '../icons/SmartphoneIcon';
-import { SettingsIcon } from '../icons/SettingsIcon';
-import { GlobeIcon } from '../icons/GlobeIcon';
-import { PlusIcon } from '../icons/PlusIcon';
-import { PhoneIcon } from '../icons/PhoneIcon';
 import { WhatsAppIcon } from '../icons/WhatsAppIcon';
 import { FacebookIcon } from '../icons/FacebookIcon';
 import { InstagramIcon } from '../icons/InstagramIcon';
-import { CloseIcon } from '../icons/CloseIcon';
 import { CHANNEL_ICONS } from '../../utils/constants';
 import { supabase } from '../../lib/supabase';
 import MobileDrawerHeader from './common/MobileDrawerHeader';
@@ -123,7 +116,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
     } = {
         channel: 'chat',
         label: 'Our Agent',
-        Icon: MonitorIcon,
+        Icon: Monitor,
         isAgent: true,
         activeClass: 'bg-primary-600 text-white shadow-lg shadow-primary-500/30',
         inactiveClass: 'bg-white dark:bg-white/5 text-primary-600 dark:text-primary-300 border border-primary-200 dark:border-primary-500/20'
@@ -139,14 +132,14 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
         {
             channel: 'voice',
             label: 'Phone Call',
-            Icon: PhoneIcon,
+            Icon: Phone,
             activeClass: 'bg-sky-600 text-white shadow-lg shadow-sky-500/30',
             inactiveClass: 'bg-white dark:bg-white/5 text-sky-600 dark:text-sky-300 border border-sky-200 dark:border-sky-500/20'
         },
         {
             channel: 'web',
             label: 'Website',
-            Icon: GlobeIcon,
+            Icon: Globe,
             activeClass: 'bg-violet-600 text-white shadow-lg shadow-violet-500/30',
             inactiveClass: 'bg-white dark:bg-white/5 text-violet-600 dark:text-violet-300 border border-violet-200 dark:border-violet-500/20'
         },
@@ -174,35 +167,35 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
         {
             channel: 'tiktok',
             label: 'TikTok',
-            Icon: CHANNEL_ICONS.tiktok || GlobeIcon,
+            Icon: CHANNEL_ICONS.tiktok || Globe,
             activeClass: 'bg-black text-white shadow-lg shadow-black/40',
             inactiveClass: 'bg-white dark:bg-white/5 text-gray-800 dark:text-gray-200 border border-gray-300 dark:border-gray-600'
         },
         {
             channel: 'telegram',
             label: 'Telegram',
-            Icon: CHANNEL_ICONS.telegram || GlobeIcon,
+            Icon: CHANNEL_ICONS.telegram || Globe,
             activeClass: 'bg-[#229ED9] text-white shadow-lg shadow-sky-500/30',
             inactiveClass: 'bg-white dark:bg-white/5 text-[#229ED9] border border-sky-200 dark:border-sky-500/20'
         },
         {
             channel: 'email',
             label: 'Email',
-            Icon: CHANNEL_ICONS.email || GlobeIcon,
+            Icon: CHANNEL_ICONS.email || Globe,
             activeClass: 'bg-emerald-600 text-white shadow-lg shadow-emerald-500/30',
             inactiveClass: 'bg-white dark:bg-white/5 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/20'
         },
         {
             channel: 'flows',
             label: 'Flows',
-            Icon: CHANNEL_ICONS.flows || GlobeIcon,
+            Icon: CHANNEL_ICONS.flows || Globe,
             activeClass: 'bg-amber-500 text-white shadow-lg shadow-amber-500/30',
             inactiveClass: 'bg-white dark:bg-white/5 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/20'
         },
         {
             channel: 'integrations',
             label: 'Integrations',
-            Icon: CHANNEL_ICONS.integrations || GlobeIcon,
+            Icon: CHANNEL_ICONS.integrations || Globe,
             activeClass: 'bg-cyan-600 text-white shadow-lg shadow-cyan-500/30',
             inactiveClass: 'bg-white dark:bg-white/5 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-500/20'
         },
@@ -300,14 +293,14 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
         showToast(`${label} capsule added.`);
     };
 
-    const handleSave = async () => {
+    const handleSave = async (configToSave = config): Promise<boolean> => {
         setIsSubmitting(true);
         try {
             const { error } = await supabase
                 .from('agents')
                 .update({ 
-                    config: config,
-                    name: config.assistantName 
+                    config: configToSave,
+                    name: configToSave.assistantName
                 })
                 .eq('id', agent.id);
 
@@ -316,9 +309,11 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
             resetDirty();
             onUpdateAgent(); 
             showToast("Success: Agent synced to cloud.");
+            return true;
         } catch (e: any) {
             console.error("Save error:", e);
             showToast(`Error: ${e.message || "Failed to save"}`);
+            return false;
         } finally {
             setIsSubmitting(false);
         }
@@ -358,7 +353,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
             case 'tools': return <ToolsMcpTab />;
             case 'train': return <TrainPanel onSave={handleSave} />;
             case 'integrations': return <IntegrationsPanel showToast={showToast} workspaceId={agent.workspaceId || agent.workspace_id} />;
-            case 'publish': return <DeployPanel agentId={agent.id} channel={selectedChannel === 'chat' ? 'web' : selectedChannel} workspaceId={agent.workspaceId || agent.workspace_id} />;
+            case 'publish': return <DeployPanel agentId={agent.id} channel={selectedChannel === 'chat' ? 'web' : selectedChannel} workspaceId={agent.workspaceId || agent.workspace_id} showToast={showToast} />;
             case 'monitor': return <WorkflowMonitorPanel agentId={agent.id} workspaceId={agent.workspaceId || agent.workspace_id || ''} />;
             case 'build':
             default:
@@ -411,17 +406,19 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                         )}
 
                         <div className="hidden lg:flex fixed left-4 top-20 z-40">
-                            <div className={`max-h-[calc(100vh-6rem)] overflow-y-auto custom-scrollbar pr-2 bg-white/90 dark:bg-[#0D1117]/80 backdrop-blur-xl border border-gray-200/70 dark:border-white/10 rounded-2xl p-3 shadow-[0_12px_40px_rgba(15,23,42,0.16)] transition-all duration-300 ${isChannelSidebarCollapsed ? 'w-14' : 'w-44'}`}>
+                            <div id="agent-builder-channel-sidebar" className={`max-h-[calc(100dvh-6rem)] overflow-y-auto custom-scrollbar pr-2 bg-white/90 dark:bg-[#0D1117]/80 backdrop-blur-xl border border-gray-200/70 dark:border-white/10 rounded-2xl p-3 shadow-[0_12px_40px_rgba(15,23,42,0.16)] transition-all duration-300 ${isChannelSidebarCollapsed ? 'w-14' : 'w-44'}`}>
                                 <div className="flex flex-col items-center gap-3">
                                     <div className="w-full flex justify-end">
                                         <button
+                                            type="button"
                                             onClick={toggleChannelSidebar}
-                                            className="p-1 rounded-lg text-gray-500 hover:text-primary-600 transition-colors"
-                                            title={isChannelSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+                                            aria-label={isChannelSidebarCollapsed ? "Expand channel sidebar" : "Collapse channel sidebar"}
+                                            aria-expanded={!isChannelSidebarCollapsed}
+                                            aria-controls="agent-builder-channel-sidebar"
+                                            className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-primary-300"
+                                            title={isChannelSidebarCollapsed ? "Expand channel sidebar" : "Collapse channel sidebar"}
                                         >
-                                            <svg className={`w-4 h-4 transition-transform duration-300 ${isChannelSidebarCollapsed ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
-                                            </svg>
+                                            <Menu className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
                                         </button>
                                     </div>
 
@@ -479,7 +476,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                                                     className={`w-full py-2.5 px-3 flex items-center gap-3 font-black uppercase tracking-wider transition-all bg-white dark:bg-white/[0.03] text-gray-700 dark:text-gray-200 border border-dashed border-gray-300 dark:border-white/20 rounded-lg hover:border-primary-400 dark:hover:border-primary-400 hover:text-primary-600 dark:hover:text-primary-300`}
                                                     title="Add More Channels"
                                                 >
-                                                    <PlusIcon className="w-4 h-4 shrink-0" />
+                                                    <Plus className="w-4 h-4 shrink-0" />
                                                     <span className="whitespace-nowrap text-sm">Add Channel</span>
                                                 </button>
                                             </div>
@@ -521,7 +518,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                                 />
                             </div>
 
-                            <div className="lg:hidden flex-1 overflow-y-auto px-3 py-3 pb-28">
+                            <div className="lg:hidden flex-1 overflow-y-auto px-3 py-3 pb-4">
                                 <div className="mx-auto w-full max-w-[430px] overflow-hidden rounded-[28px] border border-gray-200 bg-white shadow-[0_18px_60px_rgba(15,23,42,0.18)] dark:border-white/10 dark:bg-[#0B0C10]">
                                     <ChatbotPreview
                                         key={`mobile-builder-preview-${agent.id}`}
@@ -549,14 +546,20 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                         )}
 
                         <aside 
+                            id="agent-builder-appearance-settings"
                             className={`fixed left-0 right-0 bottom-0 top-auto h-[min(72vh,720px)] rounded-t-[28px] border-t border-gray-200 dark:border-white/10 bg-white dark:bg-[#0F1115] flex flex-col shadow-2xl z-[150] transition-transform duration-500 cubic-bezier(0.34, 1.56, 0.64, 1) ${isSidebarOpen ? 'translate-y-0 lg:translate-y-0 lg:translate-x-0' : 'translate-y-full lg:translate-y-0 lg:translate-x-full'} lg:top-14 lg:bottom-0 lg:left-auto lg:right-0 lg:h-auto lg:w-[340px] lg:rounded-none lg:border-t-0 lg:border-l lg:border-gray-200 lg:dark:border-white/5`}
                         >
                             <MobileDrawerHeader title="Appearance Settings" onClose={() => setIsSidebarOpen(false)} />
                             <button 
+                                type="button"
                                 onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                                aria-label={isSidebarOpen ? "Close appearance settings" : "Open appearance settings"}
+                                aria-expanded={isSidebarOpen}
+                                aria-controls="agent-builder-appearance-settings"
+                                title={isSidebarOpen ? "Close appearance settings" : "Open appearance settings"}
                                 className={`hidden lg:flex absolute left-0 top-1/2 -translate-y-1/2 -translate-x-full w-12 h-16 bg-white dark:bg-[#0F1115] border border-r-0 border-gray-200 dark:border-white/5 rounded-l-2xl items-center justify-center shadow-[-10px_0_20px_rgba(0,0,0,0.1)] transition-all group ${!isSidebarOpen ? 'bg-primary-600 text-white border-none' : 'text-gray-400 hover:text-primary-500'}`}
                             >
-                                <SettingsIcon className={`w-6 h-6 transition-transform duration-500 ${isSidebarOpen ? 'rotate-90' : 'rotate-0'}`} />
+                                <Settings2 className={`h-5 w-5 transition-transform duration-300 ${isSidebarOpen ? 'rotate-90' : 'rotate-0'}`} strokeWidth={1.8} aria-hidden="true" />
                             </button>
 
                             <div className="px-6 py-4 border-b border-gray-100 dark:border-white/5 bg-gray-50/50 dark:bg-transparent shrink-0">
@@ -577,7 +580,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
             <header className="h-14 sm:h-16 px-3 sm:px-6 border-b border-gray-200 dark:border-white/5 bg-white/95 dark:bg-[#020617]/95 backdrop-blur-xl flex items-center justify-between shrink-0 z-[160] sticky top-0">
                 <div className="flex items-center gap-2 sm:gap-4">
                     <button onClick={onBack} className="min-w-[44px] min-h-[44px] p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 text-gray-500 transition-all active:scale-90">
-                        <ArrowLeftIcon className="w-4 h-4" />
+                        <ArrowLeft className="w-4 h-4" />
                     </button>
                     <div className="min-w-0">
                         <h1 className="text-xs sm:text-sm font-black text-gray-900 dark:text-white uppercase tracking-tight flex items-center gap-2 leading-none">
@@ -609,13 +612,13 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                     {activeTab === 'build' && (
                         <div className="flex bg-gray-100 dark:bg-white/5 p-1 rounded-lg border border-gray-200 dark:border-white/5">
                             <button onClick={() => setPreviewDevice('mobile')} className={`p-1.5 rounded-md transition-all ${previewDevice === 'mobile' ? 'bg-white dark:bg-gray-700 text-primary-600 dark:text-white shadow-sm' : 'text-gray-400'}`} title="Mobile Preview">
-                                <SmartphoneIcon className="w-4 h-4" />
+                                <Smartphone className="w-4 h-4" />
                             </button>
                             <button onClick={() => setPreviewDevice('tablet')} className={`p-1.5 rounded-md transition-all ${previewDevice === 'tablet' ? 'bg-white dark:bg-gray-700 text-primary-600 dark:text-white shadow-sm' : 'text-gray-400'}`} title="Tablet Preview (Standalone Launcher)">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4"><rect x="5" y="2" width="14" height="20" rx="2"/><circle cx="12" cy="18" r="0.5" fill="currentColor"/></svg>
+                                <Tablet className="w-4 h-4" />
                             </button>
                             <button onClick={() => setPreviewDevice('desktop')} className={`p-1.5 rounded-md transition-all ${previewDevice === 'desktop' ? 'bg-white dark:bg-gray-700 text-primary-600 dark:text-white shadow-sm' : 'text-gray-400'}`} title="Desktop Preview">
-                                <MonitorIcon className="w-4 h-4" />
+                                <Monitor className="w-4 h-4" />
                             </button>
                             <div className="w-px h-4 bg-gray-300 dark:bg-white/10 mx-1 self-center"></div>
                             <button 
@@ -623,14 +626,14 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                                 className={`p-1.5 rounded-md transition-all flex items-center gap-2 ${previewMode === 'live' ? 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
                                 title="Toggle Live Site Preview"
                             >
-                                <GlobeIcon className="w-4 h-4" />
+                                <Globe className="w-4 h-4" />
                                 <span className="text-[8px] font-black uppercase tracking-widest hidden lg:inline">{previewMode === 'live' ? 'Live' : 'Studio'}</span>
                             </button>
                         </div>
                     )}
                     
                     <button 
-                        onClick={handleSave} 
+                        onClick={() => void handleSave()} 
                         disabled={!isDirty || isSubmitting}
                         className={`px-4 sm:px-6 py-2 sm:py-2.5 rounded-xl text-[9px] sm:text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 shadow-xl min-w-[44px] min-h-[44px] ${isDirty ? 'bg-primary-600 text-white hover:bg-primary-500 hover:scale-105 active:scale-95' : 'bg-gray-100 dark:bg-white/5 text-gray-400 cursor-not-allowed'}`}
                     >
@@ -673,7 +676,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                             onClick={handleAddCustomCapsule}
                             className={`${MOBILE_SOCIAL_CAPSULE_CLASS} flex items-center font-black uppercase tracking-widest transition-all bg-white dark:bg-white/[0.03] text-gray-700 dark:text-gray-200 border border-dashed border-gray-300 dark:border-white/20`}
                         >
-                            <PlusIcon className="w-3.5 h-3.5" />
+                            <Plus className="w-3.5 h-3.5" />
                             Add Channel
                         </button>
                     </div>
@@ -721,7 +724,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                                                 ✓ Selected
                                             </span>
                                         ) : (
-                                            <PlusIcon className="w-4 h-4 text-primary-500" />
+                                            <Plus className="w-4 h-4 text-primary-500" />
                                         )}
                                     </button>
                                 );
@@ -738,7 +741,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                         {/* Header with Avatar */}
                         <div className="relative bg-gradient-to-br from-primary-600 to-purple-600 p-8 text-center">
                             <button onClick={() => setShowAgentInfo(false)} className="absolute top-4 right-4 p-2 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors">
-                                <CloseIcon className="w-4 h-4" />
+                                <X className="w-4 h-4" />
                             </button>
                             <img src={config.avatarUrl} alt={agent.name} className="w-24 h-24 rounded-full mx-auto border-4 border-white/30 shadow-xl mb-4 object-cover" />
                             <h2 className="text-2xl font-black text-white uppercase tracking-tight">{agent.name}</h2>
@@ -786,13 +789,13 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                 </div>
             )}
 
-            <div className="flex-1 overflow-y-auto relative pb-20 sm:pb-0 custom-scrollbar">
+            <div className="min-h-0 flex-1 overflow-y-auto relative pb-4 custom-scrollbar">
                 {renderMainContent()}
             </div>
             {activeTab === 'build' && !isSidebarOpen && (
                 <button
                     onClick={() => setIsSidebarOpen(true)}
-                    className="lg:hidden fixed bottom-24 right-4 bg-primary-600 text-white rounded-2xl px-4 py-3 text-xs font-bold shadow-xl min-h-[48px]"
+                    className="lg:hidden mr-4 mt-2 mb-[calc(1rem+env(safe-area-inset-bottom))] min-h-[48px] shrink-0 self-end rounded-2xl bg-primary-600 px-4 py-3 text-xs font-bold text-white shadow-xl"
                 >
                     Open Settings
                 </button>

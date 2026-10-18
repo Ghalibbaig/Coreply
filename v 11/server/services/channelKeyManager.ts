@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { getSupabase } from '../lib/supabase.js';
+import { validateTelegramBotToken } from './telegramBotApi.js';
 
 // ============================================================================
 // CHANNEL KEY MANAGER - BYOC (Bring Your Own Credentials)
@@ -157,7 +158,8 @@ export type ChannelCredentials =
   | FacebookMessengerCredentials
   | InstagramMessagingCredentials
   | TwilioSMSCredentials
-  | TwilioVoiceCredentials;
+  | TwilioVoiceCredentials
+  | TelegramBotCredentials;
 
 export type VoiceCredentials =
   | TwilioVoiceCredentials
@@ -259,7 +261,8 @@ export class ChannelKeyManager {
     displayName: string,
     credentials: ChannelCredentials,
     phoneNumber?: string,
-    configMetadata?: Record<string, any>
+    configMetadata?: Record<string, any>,
+    providedWebhookToken?: string
   ): Promise<{ success: boolean; error?: string; config?: ChannelConfig }> {
     try {
       const supabase = getSupabase();
@@ -273,7 +276,7 @@ export class ChannelKeyManager {
       const credentialsEncrypted = this.encrypt(JSON.stringify(credentials));
 
       // Generate unique webhook URL
-      const webhookToken = crypto.randomBytes(32).toString('hex');
+      const webhookToken = providedWebhookToken || crypto.randomBytes(32).toString('hex');
       const webhookUrl = `${process.env.BASE_URL}/api/webhooks/${workspaceId}/${channelType}/${webhookToken}`;
 
       // Save to database
@@ -449,6 +452,9 @@ export class ChannelKeyManager {
         case 'twilio_sms':
         case 'twilio_voice':
           return await this.validateTwilio(credentials as TwilioSMSCredentials);
+
+        case 'telegram_bot':
+          return await validateTelegramBotToken((credentials as TelegramBotCredentials).bot_token);
         
         default:
           return { valid: true }; // Skip validation for other providers
