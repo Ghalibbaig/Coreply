@@ -8,8 +8,10 @@ set -euo pipefail
 
 DOMAIN="${DOMAIN:-coreply.my}"
 ROOT_URL="https://${DOMAIN}"
-HEALTH_URL="${ROOT_URL}/api/health"
-VOICE_WS_URL="wss://${DOMAIN}/ws/voice"
+API_DOMAIN="${API_DOMAIN:-api.${DOMAIN}}"
+API_URL="https://${API_DOMAIN}"
+HEALTH_URL="${API_URL}/api/health"
+VOICE_WS_URL="wss://${API_DOMAIN}/ws/voice"
 VOICE_ORIGIN="https://${DOMAIN}"
 
 fail() {
@@ -39,6 +41,7 @@ retry_cmd() {
 echo "========================================"
 echo "Coreply Post-Deploy Check"
 echo "Domain: ${DOMAIN}"
+echo "API host: ${API_DOMAIN}"
 echo "========================================"
 
 # 1) Root page check
