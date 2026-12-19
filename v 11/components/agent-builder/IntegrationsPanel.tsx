@@ -9,8 +9,12 @@ import { SlackIcon } from '../icons/SlackIcon';
 import { ClipboardListIcon } from '../icons/ClipboardListIcon';
 import { CloseIcon } from '../icons/CloseIcon';
 import { TelegramIcon } from '../icons/TelegramIcon';
+import { WhatsAppIcon } from '../icons/WhatsAppIcon';
+import { FacebookIcon } from '../icons/FacebookIcon';
+import { InstagramIcon } from '../icons/InstagramIcon';
 import { useConfig } from '../../context/ConfigContext';
 import { supabase } from '../../lib/supabase';
+import { apiUrl } from '../../lib/apiBase';
 
 interface IntegrationsPanelProps {
     showToast: (message: string) => void;
@@ -54,7 +58,7 @@ const AVAILABLE_INTEGRATIONS: IntegrationDefinition[] = [
         name: 'WhatsApp Business',
         description: 'Connect Meta WhatsApp Cloud API for inbound/outbound messaging.',
         category: 'Communication',
-        icon: CheckCircleIcon,
+        icon: WhatsAppIcon,
         steps: [
             'Open Meta Developers and create/select your app.',
             'Enable WhatsApp product and copy Access Token + Phone Number ID.',
@@ -89,7 +93,7 @@ const AVAILABLE_INTEGRATIONS: IntegrationDefinition[] = [
         name: 'Facebook Messenger',
         description: 'Connect your Facebook Page for DM automation.',
         category: 'Communication',
-        icon: CheckCircleIcon,
+        icon: FacebookIcon,
         steps: [
             'Create/select a Meta app and enable Messenger.',
             'Generate your Page Access Token.',
@@ -109,7 +113,7 @@ const AVAILABLE_INTEGRATIONS: IntegrationDefinition[] = [
         name: 'Instagram Messaging',
         description: 'Connect Instagram Business inbox with your AI agent.',
         category: 'Communication',
-        icon: CheckCircleIcon,
+        icon: InstagramIcon,
         steps: [
             'Use a Meta app linked to your Instagram Business account.',
             'Generate a Page Access Token with messaging permissions.',
@@ -125,35 +129,28 @@ const AVAILABLE_INTEGRATIONS: IntegrationDefinition[] = [
     { 
         id: 'google-sheets', 
         name: 'Google Sheets', 
-        description: 'Instant row creation for every booking/lead.', 
+        description: 'Sign in with Google and write bookings to a spreadsheet in that account.',
         category: 'Productivity', 
         icon: ClipboardListIcon,
         steps: [
-            "Use Zapier, Make.com, or Google Apps Script to create a Webhook.",
-            "Set the Webhook to accept POST requests.",
-            "Copy the Webhook URL provided by the automation platform.",
-            "Paste it below. The bot will send JSON data { name, email, date, time } to this URL."
+            'Click Connect with Google and approve Sheets access.',
+            'CoReply creates a “CoReply Bookings” spreadsheet in that Google account.',
+            'New bookings are added as rows. No webhook is required.'
         ],
-        fields: [
-            { key: 'webhookUrl', label: 'Webhook URL (Optional for Simulation)', placeholder: 'https://hooks.zapier.com/hooks/catch/...', type: 'url', required: false }
-        ]
+        fields: []
     },
     { 
         id: 'google-calendar', 
         name: 'Google Calendar', 
-        description: 'Sync bookings to your external calendar.', 
+        description: 'Sign in with Google and add each booking to that account’s calendar.',
         category: 'Productivity', 
         icon: CalendarIcon,
         steps: [
-            "Create a Webhook in Zapier/Make/n8n that connects to 'Google Calendar - Create Event'.",
-            "The Webhook should accept JSON: { title, start_time, end_time, description, email }.",
-            "Copy the Webhook URL.",
-            "Paste it below. The bot will trigger this URL when a booking is confirmed."
+            'Click Connect with Google and approve Calendar access.',
+            'Bookings are added to the primary calendar of the signed-in account.',
+            'No webhook is required.'
         ],
-        fields: [
-            { key: 'webhookUrl', label: 'Booking Webhook URL (Optional for Simulation)', placeholder: 'https://hooks.zapier.com/...', type: 'url', required: false },
-            { key: 'calendarId', label: 'Calendar ID (Optional)', placeholder: 'primary', type: 'text', required: false }
-        ]
+        fields: []
     },
     { 
         id: 'shopify', 
@@ -213,15 +210,83 @@ const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast, worksp
     const [selectedIntegration, setSelectedIntegration] = useState<IntegrationDefinition | null>(null);
     const [formValues, setFormValues] = useState<Record<string, string>>({});
     const [isSaving, setIsSaving] = useState(false);
+    const [disconnectingId, setDisconnectingId] = useState<string | null>(null);
     const [isOAuthConnecting, setIsOAuthConnecting] = useState(false);
     const metaOAuthOrigin = useRef<string | null>(null);
     const metaOAuthPopup = useRef<Window | null>(null);
 
     useEffect(() => {
+        let cancelled = false;
+
+        const syncBackendConnections = async () => {
+            try {
+                const { data: { session } } = await supabase.auth.getSession();
+                if (!session?.access_token) return;
+
+                const response = await fetch(apiUrl('/api/channels/config'), {
+                    headers: {
+                        Authorization: `Bearer ${session.access_token}`,
+                        ...(workspaceId ? { 'x-workspace-id': workspaceId } : {}),
+                    },
+                });
+                const payload = await response.json().catch(() => ({}));
+                if (cancelled || !response.ok || payload.success !== true) return;
+
+                const backendChannels = Array.isArray(payload.channels) ? payload.channels : [];
+                const reverseChannelMap: Record<string, string> = {
+                    whatsapp_business_api: 'whatsapp',
+                    facebook_messenger: 'facebook',
+                    instagram_messaging: 'instagram',
+                    telegram_bot: 'telegram',
+                    shopify: 'shopify',
+                    woocommerce: 'woocommerce',
+                    slack_webhook: 'slack',
+                    google_sheets: 'google-sheets',
+                    google_calendar: 'google-calendar',
+                };
+
+                const backendActive = backendChannels
+                    .filter((channel: any) => channel.is_active)
+                    .map((channel: any) => reverseChannelMap[channel.channel_type])
+                    .filter((id: string | undefined): id is string => Boolean(id));
+
+                if (backendActive.length === 0) return;
+
+                setConfig(prev => {
+                    const activeIntegrations = Array.from(new Set([
+                        ...prev.activeIntegrations,
+                        ...backendActive,
+                    ]));
+                    const integrationConfig = { ...prev.integrationConfig };
+                    backendActive.forEach((id: string) => {
+                        integrationConfig[id] = {
+                            ...(integrationConfig[id] || {}),
+                            connected: true,
+                            _securelyStored: true,
+                        };
+                    });
+                    return {
+                        ...prev,
+                        activeIntegrations,
+                        integrationConfig,
+                    };
+                });
+            } catch (error) {
+                console.error('Could not sync backend integration status:', error);
+            }
+        };
+
+        void syncBackendConnections();
+        return () => {
+            cancelled = true;
+        };
+    }, [workspaceId, setConfig]);
+
+    useEffect(() => {
         const onMessage = (event: MessageEvent) => {
             if (!metaOAuthOrigin.current || event.origin !== metaOAuthOrigin.current || event.source !== metaOAuthPopup.current) return;
             const data = event.data as any;
-            if (!data || data.type !== 'meta_oauth_result') return;
+            if (!data || (data.type !== 'meta_oauth_result' && data.type !== 'google_oauth_result')) return;
             metaOAuthOrigin.current = null;
             metaOAuthPopup.current = null;
             setIsOAuthConnecting(false);
@@ -250,11 +315,15 @@ const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast, worksp
                 integrationConfig: nextConfig,
             }));
             if (selectedIntegration?.id === integrationId) {
-            if (selectedIntegration?.id === integrationId) {
                 setSelectedIntegration(null);
             }
-            }
 
+            if (data.type === 'google_oauth_result') {
+                const label = integrationId === 'google-calendar' ? 'Google Calendar' : 'Google Sheets';
+                const account = typeof data.email === 'string' && data.email ? ` as ${data.email}` : '';
+                showToast(`${label} connected${account}. Save to update this agent.`);
+                return;
+            }
             showToast(`${integrationId === 'facebook' ? 'Facebook Messenger' : 'Instagram Messaging'} connected and stored securely. Commit changes to sync the agent status.`);
         };
 
@@ -267,18 +336,16 @@ const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast, worksp
         
         if (isConnected) {
             // If already connected, disconnect
-            const newIntegrations = config.activeIntegrations.filter(i => i !== integration.id);
-            const newConfig = { ...config.integrationConfig };
-            delete newConfig[integration.id];
-
+            if (disconnectingId) return;
+            setDisconnectingId(integration.id);
             const channelType = INTEGRATION_CHANNEL_TYPE[integration.id];
-            if (channelType === 'telegram_bot') {
+            if (channelType) {
                 try {
                     const { data: { session } } = await supabase.auth.getSession();
                     if (!session?.access_token) {
-                        throw new Error('Please sign in again before disconnecting Telegram.');
+                        throw new Error('Please sign in again before disconnecting.');
                     }
-                    const response = await fetch(`/api/channels/config/${channelType}`, {
+                    const response = await fetch(apiUrl(`/api/channels/config/${channelType}`), {
                         method: 'DELETE',
                         headers: {
                             Authorization: `Bearer ${session.access_token}`,
@@ -287,35 +354,34 @@ const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast, worksp
                     });
                     const result = await response.json().catch(() => ({}));
                     if (!response.ok || result.success !== true) {
-                        throw new Error(result.error || 'Telegram webhook cleanup was not confirmed.');
+                        throw new Error(result.error || 'Backend disconnection was not confirmed.');
                     }
                 } catch (error) {
-                    console.error('Could not disconnect Telegram:', error);
-                    const message = error instanceof Error ? error.message : 'Telegram disconnect failed.';
+                    console.error(`Could not disconnect ${integration.name}:`, error);
+                    const message = error instanceof Error ? error.message : 'Disconnect failed.';
                     showToast(message);
+                    setDisconnectingId(null);
                     return;
                 }
-            } else if (channelType) {
-                supabase.auth.getSession().then(({ data: { session } }) => {
-                    if (!session?.access_token) return;
-                    fetch(`/api/channels/config/${channelType}`, {
-                        method: 'DELETE',
-                        headers: {
-                            Authorization: `Bearer ${session.access_token}`,
-                            ...(workspaceId ? { 'x-workspace-id': workspaceId } : {}),
-                        },
-                    }).catch((err) => console.warn('Failed to remove backend channel config:', err));
-                });
             }
             
-            setConfig(prev => ({ 
-                ...prev, 
-                activeIntegrations: newIntegrations,
-                integrationConfig: newConfig
-            }));
-            showToast(`${integration.name} Disconnected.`);
+            setConfig(prev => {
+                const nextIntegrationConfig = { ...prev.integrationConfig };
+                delete nextIntegrationConfig[integration.id];
+                return {
+                    ...prev,
+                    activeIntegrations: prev.activeIntegrations.filter(id => id !== integration.id),
+                    integrationConfig: nextIntegrationConfig,
+                };
+            });
+            showToast(`${integration.name} disconnected from the workspace. Save to update this agent.`);
+            setDisconnectingId(null);
         } else {
             // Open setup modal, preload existing values if any
+            if (integration.id === 'google-sheets' || integration.id === 'google-calendar') {
+                await handleGoogleOAuthConnect(integration.id);
+                return;
+            }
             setFormValues(config.integrationConfig[integration.id] || {});
             setSelectedIntegration(integration);
         }
@@ -335,7 +401,7 @@ const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast, worksp
             }
 
             const wsId = workspaceId || null;
-            const bootstrapResponse = await fetch('/api/channels/oauth/meta/start', {
+            const bootstrapResponse = await fetch(apiUrl('/api/channels/oauth/meta/start'), {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -374,6 +440,64 @@ const IntegrationsPanel: React.FC<IntegrationsPanelProps> = ({ showToast, worksp
         }
     };
 
+    const handleGoogleOAuthConnect = async (provider: 'google-sheets' | 'google-calendar') => {
+        try {
+            setIsOAuthConnecting(true);
+            metaOAuthOrigin.current = null;
+            metaOAuthPopup.current = null;
+            const width = 520;
+            const height = 720;
+            const left = Math.max(0, Math.round((window.screen.width - width) / 2));
+            const top = Math.max(0, Math.round((window.screen.height - height) / 2));
+            const popup = window.open(
+                '',
+                'google_oauth_connect',
+                `popup=yes,width=${width},height=${height},left=${left},top=${top}`
+            );
+            if (!popup) throw new Error('The Google sign-in window was blocked by the browser.');
+            metaOAuthPopup.current = popup;
+
+            const { data: { session } } = await supabase.auth.getSession();
+            const token = session?.access_token;
+            if (!token) {
+                popup.close();
+                showToast('Please sign in again to connect Google.');
+                setIsOAuthConnecting(false);
+                return;
+            }
+
+            const wsId = workspaceId || null;
+            const bootstrapResponse = await fetch(apiUrl('/api/channels/oauth/google/start'), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                    ...(wsId ? { 'x-workspace-id': wsId } : {}),
+                },
+                body: JSON.stringify({ provider, ...(wsId ? { workspace_id: wsId } : {}) }),
+            });
+
+            const bootstrapPayload = await bootstrapResponse.json().catch(() => ({}));
+            if (!bootstrapResponse.ok || !bootstrapPayload.auth_url || !bootstrapPayload.callback_origin) {
+                throw new Error(bootstrapPayload.error || 'Google sign-in could not start.');
+            }
+
+            const popupUrl = String(bootstrapPayload.auth_url);
+            const callbackOrigin = new URL(String(bootstrapPayload.callback_origin)).origin;
+            popup.location.href = popupUrl;
+            metaOAuthOrigin.current = callbackOrigin;
+            metaOAuthPopup.current = popup;
+        } catch (err) {
+            console.error('Failed to start Google OAuth', err);
+            metaOAuthPopup.current?.close();
+            metaOAuthOrigin.current = null;
+            metaOAuthPopup.current = null;
+            setIsOAuthConnecting(false);
+            const message = err instanceof Error ? err.message : 'Could not start Google sign-in.';
+            showToast(message);
+        }
+    };
+
 const handleConfirmConnection = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!selectedIntegration) return;
@@ -392,7 +516,7 @@ const handleConfirmConnection = async (e: React.FormEvent) => {
                     const value = formValues[field.key];
                     return typeof value === 'string' && value.trim() ? [[field.key, value]] : [];
                 }));
-                const resp = await fetch('/api/channels/config', {
+                const resp = await fetch(apiUrl('/api/channels/config'), {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -477,6 +601,10 @@ const handleConfirmConnection = async (e: React.FormEvent) => {
                                                 <button
                                                     type="button"
                                                     onClick={() => {
+                                                        if (integration.id === 'google-sheets' || integration.id === 'google-calendar') {
+                                                            void handleGoogleOAuthConnect(integration.id);
+                                                            return;
+                                                        }
                                                         setFormValues(config.integrationConfig[integration.id] || {});
                                                         setSelectedIntegration(integration);
                                                     }}
@@ -487,9 +615,10 @@ const handleConfirmConnection = async (e: React.FormEvent) => {
                                             )}
                                             <button 
                                                 onClick={() => handleIntegrationClick(integration)}
+                                                disabled={disconnectingId !== null}
                                                 className={`w-full py-2.5 rounded-xl text-sm font-bold tracking-wide transition-colors ${isConnected ? 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:text-red-500' : 'bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-500/20'}`}
                                             >
-                                                {isConnected ? 'Disconnect' : 'Connect'}
+                                                {isConnected ? 'Disconnect' : (integration.id === 'google-sheets' || integration.id === 'google-calendar') ? (isOAuthConnecting ? 'Opening Google...' : 'Connect with Google') : 'Connect'}
                                             </button>
                                         </div>
                                     )
@@ -534,6 +663,21 @@ const handleConfirmConnection = async (e: React.FormEvent) => {
                                 </ol>
                             </div>
 
+                            {(selectedIntegration.id === 'google-sheets' || selectedIntegration.id === 'google-calendar') && (
+                                <div className="mb-8 rounded-2xl border border-emerald-200/70 dark:border-emerald-500/20 bg-emerald-50/70 dark:bg-emerald-900/10 p-4">
+                                    <p className="text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-3">Google account</p>
+                                    <p className="text-sm text-emerald-900/90 dark:text-emerald-100/90 mb-4">Sign in with the Google account that should receive bookings. This is not a webhook.</p>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleGoogleOAuthConnect(selectedIntegration.id as 'google-sheets' | 'google-calendar')}
+                                        disabled={isOAuthConnecting}
+                                        className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-black uppercase tracking-wider hover:bg-emerald-700 disabled:opacity-60"
+                                    >
+                                        {isOAuthConnecting ? 'Opening Google...' : 'Connect with Google'}
+                                    </button>
+                                </div>
+                            )}
+
                             {(selectedIntegration.id === 'facebook' || selectedIntegration.id === 'instagram') && (
                                 <div className="mb-8 rounded-2xl border border-blue-200/70 dark:border-blue-500/20 bg-blue-50/70 dark:bg-blue-900/10 p-4">
                                     <p className="text-[11px] font-black uppercase tracking-wider text-blue-700 dark:text-blue-300 mb-3">Quick Connect</p>
@@ -549,6 +693,7 @@ const handleConfirmConnection = async (e: React.FormEvent) => {
                                 </div>
                             )}
 
+                            {selectedIntegration.fields.length > 0 && (
                             <form id="integration-form" onSubmit={handleConfirmConnection} className="space-y-5">
                                 <h4 className="text-xs font-black text-primary-600 dark:text-primary-400 uppercase tracking-widest mb-2 flex items-center gap-2">
                                     <span className="w-1.5 h-1.5 rounded-full bg-primary-500"></span> Configuration
@@ -567,6 +712,7 @@ const handleConfirmConnection = async (e: React.FormEvent) => {
                                     </div>
                                 ))}
                             </form>
+                            )}
                         </div>
 
                         <div className="p-6 border-t border-gray-100 dark:border-white/5 bg-gray-50/50 dark:bg-white/[0.02] flex justify-end gap-3">
@@ -576,7 +722,7 @@ const handleConfirmConnection = async (e: React.FormEvent) => {
                             >
                                 Cancel
                             </button>
-                            <button 
+                            {selectedIntegration.fields.length > 0 && <button 
                                 type="submit" 
                                 form="integration-form"
                                 disabled={isSaving}
@@ -587,7 +733,7 @@ const handleConfirmConnection = async (e: React.FormEvent) => {
                                 ) : (
                                     <>🔒 Save &amp; Connect</>
                                 )}
-                            </button>
+                            </button>}
                         </div>
                     </div>
                 </div>

@@ -10,7 +10,6 @@ import BuilderPanel, { buildFlowFromAgentConfig } from '../BuilderPanel';
 import TrainPanel from '../agent-builder/TrainPanel';
 import IntegrationsPanel from '../agent-builder/IntegrationsPanel';
 import PublishPanel from '../agent-builder/PublishPanel';
-import WorkflowMonitorPanel from '../agent-builder/WorkflowMonitorPanel';
 import { WhatsAppIcon } from '../icons/WhatsAppIcon';
 import { FacebookIcon } from '../icons/FacebookIcon';
 import { InstagramIcon } from '../icons/InstagramIcon';
@@ -20,13 +19,15 @@ import MobileDrawerHeader from './common/MobileDrawerHeader';
 import VisualFlowBuilder from '../VisualFlowBuilder';
 import VoiceChannelCard from '../agents/VoiceChannelCard';
 import DeployPanel from '../agents/DeployPanel';
+import { availableDays } from '../../server/services/widgetSchedule';
 
 interface AgentBuilderScreenProps {
     agent: Agent & { workspaceId?: string; workspace_id?: string };
     workspaceName: string;
     onBack: () => void;
     showToast: (message: string) => void;
-    onUpdateAgent: () => void;
+    onUpdateAgent: (savedConfig: ChatbotConfig) => void;
+    onAgentStatusChange: (status: Agent['status']) => void;
     initialChannel?: AgentChannel | undefined;
 }
 
@@ -56,10 +57,11 @@ const createEmptyPreviewSession = (): BuilderPreviewSession => ({
 
 
 const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: 'mobile' | 'desktop' | 'tablet', setPreviewDevice: (d: 'mobile' | 'desktop' | 'tablet') => void }> = ({ 
-    agent, workspaceName, onBack, showToast, onUpdateAgent, initialChannel, previewDevice, setPreviewDevice 
+    agent, workspaceName, onBack, showToast, onUpdateAgent, onAgentStatusChange, initialChannel, previewDevice, setPreviewDevice
 }) => {
     const { config, setConfig, isDirty, resetDirty } = useConfig();
-    const [activeTab, setActiveTab] = useState<'build' | 'train' | 'integrations' | 'publish' | 'monitor' | 'tools'>('build');
+    const [isChangingStatus, setIsChangingStatus] = useState(false);
+    const [activeTab, setActiveTab] = useState<'build' | 'train' | 'integrations' | 'publish' | 'tools'>('build');
     const [isVoiceCallMinimized, setIsVoiceCallMinimized] = useState(false);
     const [selectedChannel, setSelectedChannel] = useState<AgentChannel>(() => (initialChannel as AgentChannel) || 'web');
     const [lastNonFlowChannel, setLastNonFlowChannel] = useState<AgentChannel>('web');
@@ -67,9 +69,8 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
 
     const [customChannels, setCustomChannels] = useState<AgentChannel[]>(() => {
         const saved = config.integrationConfig?.builderCustomChannels;
-        // Always include all default channels if missing
         if (Array.isArray(saved)) {
-            return Array.from(new Set([...defaultOptionalChannels, ...saved]));
+            return Array.from(new Set(saved as AgentChannel[]));
         }
         return defaultOptionalChannels;
     });
@@ -251,63 +252,53 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
         localStorage.setItem('channelSidebarCollapsed', String(newState));
     };
 
-    const persistCustomChannels = async (nextCustomChannels: AgentChannel[]) => {
-        const nextConfig = {
-            ...config,
-            integrationConfig: {
-                ...(config.integrationConfig || {}),
-                builderCustomChannels: nextCustomChannels,
-            },
-        };
-
+    const updateCustomChannels = (nextCustomChannels: AgentChannel[]) => {
         setCustomChannels(nextCustomChannels);
-        setConfig(nextConfig);
-
-        try {
-            await supabase
-                .from('agents')
-                .update({ config: nextConfig })
-                .eq('id', agent.id);
-        } catch (e) {
-            console.error('Failed to persist custom channels:', e);
-        }
+        setConfig(prev => ({
+            ...prev,
+            integrationConfig: { ...prev.integrationConfig, builderCustomChannels: nextCustomChannels },
+        }));
     };
 
-    const handleSelectCustomChannel = async (channel: AgentChannel, label: string) => {
+    const handleSelectCustomChannel = (channel: AgentChannel, label: string) => {
         const isAdded = customChannels.includes(channel);
 
         if (isAdded) {
             const nextCustomChannels = customChannels.filter(ch => ch !== channel);
-            await persistCustomChannels(nextCustomChannels);
+            updateCustomChannels(nextCustomChannels);
             if (selectedChannel === channel) {
                 setSelectedChannel('chat');
             }
-            showToast(`${label} capsule removed.`);
+            showToast(`${label} capsule removed. Save to apply.`);
             return;
         }
 
         const nextCustomChannels = [...customChannels, channel];
-        await persistCustomChannels(nextCustomChannels);
+        updateCustomChannels(nextCustomChannels);
         setSelectedChannel(channel);
 
-        showToast(`${label} capsule added.`);
+        showToast(`${label} capsule added. Save to apply.`);
     };
 
     const handleSave = async (configToSave = config): Promise<boolean> => {
         setIsSubmitting(true);
         try {
-            const { error } = await supabase
+            if (configToSave.bookingSchedule) availableDays(configToSave.bookingSchedule, []);
+            const { data, error } = await supabase
                 .from('agents')
                 .update({ 
                     config: configToSave,
                     name: configToSave.assistantName
                 })
-                .eq('id', agent.id);
+                .eq('id', agent.id)
+                .select('id')
+                .maybeSingle();
 
             if (error) throw error;
+            if (!data) throw new Error('Agent was not saved. Check your workspace access and try again.');
             
-            resetDirty();
-            onUpdateAgent(); 
+            resetDirty(configToSave);
+            onUpdateAgent(configToSave);
             showToast("Success: Agent synced to cloud.");
             return true;
         } catch (e: any) {
@@ -316,6 +307,37 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
             return false;
         } finally {
             setIsSubmitting(false);
+        }
+    };
+
+    const handleStatusChange = async (nextStatus: Agent['status']) => {
+        if (nextStatus === 'Live' && isDirty && !(await handleSave())) return;
+
+        setIsChangingStatus(true);
+        try {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) throw new Error('Your session expired. Please sign in again.');
+
+            const workspaceId = agent.workspaceId || agent.workspace_id;
+            const response = await fetch(`/api/agents/${agent.id}`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${session.access_token}`,
+                    ...(workspaceId ? { 'x-workspace-id': workspaceId } : {}),
+                },
+                body: JSON.stringify({ status: nextStatus }),
+            });
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(payload?.error || 'Failed to update agent status');
+
+            onAgentStatusChange(nextStatus);
+            showToast(nextStatus === 'Live' ? 'Agent is live.' : 'Agent is offline and back in Draft.');
+        } catch (e: any) {
+            console.error('Status change error:', e);
+            showToast(`Error: ${e.message || 'Failed to update agent status'}`);
+        } finally {
+            setIsChangingStatus(false);
         }
     };
 
@@ -337,7 +359,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
         const isLeftSwipe = distance > minSwipeDistance;
         const isRightSwipe = distance < -minSwipeDistance;
         
-        const tabs: ('build' | 'train' | 'integrations' | 'tools' | 'publish' | 'monitor')[] = ['build', 'train', 'integrations', 'tools', 'publish', 'monitor'];
+        const tabs: ('build' | 'train' | 'integrations' | 'tools' | 'publish')[] = ['build', 'train', 'integrations', 'tools', 'publish'];
         const currentIndex = tabs.indexOf(activeTab);
         
         if (isLeftSwipe && currentIndex < tabs.length - 1) {
@@ -353,20 +375,16 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
             case 'tools': return <ToolsMcpTab />;
             case 'train': return <TrainPanel onSave={handleSave} />;
             case 'integrations': return <IntegrationsPanel showToast={showToast} workspaceId={agent.workspaceId || agent.workspace_id} />;
-            case 'publish': return <DeployPanel agentId={agent.id} channel={selectedChannel === 'chat' ? 'web' : selectedChannel} workspaceId={agent.workspaceId || agent.workspace_id} showToast={showToast} />;
-            case 'monitor': return <WorkflowMonitorPanel agentId={agent.id} workspaceId={agent.workspaceId || agent.workspace_id || ''} />;
+            case 'publish': return <DeployPanel agentId={agent.id} channel={selectedChannel === 'chat' ? 'web' : selectedChannel} workspaceId={agent.workspaceId || agent.workspace_id} status={agent.status} isChangingStatus={isChangingStatus} onStatusChange={handleStatusChange} showToast={showToast} />;
             case 'build':
             default:
                 const isLivePreview = previewMode === 'live';
                 const hasWebsiteUrl = !!config.websiteUrl;
-                const isWebChatPreview = selectedChannel === 'web' || selectedChannel === 'chat';
-                const shouldBottomAnchorPreview = isLivePreview || previewDevice === 'tablet' || isVoiceCallMinimized || isWebChatPreview;
-
                 // Voice channel editor
                 if (selectedChannel === 'voice') {
                     return (
                         <div className="w-full h-full p-6">
-                            <VoiceChannelCard onSave={handleSave} />
+                            <VoiceChannelCard />
                         </div>
                     );
                 }
@@ -384,8 +402,9 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                             onNodesChange={(nodes) => setConfig(prev => ({ ...prev, flowNodes: nodes }))}
                             onEdgesChange={(edges) => setConfig(prev => ({ ...prev, flowEdges: edges }))}
                             onSave={(nodes, edges) => {
-                                setConfig(prev => ({ ...prev, flowNodes: nodes, flowEdges: edges }));
-                                handleSave();
+                                const nextConfig = { ...config, flowNodes: nodes, flowEdges: edges };
+                                setConfig(nextConfig);
+                                void handleSave(nextConfig);
                             }}
                             onClose={() => setSelectedChannel(lastNonFlowChannel || 'web')}
                         />
@@ -404,9 +423,12 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                                 />
                             </div>
                         )}
+                        {isLivePreview && !hasWebsiteUrl && (
+                            <div className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-br from-sky-50 via-blue-50 to-indigo-100 dark:from-slate-950 dark:via-blue-950 dark:to-indigo-950" />
+                        )}
 
-                        <div className="hidden lg:flex fixed left-4 top-20 z-40">
-                            <div id="agent-builder-channel-sidebar" className={`max-h-[calc(100dvh-6rem)] overflow-y-auto custom-scrollbar pr-2 bg-white/90 dark:bg-[#0D1117]/80 backdrop-blur-xl border border-gray-200/70 dark:border-white/10 rounded-2xl p-3 shadow-[0_12px_40px_rgba(15,23,42,0.16)] transition-all duration-300 ${isChannelSidebarCollapsed ? 'w-14' : 'w-44'}`}>
+                        <div className="hidden lg:flex shrink-0 self-stretch p-3 z-30">
+                            <div id="agent-builder-channel-sidebar" className={`max-h-full overflow-y-auto custom-scrollbar bg-white/90 dark:bg-[#0D1117]/80 backdrop-blur-xl border border-gray-200/70 dark:border-white/10 rounded-2xl p-3 shadow-[0_12px_40px_rgba(15,23,42,0.16)] motion-safe:transition-[width] motion-safe:duration-200 ${isChannelSidebarCollapsed ? 'w-[72px]' : 'w-48'}`}>
                                 <div className="flex flex-col items-center gap-3">
                                     <div className="w-full flex justify-end">
                                         <button
@@ -437,7 +459,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                                                         ) : (
                                                             <Icon className="w-4 h-4 shrink-0" />
                                                         )}
-                                                        {!isChannelSidebarCollapsed && <span className="whitespace-nowrap text-sm">{label}</span>}
+                                                        {!isChannelSidebarCollapsed && <span className="whitespace-nowrap text-xs">{label}</span>}
                                                     </button>
                                                     {isChannelSidebarCollapsed && (
                                                         <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 whitespace-nowrap rounded-lg bg-gray-900 text-white text-[10px] font-bold px-2 py-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200 shadow-lg z-50">
@@ -458,7 +480,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                                                         title={channel === 'integrations' ? 'Open Integrations Tab' : `${label} Preview`}
                                                     >
                                                         <Icon className="w-4 h-4 shrink-0" />
-                                                        {!isChannelSidebarCollapsed && <span className="whitespace-nowrap text-sm">{label}</span>}
+                                                        {!isChannelSidebarCollapsed && <span className="whitespace-nowrap text-xs">{label}</span>}
                                                     </button>
                                                     {isChannelSidebarCollapsed && (
                                                         <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 whitespace-nowrap rounded-lg bg-gray-900 text-white text-[10px] font-bold px-2 py-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200 shadow-lg z-50">
@@ -477,7 +499,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                                                     title="Add More Channels"
                                                 >
                                                     <Plus className="w-4 h-4 shrink-0" />
-                                                    <span className="whitespace-nowrap text-sm">Add Channel</span>
+                                                    <span className="whitespace-nowrap text-xs">Add Channel</span>
                                                 </button>
                                             </div>
                                         )}
@@ -486,28 +508,36 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                             </div>
                         </div>
 
-                        <div className={`flex-1 h-full relative z-10 flex flex-col transition-all duration-700 ease-in-out overflow-hidden ${isChannelSidebarCollapsed ? 'lg:pl-16' : 'lg:pl-36'} ${isSidebarOpen ? 'lg:pr-[340px]' : 'pr-0'}`}>
+                        <div className={`flex-1 min-w-0 h-full relative z-10 flex flex-col overflow-hidden ${isSidebarOpen ? 'lg:pr-[340px]' : ''}`}>
+                            <div role="status" className="relative z-30 mx-3 mt-3 shrink-0 rounded-xl border border-blue-200 bg-white/95 px-3 py-2 text-xs text-blue-900 shadow-sm dark:border-blue-800 dark:bg-slate-900/95 dark:text-blue-100">
+                                Test preview: conversations and bookings are not saved. AI text uses saved agent settings. AI and voice may incur usage.
+                            </div>
+                            {isLivePreview && !hasWebsiteUrl && (
+                                <div className="relative z-30 mx-3 mt-3 flex shrink-0 items-start gap-3 rounded-xl border border-blue-200 bg-white/95 p-3 text-left shadow-sm dark:border-blue-800 dark:bg-slate-900/95">
+                                    <Globe className="mt-0.5 h-5 w-5 shrink-0 text-primary-500" aria-hidden="true" />
+                                    <div>
+                                        <p className="text-sm font-bold text-slate-800 dark:text-white">Website URL not set</p>
+                                        <p className="text-xs text-slate-600 dark:text-slate-300">Add your website URL under Appearance Settings → Environment Preview to see it behind your agent.</p>
+                                    </div>
+                                </div>
+                            )}
+                            <div className="relative hidden min-h-0 flex-1 overflow-hidden lg:block">
                             <div 
-                                className={`pointer-events-auto transition-all duration-500 ease-in-out fixed z-20 hidden lg:block ${shouldBottomAnchorPreview ? 'bottom-10 top-auto translate-y-0' : 'top-1/2 -translate-y-1/2'}`}
+                                className={`pointer-events-auto absolute z-20 motion-safe:transition-[left,right] motion-safe:duration-200 ${isVoiceCallMinimized ? 'inset-0' : 'top-4 bottom-4 overflow-hidden'}`}
                                 style={(() => {
                                     const position = config.launcherPosition || 'Right';
-                                    console.log('[AgentBuilder] Launcher Position:', position, 'Agent:', agent.name, 'Sidebar:', isSidebarOpen, 'ChannelCollapsed:', isChannelSidebarCollapsed);
-                                    
-                                    const leftSidebarWidth = isChannelSidebarCollapsed ? '64px' : '144px'; // 64px = w-16, 144px = w-36
-                                    
+                                    if (isVoiceCallMinimized) return undefined;
+                                    const cardWidth = 'min(420px, calc(100% - 2rem))';
                                     if (position === 'Left') {
-                                        return { left: `calc(${leftSidebarWidth} + 2.5rem)`, right: 'auto' };
-                                    } else {
-                                        return isSidebarOpen 
-                                            ? { right: 'calc(340px + 2.5rem)', left: 'auto' }
-                                            : { right: '2.5rem', left: 'auto' };
+                                        return { left: '1rem', right: 'auto', width: cardWidth, maxWidth: cardWidth };
                                     }
+                                    return { right: '1rem', left: 'auto', width: cardWidth, maxWidth: cardWidth };
                                 })()}
                             >
                                 <ChatbotPreview
                                     key={`builder-preview-${agent.id}`}
-                                    isMinimized={previewDevice === 'tablet' ? true : isVoiceCallMinimized}
-                                    onMinimize={(v: boolean) => { if (previewDevice !== 'tablet') setIsVoiceCallMinimized(v); }}
+                                    isMinimized={isVoiceCallMinimized}
+                                    onMinimize={setIsVoiceCallMinimized}
                                     channel={selectedChannel}
                                     viewMode={previewDevice === 'tablet' ? 'mobile' : previewDevice}
                                     agentId={agent.id}
@@ -517,13 +547,14 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                                     setPreviewSession={setCurrentPreviewSession}
                                 />
                             </div>
+                            </div>
 
                             <div className="lg:hidden flex-1 overflow-y-auto px-3 py-3 pb-4">
                                 <div className="mx-auto w-full max-w-[430px] overflow-hidden rounded-[28px] border border-gray-200 bg-white shadow-[0_18px_60px_rgba(15,23,42,0.18)] dark:border-white/10 dark:bg-[#0B0C10]">
                                     <ChatbotPreview
                                         key={`mobile-builder-preview-${agent.id}`}
-                                        isMinimized={false}
-                                        onMinimize={() => undefined}
+                                        isMinimized={isVoiceCallMinimized}
+                                        onMinimize={setIsVoiceCallMinimized}
                                         channel={selectedChannel}
                                         viewMode="mobile"
                                         agentId={agent.id}
@@ -547,7 +578,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
 
                         <aside 
                             id="agent-builder-appearance-settings"
-                            className={`fixed left-0 right-0 bottom-0 top-auto h-[min(72vh,720px)] rounded-t-[28px] border-t border-gray-200 dark:border-white/10 bg-white dark:bg-[#0F1115] flex flex-col shadow-2xl z-[150] transition-transform duration-500 cubic-bezier(0.34, 1.56, 0.64, 1) ${isSidebarOpen ? 'translate-y-0 lg:translate-y-0 lg:translate-x-0' : 'translate-y-full lg:translate-y-0 lg:translate-x-full'} lg:top-14 lg:bottom-0 lg:left-auto lg:right-0 lg:h-auto lg:w-[340px] lg:rounded-none lg:border-t-0 lg:border-l lg:border-gray-200 lg:dark:border-white/5`}
+                            className={`fixed left-0 right-0 bottom-0 top-auto h-[min(72vh,720px)] rounded-t-[28px] border-t border-gray-200 dark:border-white/10 bg-white dark:bg-[#0F1115] flex flex-col shadow-2xl z-[150] motion-safe:transition-transform motion-safe:duration-200 ${isSidebarOpen ? 'translate-y-0 lg:translate-y-0 lg:translate-x-0' : 'translate-y-full lg:translate-y-0 lg:translate-x-full'} lg:top-16 lg:bottom-0 lg:left-auto lg:right-0 lg:h-auto lg:w-[340px] lg:rounded-none lg:border-t-0 lg:border-l lg:border-gray-200 lg:dark:border-white/5`}
                         >
                             <MobileDrawerHeader title="Appearance Settings" onClose={() => setIsSidebarOpen(false)} />
                             <button 
@@ -577,50 +608,41 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
     return (
         <div className="h-full w-full flex flex-col bg-white dark:bg-[#020617] animate-in fade-in duration-500 overflow-hidden" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
             {/* Sticky Header for Mobile Context */}
-            <header className="h-14 sm:h-16 px-3 sm:px-6 border-b border-gray-200 dark:border-white/5 bg-white/95 dark:bg-[#020617]/95 backdrop-blur-xl flex items-center justify-between shrink-0 z-[160] sticky top-0">
-                <div className="flex items-center gap-2 sm:gap-4">
-                    <button onClick={onBack} className="min-w-[44px] min-h-[44px] p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 text-gray-500 transition-all active:scale-90">
+            <header className="min-h-14 sm:min-h-16 px-3 sm:px-6 border-b border-gray-200 dark:border-white/5 bg-white/95 dark:bg-[#020617]/95 backdrop-blur-xl flex items-center justify-between gap-2 shrink-0 z-[160] sticky top-0">
+                <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+                    <button onClick={onBack} aria-label="Back to agents" className="min-w-[44px] min-h-[44px] p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 text-gray-500 transition-all active:scale-90">
                         <ArrowLeft className="w-4 h-4" />
                     </button>
                     <div className="min-w-0">
                         <h1 className="text-xs sm:text-sm font-black text-gray-900 dark:text-white uppercase tracking-tight flex items-center gap-2 leading-none">
-                            <span className="truncate max-w-[120px] sm:max-w-none">{agent.name}</span>
+                            <span className="truncate max-w-[120px] sm:max-w-[180px]">{agent.name}</span>
                             <span className="text-[7px] sm:text-[8px] font-black text-primary-600 dark:text-primary-400 uppercase tracking-widest px-1.5 sm:px-2 py-0.5 bg-primary-50 dark:bg-primary-500/10 border border-primary-100 dark:border-primary-500/20 rounded-full shrink-0">BUILDER</span>
                         </h1>
                     </div>
                 </div>
 
                 {/* Desktop Tab Navigation */}
-                <nav className="hidden sm:flex bg-gray-100 dark:bg-white/5 p-1 rounded-xl border border-gray-200 dark:border-white/5 shrink-0">
-                    {(['build', 'train', 'integrations', 'tools', 'publish', 'monitor'] as const).map(tab => (
-                        <button key={tab} onClick={() => setActiveTab(tab)} className={`px-5 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all ${activeTab === tab ? 'bg-white dark:bg-primary-600 text-primary-600 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}>
+                <nav aria-label="Agent builder tabs" className="hidden lg:flex min-w-0 overflow-x-auto bg-gray-100 dark:bg-white/5 p-1 rounded-xl border border-gray-200 dark:border-white/5 shrink">
+                    {(['build', 'train', 'integrations', 'tools', 'publish'] as const).map(tab => (
+                        <button key={tab} onClick={() => setActiveTab(tab)} aria-current={activeTab === tab ? 'page' : undefined} className={`shrink-0 px-3 xl:px-5 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all ${activeTab === tab ? 'bg-white dark:bg-primary-600 text-primary-600 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}>
                             {tab}
                         </button>
                     ))}
                 </nav>
 
-                {/* Mobile Tab Navigation - Horizontal Scrollable */}
-                <nav className="flex sm:hidden overflow-x-auto scrollbar-none gap-2 shrink-0 -mx-3 px-3">
-                    {(['build', 'train', 'integrations', 'tools', 'publish', 'monitor'] as const).map((tab, idx) => (
-                        <button key={tab} onClick={() => setActiveTab(tab)} className={`flex-shrink-0 px-4 py-1.5 rounded-lg text-[8px] font-black uppercase tracking-widest transition-all ${activeTab === tab ? 'bg-primary-600 text-white shadow-sm' : 'bg-gray-100 dark:bg-white/5 text-gray-500'}`}>
-                            {tab}
-                        </button>
-                    ))}
-                </nav>
-
-                <div className="hidden sm:flex items-center gap-4 shrink-0">
+                <div className="flex items-center gap-2 sm:gap-4 shrink-0">
                     {activeTab === 'build' && (
-                        <div className="flex bg-gray-100 dark:bg-white/5 p-1 rounded-lg border border-gray-200 dark:border-white/5">
-                            <button onClick={() => setPreviewDevice('mobile')} className={`p-1.5 rounded-md transition-all ${previewDevice === 'mobile' ? 'bg-white dark:bg-gray-700 text-primary-600 dark:text-white shadow-sm' : 'text-gray-400'}`} title="Mobile Preview">
+                        <div className="hidden sm:flex bg-gray-100 dark:bg-white/5 p-1 rounded-lg border border-gray-200 dark:border-white/5">
+                            <button onClick={() => { setPreviewDevice('mobile'); setIsVoiceCallMinimized(false); }} className={`hidden lg:block p-1.5 rounded-md transition-all ${previewDevice === 'mobile' ? 'bg-white dark:bg-gray-700 text-primary-600 dark:text-white shadow-sm' : 'text-gray-400'}`} title="Mobile Preview">
                                 <Smartphone className="w-4 h-4" />
                             </button>
-                            <button onClick={() => setPreviewDevice('tablet')} className={`p-1.5 rounded-md transition-all ${previewDevice === 'tablet' ? 'bg-white dark:bg-gray-700 text-primary-600 dark:text-white shadow-sm' : 'text-gray-400'}`} title="Tablet Preview (Standalone Launcher)">
+                            <button onClick={() => { setPreviewDevice('tablet'); setIsVoiceCallMinimized(false); }} className={`hidden lg:block p-1.5 rounded-md transition-all ${previewDevice === 'tablet' ? 'bg-white dark:bg-gray-700 text-primary-600 dark:text-white shadow-sm' : 'text-gray-400'}`} title="Tablet Preview">
                                 <Tablet className="w-4 h-4" />
                             </button>
-                            <button onClick={() => setPreviewDevice('desktop')} className={`p-1.5 rounded-md transition-all ${previewDevice === 'desktop' ? 'bg-white dark:bg-gray-700 text-primary-600 dark:text-white shadow-sm' : 'text-gray-400'}`} title="Desktop Preview">
+                            <button onClick={() => { setPreviewDevice('desktop'); setIsVoiceCallMinimized(false); }} className={`hidden lg:block p-1.5 rounded-md transition-all ${previewDevice === 'desktop' ? 'bg-white dark:bg-gray-700 text-primary-600 dark:text-white shadow-sm' : 'text-gray-400'}`} title="Desktop Preview">
                                 <Monitor className="w-4 h-4" />
                             </button>
-                            <div className="w-px h-4 bg-gray-300 dark:bg-white/10 mx-1 self-center"></div>
+                            <div className="hidden lg:block w-px h-4 bg-gray-300 dark:bg-white/10 mx-1 self-center"></div>
                             <button 
                                 onClick={() => setPreviewMode(previewMode === 'studio' ? 'live' : 'studio')} 
                                 className={`p-1.5 rounded-md transition-all flex items-center gap-2 ${previewMode === 'live' ? 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
@@ -635,15 +657,22 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                     <button 
                         onClick={() => void handleSave()} 
                         disabled={!isDirty || isSubmitting}
-                        className={`px-4 sm:px-6 py-2 sm:py-2.5 rounded-xl text-[9px] sm:text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 shadow-xl min-w-[44px] min-h-[44px] ${isDirty ? 'bg-primary-600 text-white hover:bg-primary-500 hover:scale-105 active:scale-95' : 'bg-gray-100 dark:bg-white/5 text-gray-400 cursor-not-allowed'}`}
+                        className={`px-4 py-2 rounded-xl text-sm font-semibold motion-safe:transition-colors duration-150 flex items-center gap-2 min-w-[44px] min-h-[44px] ${isDirty ? 'bg-primary-500 text-white hover:bg-primary-600' : 'bg-gray-100 dark:bg-white/5 text-gray-500 cursor-not-allowed'}`}
                     >
-                        {isSubmitting ? <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : <><span className="hidden sm:inline">Commit Changes</span><span className="sm:hidden">Save</span></>}
+                        {isSubmitting ? 'Saving…' : !isDirty ? 'Saved' : agent.status === 'Live' ? 'Save live changes' : 'Save draft'}
                     </button>
                 </div>
             </header>
+            <nav aria-label="Agent builder tabs" onTouchStart={e => e.stopPropagation()} onTouchMove={e => e.stopPropagation()} onTouchEnd={e => e.stopPropagation()} className="sticky top-0 z-[180] flex lg:hidden overflow-x-auto gap-2 px-3 py-2 shrink-0 border-b border-gray-200 bg-white/95 dark:border-white/5 dark:bg-[#020617]/95">
+                {(['build', 'train', 'integrations', 'tools', 'publish'] as const).map(tab => (
+                    <button key={tab} onClick={() => setActiveTab(tab)} aria-current={activeTab === tab ? 'page' : undefined} className={`flex-shrink-0 min-h-[44px] px-4 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${activeTab === tab ? 'bg-primary-600 text-white shadow-sm' : 'bg-gray-100 dark:bg-white/5 text-gray-500 dark:text-gray-300'}`}>
+                        {tab}
+                    </button>
+                ))}
+            </nav>
             {activeTab === 'build' && (
-                <div className="sm:hidden px-3 py-2 border-b border-gray-200 dark:border-white/5 bg-white/95 dark:bg-[#020617]/95 backdrop-blur-xl overflow-x-auto scrollbar-none">
-                    <div className="flex items-center gap-2">
+                <div onTouchStart={e => e.stopPropagation()} onTouchMove={e => e.stopPropagation()} onTouchEnd={e => e.stopPropagation()} className="lg:hidden px-3 py-2 border-b border-gray-200 dark:border-white/5 bg-white/95 dark:bg-[#020617]/95 backdrop-blur-xl overflow-x-auto scrollbar-none">
+                    <div className="flex w-max items-center gap-2">
                         {[baseAgentCapsule].map(({ channel, label, Icon, isAgent, activeClass, inactiveClass }) => {
                             return (
                                 <button

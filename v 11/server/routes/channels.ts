@@ -3,6 +3,13 @@ import crypto from 'crypto';
 import { ChannelKeyManager, type ChannelType, type ChannelCredentials } from '../services/channelKeyManager.js';
 import { MessagingAdapter, type MessagePayload } from '../adapters/messagingAdapter.js';
 import { deleteTelegramWebhook, setTelegramWebhook } from '../services/telegramBotApi.js';
+import {
+  createBookingsSpreadsheet,
+  exchangeGoogleCode,
+  googleAuthUrl,
+  googleOAuthSettings,
+  type GoogleConnectProvider,
+} from '../services/googleWorkspace.js';
 import { verifyAuth } from '../middleware/auth.js';
 import { getSupabase, supabase } from '../lib/supabase.js';
 
@@ -21,12 +28,43 @@ interface MetaOAuthState {
 const META_OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 const metaOAuthState = new Map<string, MetaOAuthState>();
 
+interface GoogleOAuthState {
+  userId: string;
+  workspaceId: string;
+  provider: GoogleConnectProvider;
+  frontendOrigin: string;
+  createdAt: number;
+}
+
+const googleOAuthState = new Map<string, GoogleOAuthState>();
+
 function cleanupMetaOAuthState() {
   const now = Date.now();
   for (const [key, value] of metaOAuthState.entries()) {
     if (now - value.createdAt > META_OAUTH_STATE_TTL_MS) {
       metaOAuthState.delete(key);
     }
+  }
+}
+
+function cleanupGoogleOAuthState() {
+  const now = Date.now();
+  for (const [key, value] of googleOAuthState.entries()) {
+    if (now - value.createdAt > META_OAUTH_STATE_TTL_MS) {
+      googleOAuthState.delete(key);
+    }
+  }
+}
+
+function trustedFrontendOrigin(req: Request): string | null {
+  const requestedOrigin = req.get('origin') || process.env.FRONTEND_URL;
+  if (!requestedOrigin) return null;
+  try {
+    const parsedOrigin = new URL(requestedOrigin);
+    if (parsedOrigin.protocol !== 'https:' && parsedOrigin.protocol !== 'http:') return null;
+    return parsedOrigin.origin;
+  } catch {
+    return null;
   }
 }
 
@@ -702,6 +740,172 @@ router.get('/oauth/meta/callback', async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Meta OAuth callback error:', error);
     return sendMetaOAuthResult(res, { success: false, error: 'Failed to complete Meta OAuth. Please try again.' }, 500, frontendOrigin);
+  }
+});
+
+function sendGoogleOAuthResult(
+  res: Response,
+  result: { success: boolean; integrationId?: string; email?: string; error?: string },
+  status = 200,
+  frontendOrigin?: string
+) {
+  const payload = JSON.stringify({ type: 'google_oauth_result', ...result }).replace(/</g, '\\u003c');
+  const targetOrigin = JSON.stringify(frontendOrigin || '');
+  const heading = result.success ? 'Google account connected' : 'Could not connect Google';
+
+  return res.status(status).send(`<!doctype html>
+<html>
+  <body style="font-family: Arial, sans-serif; padding: 24px;">
+    <h2>${heading}</h2>
+    <p>You can close this window.</p>
+    <script>
+      (function () {
+        var payload = ${payload};
+        var targetOrigin = ${targetOrigin};
+        if (window.opener && targetOrigin) {
+          window.opener.postMessage(payload, targetOrigin);
+        }
+        setTimeout(function () { window.close(); }, 200);
+      })();
+    </script>
+  </body>
+</html>`);
+}
+
+router.post('/oauth/google/start', verifyAuth, async (req: Request, res: Response) => {
+  try {
+    cleanupGoogleOAuthState();
+    const provider = req.body?.provider as GoogleConnectProvider;
+    if (provider !== 'google-sheets' && provider !== 'google-calendar') {
+      return res.status(400).json({ error: 'Choose Google Sheets or Google Calendar.' });
+    }
+    if (!googleOAuthSettings()) {
+      return res.status(503).json({
+        error: 'Google sign-in is not configured on the server yet. Add the Google OAuth client, then try again.',
+      });
+    }
+
+    const frontendOrigin = trustedFrontendOrigin(req);
+    if (!frontendOrigin) {
+      return res.status(500).json({ error: 'Missing a trusted site address for Google sign-in.' });
+    }
+
+    const sb = getSupabase();
+    const userId = req.user?.id;
+    if (!userId) return res.status(401).json({ error: 'Missing authenticated user' });
+
+    const requestedWorkspaceId = typeof req.body?.workspace_id === 'string' ? req.body.workspace_id : undefined;
+    let workspaceId = '';
+    if (requestedWorkspaceId) {
+      const { data: membership, error: memberErr } = await sb
+        .from('workspace_members')
+        .select('workspace_id')
+        .eq('user_id', userId)
+        .eq('workspace_id', requestedWorkspaceId)
+        .maybeSingle();
+      if (memberErr || !membership) return res.status(403).json({ error: 'No access to requested workspace' });
+      workspaceId = membership.workspace_id;
+    } else {
+      const { data: membership, error: memberErr } = await sb
+        .from('workspace_members')
+        .select('workspace_id')
+        .eq('user_id', userId)
+        .limit(1)
+        .maybeSingle();
+      if (memberErr || !membership) return res.status(403).json({ error: 'Workspace not found' });
+      workspaceId = membership.workspace_id;
+    }
+
+    const state = crypto.randomBytes(24).toString('hex');
+    googleOAuthState.set(state, {
+      userId,
+      workspaceId,
+      provider,
+      frontendOrigin,
+      createdAt: Date.now(),
+    });
+
+    const settings = googleOAuthSettings();
+    if (!settings) {
+      return res.status(503).json({
+        error: 'Google sign-in is not configured on the server yet. Add the Google OAuth client, then try again.',
+      });
+    }
+    return res.json({
+      auth_url: googleAuthUrl(provider, state),
+      callback_origin: new URL(settings.redirectUri).origin,
+    });
+  } catch (error) {
+    console.error('Google OAuth start error:', error instanceof Error ? error.message : 'unknown');
+    return res.status(500).json({ error: 'Could not start Google sign-in.' });
+  }
+});
+
+router.get('/oauth/google/callback', async (req: Request, res: Response) => {
+  let frontendOrigin: string | undefined;
+  try {
+    cleanupGoogleOAuthState();
+    const code = typeof req.query.code === 'string' ? req.query.code : '';
+    const state = typeof req.query.state === 'string' ? req.query.state : '';
+    const oauthError = typeof req.query.error === 'string' ? req.query.error : '';
+    const stateData = googleOAuthState.get(state);
+    frontendOrigin = stateData?.frontendOrigin;
+    if (stateData) googleOAuthState.delete(state);
+    if (!stateData || Date.now() - stateData.createdAt > META_OAUTH_STATE_TTL_MS) {
+      return sendGoogleOAuthResult(res, { success: false, error: 'This Google sign-in expired. Try again.' }, 400, frontendOrigin);
+    }
+    if (oauthError || !code) {
+      return sendGoogleOAuthResult(
+        res,
+        { success: false, integrationId: stateData.provider, error: 'Google sign-in was cancelled.' },
+        400,
+        frontendOrigin
+      );
+    }
+
+    const exchanged = await exchangeGoogleCode(code);
+    const credentials: {
+      refresh_token: string;
+      email: string;
+      spreadsheetId?: string;
+      spreadsheetUrl?: string;
+      calendarId?: string;
+    } = {
+      refresh_token: exchanged.refreshToken,
+      email: exchanged.email,
+    };
+    if (stateData.provider === 'google-sheets') {
+      const sheet = await createBookingsSpreadsheet(exchanged.refreshToken);
+      credentials.spreadsheetId = sheet.spreadsheetId;
+      credentials.spreadsheetUrl = sheet.spreadsheetUrl;
+    } else {
+      credentials.calendarId = 'primary';
+    }
+
+    const saveResult = await ChannelKeyManager.saveChannelConfig(
+      stateData.workspaceId,
+      stateData.provider === 'google-sheets' ? 'google_sheets' : 'google_calendar',
+      stateData.provider === 'google-sheets' ? 'Google Sheets' : 'Google Calendar',
+      credentials
+    );
+    if (!saveResult.success) {
+      return sendGoogleOAuthResult(
+        res,
+        { success: false, integrationId: stateData.provider, error: 'Could not store the Google connection securely.' },
+        500,
+        frontendOrigin
+      );
+    }
+
+    return sendGoogleOAuthResult(
+      res,
+      { success: true, integrationId: stateData.provider, email: exchanged.email },
+      200,
+      frontendOrigin
+    );
+  } catch (error) {
+    console.error('Google OAuth callback error:', error instanceof Error ? error.message : 'unknown');
+    return sendGoogleOAuthResult(res, { success: false, error: 'Google sign-in did not finish. Try again.' }, 500, frontendOrigin);
   }
 });
 

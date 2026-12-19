@@ -150,6 +150,17 @@ export interface RetellAICredentials {
   phone_number: string;
 }
 
+export interface GoogleWorkspaceCredentials {
+  refresh_token: string;
+  email?: string;
+  spreadsheetId?: string;
+  spreadsheetUrl?: string;
+  calendarId?: string;
+  webhookUrl?: string;
+  serviceAccountJson?: string;
+  sheetName?: string;
+}
+
 export type ChannelCredentials = 
   | WhatsAppBusinessAPICredentials
   | WhatsAppTwilioCredentials
@@ -159,7 +170,8 @@ export type ChannelCredentials =
   | InstagramMessagingCredentials
   | TwilioSMSCredentials
   | TwilioVoiceCredentials
-  | TelegramBotCredentials;
+  | TelegramBotCredentials
+  | GoogleWorkspaceCredentials;
 
 export type VoiceCredentials =
   | TwilioVoiceCredentials

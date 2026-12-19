@@ -12,13 +12,19 @@
  */
 
 import { Router, Request, Response } from 'express';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { getSupabase } from '../lib/supabase.js';
-import { UniversalLLMAdapter, chatWithRetry } from '../adapters/llmAdapter.js';
+import { UniversalLLMAdapter, chatWithRetry, isOverloadError } from '../adapters/llmAdapter.js';
+import { buildAgentSystemPrompt, buildKnowledgeQuery } from '../services/agentPrompt.js';
 import { fireAutomationEvent } from '../services/automationEngine.js';
 import { sendSlackNotification } from '../services/automationEngine.js';
 import { syncBookingToSheets } from '../services/sheetsSync.js';
+import { createCalendarEvent } from '../services/googleWorkspace.js';
 import { executeFlows } from '../services/flowExecutor.js';
+import { availableDays, type WidgetSchedule } from '../services/widgetSchedule.js';
+import { widgetInstructions } from '../services/agentPrompt.js';
+import { storefrontProducts } from '../services/productContext.js';
 
 const router = Router();
 
@@ -68,13 +74,13 @@ function normalizeTime(raw: string): string {
   return raw;
 }
 
-function normalizePhone(raw?: string): string {
+function normalizePhone(raw?: string | null): string {
   if (!raw) return '';
   const trimmed = raw.trim();
   if (!trimmed) return '';
   const digits = trimmed.replace(/\D/g, '');
   if (!digits) return '';
-  return trimmed.startsWith('+') ? `+${digits}` : digits;
+  return digits;
 }
 
 const optionalNullableString = (max: number) => z.preprocess(
@@ -117,12 +123,12 @@ async function resolvePublicAgent(
   agentId: string
 ): Promise<{ config: any; workspaceId: string } | null> {
   const supabase = getSupabase();
-  // Accept agents with Live/live/published status, OR fall back to any agent in the workspace
   const { data } = await supabase
     .from('agents')
     .select('id, workspace_id, config, status')
     .eq('id', agentId)
     .eq('workspace_id', workspaceId)
+    .in('status', ['Live', 'live'])
     .single();
   if (!data) return null;
   return { config: data.config || {}, workspaceId: data.workspace_id };
@@ -141,7 +147,9 @@ router.post('/chat', async (req: Request, res: Response) => {
     return res.status(404).json({ error: 'Agent not found' });
   }
 
-  const baseSystemPrompt = agentData.config?.systemPrompt || 'You are a helpful assistant.';
+  const baseSystemPrompt = buildAgentSystemPrompt(agentData.config, {
+    query: buildKnowledgeQuery(message, conversationHistory),
+  });
   const identityParts: string[] = [];
   if (typeof userData?.name === 'string' && userData.name.trim()) identityParts.push(`name="${userData.name.trim()}"`);
   if (typeof userData?.email === 'string' && userData.email.trim()) identityParts.push(`email="${userData.email.trim()}"`);
@@ -153,7 +161,7 @@ router.post('/chat', async (req: Request, res: Response) => {
   const toolInstruction = (tools && tools.length > 0)
     ? '\n\nTOOL CALLING RULES: You have access to functions. For booking, first collect name/date/time/location and get explicit user confirmation (e.g. "yes confirm" / "book it") before calling book_appointment. Do NOT claim booking success unless the tool result is SUCCESS.'
     : '';
-  const systemPrompt = baseSystemPrompt + identityInstruction + toolInstruction;
+  const systemPrompt = baseSystemPrompt + identityInstruction + widgetInstructions(tools, toolInstruction);
 
   try {
     const aiResponse = await chatWithRetry(
@@ -185,7 +193,52 @@ router.post('/chat', async (req: Request, res: Response) => {
     });
   } catch (err: any) {
     console.error('[PublicChat] /chat error:', err);
+    if (isOverloadError(err)) {
+      return res.status(503).json({
+        error: 'AI provider is over capacity. Please try again in a moment.',
+        code: 'AI_PROVIDER_BUSY',
+      });
+    }
     return res.status(500).json({ error: err.message || 'AI error' });
+  }
+});
+
+async function calendar(workspace: string, schedule: WidgetSchedule) {
+  const dates = Object.keys(availableDays(schedule, []));
+  const { data, error } = await getSupabase().from('calendar_events')
+    .select('event_date,event_time').eq('workspace_id', workspace)
+    .gte('event_date', dates[0]).lte('event_date', dates[dates.length - 1]).limit(1000);
+  if (error || !data || data.length >= 1000) throw new Error('Could not load complete calendar');
+  return availableDays(schedule, data);
+}
+
+router.post('/products', async (req: Request, res: Response) => {
+  const parsed = z.object({ workspace_id: z.string().uuid(), agent_id: z.string().uuid(), query: z.string().max(100) }).safeParse(req.body);
+  if (!parsed.success) return res.status(422).json({ error: 'Invalid catalog search.' });
+  const { workspace_id, agent_id, query } = parsed.data;
+  const agent = await resolvePublicAgent(workspace_id, agent_id);
+  if (!agent?.config.showProductCards) return res.status(404).json({ error: 'Catalog unavailable.' });
+  try {
+    const products = await storefrontProducts(workspace_id, query);
+    if (!products) return res.status(503).json({ error: 'No store connected.' });
+    return res.json({ products });
+  } catch (err) {
+    console.error('[PublicCatalog] Store lookup failed', err instanceof Error ? err.name : 'Unknown error');
+    return res.status(503).json({ error: 'Store unavailable. Please retry.' });
+  }
+});
+
+router.post('/availability', async (req: Request, res: Response) => {
+  const { workspace_id, agent_id } = req.body;
+  const agent = await resolvePublicAgent(workspace_id, agent_id);
+  if (!agent) return res.status(404).json({ error: 'Agent unavailable' });
+  const schedule = agent.config.bookingSchedule;
+  if (!schedule) return res.status(422).json({ error: 'Booking hours are not configured.' });
+  try {
+    return res.json({ dates: await calendar(workspace_id, schedule), timezone: schedule.timezone, minutes: schedule.minutes });
+  } catch (error) {
+    console.error('[Availability]', error);
+    return res.status(503).json({ error: 'Unable to check availability.' });
   }
 });
 
@@ -212,8 +265,14 @@ router.post('/book', async (req: Request, res: Response) => {
   }
 
   try {
+    const agent = agent_id ? await resolvePublicAgent(workspaceId, agent_id) : null;
+    if (agent_id && !agent) return res.status(404).json({ error: 'Agent unavailable' });
+    const schedule = agent?.config.bookingSchedule;
+    if (schedule && !(await calendar(workspaceId, schedule))[date]?.includes(time)) {
+      return res.status(409).json({ error: 'That time is unavailable. Choose another slot.' });
+    }
     // Conflict check
-    const { data: conflict } = await supabase
+    const { data: conflict, error: lookupError } = await supabase
       .from('calendar_events')
       .select('id')
       .eq('workspace_id', workspaceId)
@@ -221,6 +280,7 @@ router.post('/book', async (req: Request, res: Response) => {
       .eq('event_time', time)
       .maybeSingle();
 
+    if (lookupError) throw lookupError;
     if (conflict) {
       return res.status(409).json({
         error: 'Time slot already booked',
@@ -229,7 +289,7 @@ router.post('/book', async (req: Request, res: Response) => {
       });
     }
 
-    const appointmentId = `APT-${Math.floor(1000 + Math.random() * 9000)}`;
+    const appointmentId = `APT-${randomUUID().slice(0, 8).toUpperCase()}`;
 
     let resolvedConversationId = conversation_id || null;
     if (resolvedConversationId) {
@@ -320,6 +380,7 @@ router.post('/book', async (req: Request, res: Response) => {
       .single();
 
     if (calError) {
+      if (calError.code === '23505') return res.status(409).json({ error: 'Slot no longer available.' });
       console.error('[PublicBook] calendar_events insert error:', calError);
       return res.status(500).json({ error: 'Failed to create booking' });
     }
@@ -398,6 +459,7 @@ router.post('/book', async (req: Request, res: Response) => {
 
     // Fire automation, Slack, Sheets (fire-and-forget)
     fireAutomationEvent(workspaceId, 'booking_created', {
+      email: email || '', title, timezone: schedule?.timezone || '', direct_sheet_sync: true,
       contact_id: contactId || '',
       contact_name: customer_name,
       phone,
@@ -407,7 +469,7 @@ router.post('/book', async (req: Request, res: Response) => {
       location: location || '',
       appointment_id: appointmentId,
       calendar_event_id: calEvent.id,
-    }).catch(() => {});
+    }).catch(err => console.error('[PublicBook] automation failed', err.message));
 
     sendSlackNotification(
       workspaceId,
@@ -415,6 +477,7 @@ router.post('/book', async (req: Request, res: Response) => {
     ).catch(() => {});
 
     syncBookingToSheets(workspaceId, {
+      agent_id: agent_id || '', title, timezone: schedule?.timezone || '',
       appointment_id: appointmentId,
       contact_name:   customer_name,
       phone,
@@ -422,7 +485,19 @@ router.post('/book', async (req: Request, res: Response) => {
       time,
       location:   location || '',
       created_at: new Date().toISOString(),
-    }).catch(() => {});
+    }).catch(err => console.error('[PublicBook] sheet sync failed', err.message));
+
+    createCalendarEvent(workspaceId, {
+      title,
+      customer: customer_name,
+      phone,
+      email: email || '',
+      date,
+      time,
+      location: location || '',
+      appointmentId,
+      timezone: schedule?.timezone || '',
+    }).catch(err => console.error('[PublicBook] Google Calendar sync failed', err instanceof Error ? err.message : 'unknown'));
 
     executeFlows(workspaceId, 'booking_created', {
       contact_id:   contactId || '',
@@ -532,7 +607,10 @@ router.post('/voice-turn', async (req: Request, res: Response) => {
     return res.status(404).json({ error: 'Agent not found' });
   }
 
-  const systemPrompt = agentData.config?.systemPrompt || 'You are a helpful voice assistant.';
+  const systemPrompt = buildAgentSystemPrompt(agentData.config, {
+    fallbackPrompt: 'You are a helpful voice assistant.',
+    query: buildKnowledgeQuery(message, conversationHistory),
+  });
 
   try {
     const aiResponse = await chatWithRetry(
@@ -554,6 +632,202 @@ router.post('/voice-turn', async (req: Request, res: Response) => {
   } catch (err: any) {
     console.error('[PublicVoice] /voice-turn error:', err);
     return res.status(500).json({ error: err.message || 'Voice AI error' });
+  }
+});
+
+// ── PUBLIC CONVERSATION HISTORY (server-side writes avoid browser RLS) ─────
+router.post('/conversation/start', async (req: Request, res: Response) => {
+  const parsed = z.object({
+    workspace_id: z.string().min(1),
+    agent_id: z.string().optional().nullable(),
+    name: z.string().min(1).max(200).default('Guest'),
+    email: z.string().email().optional().nullable(),
+    phone: z.string().max(50).optional().nullable(),
+    address: z.string().max(500).optional().nullable(),
+  }).safeParse(req.body);
+  if (!parsed.success) return res.status(422).json({ error: 'Invalid conversation details' });
+
+  const supabase = getSupabase();
+  const { workspace_id, agent_id, name, email, address } = parsed.data;
+  const phone = normalizePhone(parsed.data.phone);
+  try {
+    const { data: workspace } = await supabase.from('workspaces').select('id').eq('id', workspace_id).maybeSingle();
+    if (!workspace) return res.status(404).json({ error: 'Workspace not found' });
+    if (agent_id) {
+      const { data: agent } = await supabase.from('agents').select('id').eq('id', agent_id).eq('workspace_id', workspace_id).in('status', ['Live', 'live']).maybeSingle();
+      if (!agent) return res.status(404).json({ error: 'Agent unavailable' });
+    }
+
+    let existing: { id: string } | null = null;
+    if (phone) {
+      const { data } = await supabase.from('inbox_conversations').select('id')
+        .eq('workspace_id', workspace_id).eq('phone', phone).order('updated_at', { ascending: false }).limit(1).maybeSingle();
+      existing = data;
+    }
+    if (!existing && email) {
+      const { data } = await supabase.from('inbox_conversations').select('id')
+        .eq('workspace_id', workspace_id).eq('email', email).order('updated_at', { ascending: false }).limit(1).maybeSingle();
+      existing = data;
+    }
+
+    let conversationId = existing?.id || '';
+    if (conversationId) {
+      await supabase.from('inbox_conversations').update({
+        contact_name: name,
+        ...(phone ? { phone } : {}),
+        ...(email ? { email } : {}),
+        ...(address ? { location: address } : {}),
+        updated_at: new Date().toISOString(),
+      }).eq('id', conversationId).eq('workspace_id', workspace_id);
+    } else {
+      const { data: created, error } = await supabase.from('inbox_conversations').insert([{
+        workspace_id,
+        agent_id: agent_id || null,
+        contact_name: name,
+        channel: 'web',
+        status: 'New',
+        unread: true,
+        ...(phone ? { phone } : {}),
+        ...(email ? { email } : {}),
+        ...(address ? { location: address } : {}),
+      }]).select('id').single();
+      if (error || !created) {
+        console.error('[PublicChat] conversation start failed:', error);
+        return res.status(500).json({ error: 'Could not create conversation' });
+      }
+      conversationId = created.id;
+    }
+
+    if (phone || email) {
+      let contactId: string | null = null;
+      if (phone) {
+        const { data } = await supabase.from('contacts').select('id')
+          .eq('workspace_id', workspace_id).eq('phone', phone).maybeSingle();
+        contactId = data?.id || null;
+      }
+      if (!contactId && email) {
+        const { data } = await supabase.from('contacts').select('id')
+          .eq('workspace_id', workspace_id).eq('email', email).maybeSingle();
+        contactId = data?.id || null;
+      }
+      const contactPayload: Record<string, any> = {
+        workspace_id,
+        name,
+        status: 'New',
+        last_contacted: new Date().toISOString(),
+        tags: ['Web Lead'],
+      };
+      if (phone) contactPayload.phone = phone;
+      if (email) contactPayload.email = email;
+      if (address) contactPayload.location = address;
+      if (contactId) await supabase.from('contacts').update(contactPayload).eq('id', contactId);
+      else await supabase.from('contacts').insert([contactPayload]);
+    }
+
+    return res.json({ success: true, conversation_id: conversationId });
+  } catch (error) {
+    console.error('[PublicChat] conversation start error:', error);
+    return res.status(500).json({ error: 'Could not start conversation' });
+  }
+});
+
+router.post('/conversation/message', async (req: Request, res: Response) => {
+  const parsed = z.object({
+    workspace_id: z.string().min(1),
+    agent_id: z.string().optional().nullable(),
+    conversation_id: z.string().min(1),
+    role: z.enum(['user', 'agent']),
+    content: z.string().min(1).max(10000),
+  }).safeParse(req.body);
+  if (!parsed.success) return res.status(422).json({ error: 'Invalid message' });
+
+  const supabase = getSupabase();
+  const { workspace_id, conversation_id, role, content } = parsed.data;
+  try {
+    const { data: conversation } = await supabase.from('inbox_conversations').select('id')
+      .eq('id', conversation_id).eq('workspace_id', workspace_id).maybeSingle();
+    if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
+
+    const { error } = await supabase.from('inbox_messages').insert([{
+      conversation_id,
+      role,
+      content,
+      created_at: new Date().toISOString(),
+    }]);
+    if (error) throw error;
+
+    await supabase.from('inbox_conversations').update({
+      last_message_preview: content,
+      updated_at: new Date().toISOString(),
+      unread: role === 'user',
+    }).eq('id', conversation_id).eq('workspace_id', workspace_id);
+
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('[PublicChat] conversation message error:', error);
+    return res.status(500).json({ error: 'Could not save message' });
+  }
+});
+
+router.post('/conversation/history', async (req: Request, res: Response) => {
+  const parsed = z.object({
+    workspace_id: z.string().min(1),
+    conversation_id: z.string().optional().nullable(),
+    phone: z.string().optional().nullable(),
+    email: z.string().optional().nullable(),
+  }).safeParse(req.body);
+  if (!parsed.success) return res.status(422).json({ error: 'Invalid history request' });
+
+  const supabase = getSupabase();
+  const { workspace_id, conversation_id, email } = parsed.data;
+  const phone = normalizePhone(parsed.data.phone);
+  try {
+    let query = supabase.from('inbox_conversations').select('*')
+      .eq('workspace_id', workspace_id).order('updated_at', { ascending: false });
+    if (conversation_id) query = query.eq('id', conversation_id);
+    else if (phone) query = query.eq('phone', phone);
+    else if (email) query = query.eq('email', email);
+    const { data: conversations } = await query;
+
+    const conversationIds = (conversations || []).map((item: any) => item.id).filter(Boolean);
+    let bookings: any[] = [];
+    if (conversationIds.length) {
+      const { data } = await supabase.from('calendar_events').select('*')
+        .eq('workspace_id', workspace_id).in('conversation_id', conversationIds)
+        .order('created_at', { ascending: false }).limit(50);
+      bookings = data || [];
+    } else if (phone) {
+      const { data } = await supabase.from('calendar_events').select('*')
+        .eq('workspace_id', workspace_id).eq('customer_phone', phone)
+        .order('created_at', { ascending: false }).limit(50);
+      bookings = data || [];
+    }
+
+    return res.json({ success: true, conversations: conversations || [], bookings });
+  } catch (error) {
+    console.error('[PublicChat] conversation history error:', error);
+    return res.status(500).json({ error: 'Could not load history' });
+  }
+});
+
+router.post('/conversation/messages', async (req: Request, res: Response) => {
+  const parsed = z.object({
+    workspace_id: z.string().min(1),
+    conversation_id: z.string().min(1),
+  }).safeParse(req.body);
+  if (!parsed.success) return res.status(422).json({ error: 'Invalid conversation request' });
+
+  const supabase = getSupabase();
+  try {
+    const { data: conversation } = await supabase.from('inbox_conversations').select('id')
+      .eq('id', parsed.data.conversation_id).eq('workspace_id', parsed.data.workspace_id).maybeSingle();
+    if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
+    const { data: messages } = await supabase.from('inbox_messages').select('*')
+      .eq('conversation_id', parsed.data.conversation_id).order('created_at', { ascending: true }).limit(100);
+    return res.json({ success: true, messages: messages || [] });
+  } catch (error) {
+    console.error('[PublicChat] conversation messages error:', error);
+    return res.status(500).json({ error: 'Could not load messages' });
   }
 });
 

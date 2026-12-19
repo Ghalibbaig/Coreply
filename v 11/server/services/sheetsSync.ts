@@ -14,9 +14,12 @@
 
 import { ChannelKeyManager } from './channelKeyManager.js';
 import { GoogleSheetsAdapter } from '../adapters/googleSheetsAdapter.js';
+import { appendBookingRow } from './googleWorkspace.js';
 
 // ── Row builders ──────────────────────────────────────────────────────────────
 export interface BookingSheetData {
+  title?: string;
+  timezone?: string;
   appointment_id?: string;
   contact_name: string;
   phone: string;
@@ -46,6 +49,8 @@ function bookingToRow(b: BookingSheetData): any[] {
     b.location || '',
     b.agent_id || '',
     b.created_at || new Date().toISOString(),
+    b.title || '',
+    b.timezone || '',
   ];
 }
 
@@ -72,13 +77,21 @@ async function syncRowToSheets(
 
   const creds = config.credentials as any;
 
+  // Signed-in Google account. Existing webhook connections still work when no refresh token is stored.
+  if (creds?.refresh_token) {
+    const appended = await appendBookingRow(workspaceId, row);
+    if (!appended) throw new Error('Google Sheets is connected, but the row was not written.');
+    return;
+  }
+
   // Mode 1: Webhook URL (Zapier / Make.com / Apps Script)
   if (creds?.webhookUrl) {
-    await fetch(creds.webhookUrl, {
+    const response = await fetch(creds.webhookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(webhookPayload),
-    }).catch(err => console.error('[SheetsSync] Webhook delivery failed:', err.message));
+    });
+    if (!response.ok) throw new Error(`Sheets webhook failed (${response.status})`);
     return;
   }
 
@@ -92,7 +105,8 @@ async function syncRowToSheets(
         spreadsheetId: creds.spreadsheetId,
         sheetName: creds.sheetName || 'Sheet1',
       });
-      await adapter.appendRow(row);
+      const result = await adapter.appendRow(row);
+      if (!result.success) throw new Error(result.error || 'Sheet append failed');
     } catch (err: any) {
       console.error('[SheetsSync] Direct API append failed:', err.message);
     }
@@ -107,7 +121,7 @@ export async function syncBookingToSheets(
   workspaceId: string,
   booking: BookingSheetData
 ): Promise<void> {
-  const headers = ['appointment_id', 'name', 'phone', 'date', 'time', 'location', 'agent_id', 'created_at'];
+  const headers = ['appointment_id', 'name', 'phone', 'date', 'time', 'location', 'agent_id', 'created_at', 'service', 'timezone'];
   const row = bookingToRow(booking);
   const payload = { type: 'booking', ...booking };
   await syncRowToSheets(workspaceId, headers, row, payload);

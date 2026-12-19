@@ -14,4 +14,6 @@ test('channels router exposes POST bootstrap for Meta OAuth and removes insecure
   assert.equal(hasRoute('/oauth/meta/start', 'post'), true);
   assert.equal(hasRoute('/oauth/meta/start', 'get'), false);
   assert.equal(hasRoute('/oauth/meta/callback', 'get'), true);
+  assert.equal(hasRoute('/oauth/google/start', 'post'), true);
+  assert.equal(hasRoute('/oauth/google/callback', 'get'), true);
 });

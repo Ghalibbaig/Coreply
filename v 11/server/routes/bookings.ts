@@ -12,12 +12,14 @@
  */
 
 import { Router, Request, Response } from 'express';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { getSupabase } from '../lib/supabase.js';
 import { verifyAuth } from '../middleware/auth.js';
 import { fireAutomationEvent } from '../services/automationEngine.js';
 import { sendSlackNotification } from '../services/automationEngine.js';
 import { syncBookingToSheets } from '../services/sheetsSync.js';
+import { createCalendarEvent } from '../services/googleWorkspace.js';
 import { executeFlows } from '../services/flowExecutor.js';
 
 const router = Router();
@@ -156,7 +158,7 @@ router.post('/book', verifyAuth, async (req: Request, res: Response) => {
     }
 
     // ── Insert calendar event ───────────────────────────────────────────────
-    const appointmentId = `APT-${Math.floor(1000 + Math.random() * 9000)}`;
+    const appointmentId = `APT-${randomUUID().slice(0, 8).toUpperCase()}`;
 
     let resolvedConversationId = conversation_id || null;
     if (resolvedConversationId) {
@@ -247,6 +249,7 @@ router.post('/book', verifyAuth, async (req: Request, res: Response) => {
       .single();
 
     if (calError) {
+      if (calError.code === '23505') return res.status(409).json({ error: 'Slot no longer available.' });
       console.error('[Bookings] calendar_events insert error:', calError);
       return res.status(500).json({ error: 'Failed to create booking' });
     }
@@ -328,8 +331,20 @@ router.post('/book', verifyAuth, async (req: Request, res: Response) => {
       }).catch(err => console.error('[Bookings] Google Calendar webhook failed:', err.message));
     }
 
+    createCalendarEvent(workspaceId, {
+      title,
+      customer: customer_name,
+      phone,
+      email: email || '',
+      date,
+      time,
+      location: location || '',
+      appointmentId,
+    }).catch(err => console.error('[Bookings] Google Calendar event failed:', err instanceof Error ? err.message : 'unknown'));
+
     // ── H-1: Fire automation event ─────────────────────────────────────────
     await fireAutomationEvent(workspaceId, 'booking_created', {
+      email: email || '', title, direct_sheet_sync: true,
       contact_id:   contactId || '',
       contact_name: customer_name,
       phone,
@@ -343,6 +358,7 @@ router.post('/book', verifyAuth, async (req: Request, res: Response) => {
 
     // ── M-1: Sync booking to Google Sheets (fire-and-forget) ──────────────────────
     syncBookingToSheets(workspaceId, {
+      agent_id: agent_id || '', title,
       appointment_id: appointmentId,
       contact_name:   customer_name,
           phone: normalizedPhone,

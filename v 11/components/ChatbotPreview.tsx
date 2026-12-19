@@ -1,12 +1,16 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { Captions, Minus } from 'lucide-react';
+import { AssistantText } from './AssistantText';
+import { ProductCards } from './ProductCards';
+import { BookingReview, bookingFields, type BookingFields } from './BookingReview';
 import { PreviewTheme, TranscriptEntry } from '../types';
 import { useLiveChat } from '../hooks/useLiveChat';
 import { MessageSquareIcon } from './icons/MessageSquareIcon.tsx';
 import { useConfig } from '../context/ConfigContext';
-import { MinimizeIcon } from './icons/MinimizeIcon.tsx';
 import { SendIcon } from './icons/SendIcon.tsx';
 import { supabase } from '../lib/supabase';
+import { apiUrl } from '../lib/apiBase';
 import { TypingIndicator } from './TypingIndicator';
 import { VoiceIcon } from './icons/VoiceIcon.tsx';
 import { MicIcon } from './icons/MicIcon.tsx';
@@ -21,7 +25,6 @@ import { GlobeIcon } from './icons/GlobeIcon.tsx';
 import { MicOffIcon } from './icons/MicOffIcon.tsx';
 import { PaperclipIcon } from './icons/PaperclipIcon.tsx';
 import { VoiceBarIcon } from './icons/VoiceBarIcon.tsx';
-import { CCIcon } from './icons/CCIcon.tsx';
 import { ClockIcon } from './icons/ClockIcon.tsx';
 import { AlertTriangleIcon } from './icons/AlertTriangleIcon';
 import { CalendarIcon } from './icons/CalendarIcon';
@@ -139,7 +142,7 @@ const normalizePhone = (value: string) => {
     if (!trimmed) return '';
     const digits = trimmed.replace(/\D/g, '');
     if (!digits) return '';
-    return trimmed.startsWith('+') ? `+${digits}` : digits;
+    return digits;
 };
 
 const getConversationPreviewIdentity = (email: string, phone: string, name: string, address?: string) => ({
@@ -148,16 +151,6 @@ const getConversationPreviewIdentity = (email: string, phone: string, name: stri
     name: name.trim() || 'Guest',
     address: (address || '').trim() || undefined,
 });
-
-const buildUserIdentityContext = (name?: string, email?: string, phone?: string, address?: string) => {
-    const chunks: string[] = [];
-    if (name?.trim()) chunks.push(`name="${name.trim()}"`);
-    if (email?.trim() && isRealEmail(email)) chunks.push(`email="${email.trim()}"`);
-    if (phone?.trim()) chunks.push(`phone="${normalizePhone(phone)}"`);
-    if (address?.trim()) chunks.push(`address="${address.trim()}"`);
-    if (chunks.length === 0) return '';
-    return `USER IDENTITY (from pre-chat form): ${chunks.join(', ')}.`;
-};
 
 const isRealEmail = (value: string) => value.includes('@') && !value.includes('@preview.local');
 
@@ -235,13 +228,13 @@ const SocialChannelPreview: React.FC<{ channel: string; viewMode: string; mode: 
 
     const getWrapperStyles = () => {
         if (mode === 'widget') return { width: '100%', height: '100%', minHeight: '100%', borderRadius: '20px', overflow: 'hidden' } as React.CSSProperties;
-        if (viewMode === 'desktop') return { width: '100%', height: '100%', borderRadius: '0' } as React.CSSProperties;
+        if (viewMode === 'desktop') return { width: '100%', maxWidth: mode === 'builder' ? '100%' : undefined, height: mode === 'builder' ? '100%' : '100%', borderRadius: mode === 'builder' ? '20px' : '0' } as React.CSSProperties;
         const widths: Record<string, number> = { 'Minimal': 330, 'Compact': 375, 'Full': 420 };
         const heights: Record<string, number> = { 'Minimal': 560, 'Compact': 640, 'Full': 740 };
         const scale = config.mobileSize === 'Small' ? 0.9 : config.mobileSize === 'Large' ? 1.1 : 1;
         return {
             width: '100%',
-            maxWidth: '100vw',
+            maxWidth: mode === 'builder' ? '100%' : '100vw',
             height: '100%',
             minHeight: '320px',
             borderRadius: '20px',
@@ -737,11 +730,16 @@ const SocialChannelPreview: React.FC<{ channel: string; viewMode: string; mode: 
     );
 };
 
-const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', agentId, workspaceId, onMinimize, isMinimized, mode = 'builder', onBookingClick, onGreetingVisibilityChange, previewSession, setPreviewSession }) => {
+const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', agentId, workspaceId, onMinimize, isMinimized, mode = 'builder', onBookingClick, onGreetingVisibilityChange, onMinimizedCallChange, previewSession, setPreviewSession }) => {
     const { config } = useConfig();
+    const isBuilderPreview = mode === 'builder';
     const previewTheme = (config.previewTheme || 'coreply') as PreviewTheme;
     const isJotformTheme = previewTheme === 'style2' || previewTheme === 'jotform';
-    const accentColor = config.headerColor || '#6366f1';
+    const accentColor = config.headerColor || '#006ED5';
+    const [booking, setBooking] = useState<BookingFields | null>(null);
+    const [productSearch, setProductSearch] = useState<string | null>(null);
+    const followChat = useRef(true);
+    const visitorKey = (field: string) => `coreply:${workspaceId}:${agentId}:${field}`;
 
     // Debug logging for launcher position
     useEffect(() => {
@@ -870,11 +868,18 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     useEffect(() => {
         // Guard: only auto-start once per component mount
         if (hasStartedRef.current) return;
-        const savedEmail = localStorage.getItem('coreply_last_email');
-        const savedPhone = localStorage.getItem('coreply_last_phone');
-        const savedName = localStorage.getItem('coreply_last_name');
-        const savedAddress = localStorage.getItem('coreply_last_address');
-        const savedConversationId = localStorage.getItem('coreply_last_conversation_id');
+        if (isBuilderPreview) {
+            if (!config.enablePreChat) {
+                hasStartedRef.current = true;
+                setIsFormSubmitted(true);
+            }
+            return;
+        }
+        const savedEmail = sessionStorage.getItem(visitorKey('email'));
+        const savedPhone = sessionStorage.getItem(visitorKey('phone'));
+        const savedName = sessionStorage.getItem(visitorKey('name'));
+        const savedAddress = sessionStorage.getItem(visitorKey('address'));
+        const savedConversationId = sessionStorage.getItem(visitorKey('conversation'));
         const hasRealEmail = savedEmail && !savedEmail.includes('@preview.local');
         if (savedConversationId) {
             setActiveConversationId(savedConversationId);
@@ -906,19 +911,40 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     }, []);
 
     useEffect(() => {
+        if (isBuilderPreview) return;
         if (activeConversationId) {
-            localStorage.setItem('coreply_last_conversation_id', activeConversationId);
+            sessionStorage.setItem(visitorKey('conversation'), activeConversationId);
         } else {
-            localStorage.removeItem('coreply_last_conversation_id');
+            sessionStorage.removeItem(visitorKey('conversation'));
         }
-    }, [activeConversationId]);
+    }, [activeConversationId, isBuilderPreview]);
 
     const fetchHistory = async () => {
+        if (isBuilderPreview) return;
         const normalizedPhone = normalizePhone(guestPhone);
         const normalizedEmail = guestEmail.toLowerCase().trim();
         if (!workspaceId || (!normalizedPhone && !normalizedEmail && !activeConversationId)) return;
         setIsLoadingHistory(true);
         try {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (mode === 'widget' || !session?.access_token) {
+                const response = await fetch(apiUrl('/api/public/conversation/history'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        workspace_id: workspaceId,
+                        conversation_id: activeConversationId,
+                        phone: normalizedPhone || null,
+                        email: normalizedEmail || null,
+                    }),
+                });
+                const payload = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(payload.error || 'Could not load history');
+                setHistoryList(Array.isArray(payload.conversations) ? payload.conversations : []);
+                setBookingList(Array.isArray(payload.bookings) ? payload.bookings : []);
+                return;
+            }
+
             let query = supabase
                 .from('inbox_conversations')
                 .select('*, calendar_events(*)')
@@ -989,12 +1015,63 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         if ((activeTab === 'history' || activeTab === 'bookings') && (guestEmail || guestPhone || activeConversationId)) fetchHistory();
     }, [activeTab, guestEmail, guestPhone, activeConversationId]);
 
-    const systemPromptWithIdentity = useMemo(() => {
-        const identity = buildUserIdentityContext(guestName, guestEmail, guestPhone, guestAddress);
-        return identity ? `${config.systemPrompt}\n\n${identity}` : config.systemPrompt;
-    }, [config.systemPrompt, guestName, guestEmail, guestPhone, guestAddress]);
+    useEffect(() => {
+        if (mode !== 'widget' || (activeTab !== 'history' && activeTab !== 'bookings')) return;
+        let cancelled = false;
+        const loadPublicWidgetHistory = async () => {
+            const phone = normalizePhone(guestPhone);
+            const email = guestEmail.toLowerCase().trim();
+            if (!workspaceId || (!phone && !email && !activeConversationId)) return;
+            try {
+                const response = await fetch(apiUrl('/api/public/conversation/history'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        workspace_id: workspaceId,
+                        conversation_id: activeConversationId,
+                        phone: phone || null,
+                        email: email || null,
+                    }),
+                });
+                const payload = await response.json().catch(() => ({}));
+                if (cancelled || !response.ok) return;
+                setHistoryList(Array.isArray(payload.conversations) ? payload.conversations : []);
+                setBookingList(Array.isArray(payload.bookings) ? payload.bookings : []);
+            } catch (error) {
+                console.error('[ChatbotPreview] public tab history refresh error:', error);
+            }
+        };
+        void loadPublicWidgetHistory();
+        const interval = window.setInterval(loadPublicWidgetHistory, 3000);
+        return () => {
+            cancelled = true;
+            window.clearInterval(interval);
+        };
+    }, [activeTab, activeConversationId, guestEmail, guestPhone, workspaceId, mode]);
 
     const loadConversationMessages = async (conversationId: string) => {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (mode === 'widget' || !session?.access_token) {
+            const response = await fetch(apiUrl('/api/public/conversation/messages'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    workspace_id: workspaceId,
+                    conversation_id: conversationId,
+                }),
+            });
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(payload.error || 'Could not load conversation');
+            const msgs = Array.isArray(payload.messages) ? payload.messages : [];
+            setMessages(msgs.map((m: any) => ({
+                id: m.id,
+                role: m.role === 'user' ? 'user' : 'assistant',
+                text: m.content,
+                timestamp: new Date(m.created_at).getTime(),
+            })));
+            return;
+        }
+
         const { data: msgs, error } = await supabase
             .from('inbox_messages')
             .select('*')
@@ -1020,25 +1097,16 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
             setActiveConversationId(convId);
             activeConvIdRef.current = convId;
 
-            if (item?.contact_name) setGuestName(String(item.contact_name));
-            if (item?.email) {
-                setGuestEmail(String(item.email));
-                guestEmailRef.current = String(item.email);
-                localStorage.setItem('coreply_last_email', String(item.email));
-            }
-            if (item?.phone) {
-                const normalized = normalizePhone(String(item.phone));
-                setGuestPhone(normalized);
-                localStorage.setItem('coreply_last_phone', normalized);
-            }
-            if (item?.location) {
-                const location = String(item.location);
-                setGuestAddress(location);
-                localStorage.setItem('coreply_last_address', location);
-            }
-            if (item?.contact_name) {
-                localStorage.setItem('coreply_last_name', String(item.contact_name));
-            }
+            const identity = {
+                name: String(item.contact_name || ''), email: String(item.email || ''),
+                phone: normalizePhone(String(item.phone || '')) || '', address: String(item.location || ''),
+            };
+            setGuestName(identity.name);
+            setGuestEmail(identity.email);
+            guestEmailRef.current = identity.email;
+            setGuestPhone(identity.phone);
+            setGuestAddress(identity.address);
+            for (const [key, value] of Object.entries(identity)) sessionStorage.setItem(visitorKey(key), value);
 
             await loadConversationMessages(convId);
             setActiveTab('chat');
@@ -1053,6 +1121,32 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         
         // Optimistic UI
         setMessages(prev => [...prev, newMessage]);
+        if (isBuilderPreview) return newMessage;
+        const { data: { session } } = await supabase.auth.getSession();
+        if (mode === 'widget' || !session?.access_token) {
+            let currentConvId = activeConvIdRef.current;
+            if (!currentConvId) {
+                currentConvId = await ensureConversationExists();
+            }
+            if (currentConvId && !currentConvId.startsWith('mock-conv-')) {
+                try {
+                    await fetch(apiUrl('/api/public/conversation/message'), {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            workspace_id: workspaceId,
+                            agent_id: agentId,
+                            conversation_id: currentConvId,
+                            role: role === 'user' ? 'user' : 'agent',
+                            content: text,
+                        }),
+                    });
+                } catch (e) {
+                    console.error('Public history persist error:', e);
+                }
+            }
+            return newMessage;
+        }
         
         let currentConvId = activeConvIdRef.current;
         if (currentConvId) {
@@ -1115,11 +1209,11 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                 const bookingEmail = isRealEmail(currentEmail) ? currentEmail : '';
                 const normalizedDate = normalizeBookingDateInput(String(date || ''));
                 const normalizedTime = normalizeBookingTimeInput(String(time || ''));
-                const bookingTitle = String(title || 'Cleaning Appointment').trim() || 'Cleaning Appointment';
+                const bookingTitle = String(title || 'Appointment').trim() || 'Appointment';
 
                 try {
                     if (!canPersist) {
-                        responses.push({ id: call.id, name: call.name, response: { result: 'SUCCESS: Preview mode booking acknowledged.' } });
+                        responses.push({ id: call.id, name: call.name, response: { result: 'ERROR: No connected agent.' } });
                         continue;
                     }
 
@@ -1136,9 +1230,9 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
 
                     if (resolvedPhone) {
                         setGuestPhone(resolvedPhone);
-                        localStorage.setItem('coreply_last_phone', resolvedPhone);
+                        sessionStorage.setItem(visitorKey('phone'), resolvedPhone);
                     }
-                    localStorage.setItem('coreply_last_name', bookingName);
+                    sessionStorage.setItem(visitorKey('name'), bookingName);
 
                     if (!currentConvId) {
                         currentConvId = await ensureConversationExists(
@@ -1154,7 +1248,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                     const token = sessionData?.session?.access_token;
 
                     // Use authenticated endpoint for logged-in users, public endpoint for visitors
-                    const bookEndpoint = token ? '/api/bookings/book' : '/api/public/book';
+                    const bookEndpoint = mode === 'widget' ? '/api/public/book' : (token ? '/api/bookings/book' : '/api/public/book');
                     const bookHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
                     if (token) {
                         bookHeaders['Authorization'] = `Bearer ${token}`;
@@ -1180,11 +1274,11 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
 
                     if (bookRes.ok) {
                         const successBody = await bookRes.json().catch(() => ({}));
-                        console.log('[BookingTool] SUCCESS:', successBody);
+                        if (!successBody.calendar_event_id || !successBody.appointment_id) throw new Error('Missing booking receipt');
                         
                         // Immediately add booking to UI without waiting for fetchHistory
                         const newBooking = {
-                            id: successBody.id || `APT-${Math.floor(1000 + Math.random() * 9000)}`,
+                            id: successBody.calendar_event_id,
                             workspace_id: workspaceId,
                             agent_id: agentId || null,
                             conversation_id: currentConvId || null,
@@ -1197,7 +1291,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                             contact_name: bookingName,
                             customer_name: bookingName,
                             customer_phone: resolvedPhone || null,
-                            appointment_id: `APT-${Math.floor(1000 + Math.random() * 9000)}`,
+                            appointment_id: successBody.appointment_id,
                             color: 'bg-primary-100 text-primary-700',
                             created_at: new Date().toISOString(),
                         };
@@ -1241,7 +1335,9 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                 try {
                     const { data: sessionData } = await supabase.auth.getSession();
                     const token = sessionData?.session?.access_token;
-                    const endpoint = token ? `/api/bookings/book/${encodeURIComponent(bookingId)}` : `/api/public/book/${encodeURIComponent(bookingId)}`;
+                    const endpoint = mode === 'widget'
+                        ? `/api/public/book/${encodeURIComponent(bookingId)}`
+                        : (token ? `/api/bookings/book/${encodeURIComponent(bookingId)}` : `/api/public/book/${encodeURIComponent(bookingId)}`);
                     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
                     if (token) {
                         headers['Authorization'] = `Bearer ${token}`;
@@ -1296,8 +1392,8 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         return responses;
     };
 
-    const { connectionState, startChat, stopChat, resetConnection, isAssistantSpeaking, isMuted, toggleMute, callDuration, transcript, captions } = useLiveChat(
-        { ...config, systemPrompt: systemPromptWithIdentity },
+    const { connectionState, startChat, stopChat, resetConnection, isAssistantSpeaking, isMuted, toggleMute, callDuration, transcript, captions, endedForInactivity, error: voiceError } = useLiveChat(
+        config,
         handleSaveMessage,
         messages,
         [bookingTool, rescheduleTool, endCallTool],
@@ -1305,7 +1401,23 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         { workspaceId, agentId, userData: { name: guestName, email: isRealEmail(guestEmail) ? guestEmail : '', phone: guestPhone, address: guestAddress } }
     );
 
-    useEffect(() => { if (messagesEndRef.current) messagesEndRef.current.scrollIntoView({ behavior: 'smooth' }); }, [messages, transcript, isTyping]);
+    const minimizedCallWasActiveRef = useRef(false);
+    useEffect(() => {
+        const active = isMinimized && connectionState === 'active';
+        if (active) onMinimizedCallChange?.(true);
+        else if (isMinimized && minimizedCallWasActiveRef.current) onMinimizedCallChange?.(false);
+        minimizedCallWasActiveRef.current = active;
+    }, [isMinimized, connectionState, onMinimizedCallChange]);
+
+    useEffect(() => {
+        if (followChat.current && !booking) messagesEndRef.current?.scrollIntoView({ block: 'nearest' });
+    }, [messages, transcript, isTyping, booking]);
+
+    useEffect(() => {
+        if (booking) messagesEndRef.current?.previousElementSibling?.scrollIntoView({ block: 'start' });
+    }, [booking]);
+
+    useEffect(() => { setBooking(null); setProductSearch(null); }, [agentId, activeConversationId]);
 
     const liveVoiceTranscript = useMemo(() => {
         const merged: TranscriptEntry[] = [...transcript.filter((entry) => entry.text.trim())];
@@ -1340,12 +1452,14 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     const headerStyle = isJotformTheme
         ? { background: `linear-gradient(135deg, ${accentColor} 0%, #1e2b61 100%)` }
         : { backgroundColor: accentColor };
-    const outerShellClass = isJotformTheme
-        ? 'relative flex flex-col bg-[#fffdf9] shadow-2xl overflow-hidden border border-[#e8d8cf] transition-all'
-        : 'relative flex flex-col bg-white dark:bg-[#0B0C10] shadow-2xl overflow-hidden border border-gray-200 dark:border-white/10 transition-all';
+    const outerShellClass = mode === 'widget'
+        ? 'relative flex flex-col bg-white dark:bg-[#0B0C10] overflow-hidden transition-all'
+        : isJotformTheme
+            ? 'relative flex flex-col bg-[#fffdf9] shadow-2xl overflow-hidden border border-[#e8d8cf] transition-all'
+            : 'relative flex flex-col bg-white dark:bg-[#0B0C10] shadow-2xl overflow-hidden border border-gray-200 dark:border-white/10 transition-all';
     const mainSurfaceClass = isJotformTheme
-        ? 'flex-1 overflow-hidden relative flex flex-col bg-[#fffaf6]'
-        : 'flex-1 overflow-hidden relative flex flex-col bg-gray-50 dark:bg-[#0B0C10]';
+        ? 'flex-1 min-h-0 overflow-hidden relative flex flex-col bg-[#fffaf6]'
+        : 'flex-1 min-h-0 overflow-hidden relative flex flex-col bg-gray-50 dark:bg-[#0B0C10]';
     const footerShellClass = isJotformTheme
         ? 'bg-[#fffdf9] border-t border-[#ead9cf] shrink-0'
         : 'bg-white dark:bg-[#0B0C10] border-t border-gray-50 dark:border-white/5 shrink-0';
@@ -1364,8 +1478,8 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     const navInactiveClass = isJotformTheme ? 'text-[#c19d8f]' : 'text-gray-400';
     const navActiveClass = isJotformTheme ? 'text-[#7b3416]' : 'text-primary-600';
     const voicePanelClass = isJotformTheme
-        ? 'flex-1 flex flex-col relative overflow-hidden bg-[#fffaf6]'
-        : 'flex-1 flex flex-col relative bg-white dark:bg-[#0B0C10] overflow-hidden';
+        ? 'flex-1 min-h-0 flex flex-col relative overflow-y-auto bg-[#fffaf6]'
+        : 'flex-1 min-h-0 flex flex-col relative bg-white dark:bg-[#0B0C10] overflow-y-auto';
     const voiceCardClass = isJotformTheme
         ? 'w-full max-w-[290px] rounded-[28px] border border-[#ecd8cd] bg-white/90 shadow-[0_24px_60px_rgba(123,52,22,0.08)] px-6 py-7 backdrop-blur-sm'
         : 'w-full max-w-[290px] rounded-[30px] border border-gray-100 bg-white/90 shadow-[0_24px_60px_rgba(15,23,42,0.08)] px-6 py-7 backdrop-blur-sm dark:border-white/10 dark:bg-[#131720]/90';
@@ -1373,8 +1487,8 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         ? 'mx-4 mb-4 flex-1 overflow-y-auto rounded-[28px] border border-[#ead9cf] bg-white px-4 py-5 shadow-sm'
         : 'mx-4 mb-4 flex-1 overflow-y-auto rounded-[28px] border border-gray-100 bg-gray-50 px-4 py-5 shadow-sm dark:border-white/10 dark:bg-[#0f131b]';
     const isMinimalLayout = config.layout === 'Minimal';
-    const activeVoiceHeaderClass = isMinimalLayout ? 'px-4 pt-4 pb-3 flex items-center justify-center gap-2 text-center shrink-0' : 'px-6 pt-6 pb-4 flex items-center justify-center gap-3 text-center shrink-0';
-    const activeVoiceBodyClass = isMinimalLayout ? 'flex-1 min-h-0 px-4 pb-3 flex flex-col justify-center' : 'flex-1 min-h-0 px-6 pb-4 flex flex-col justify-center';
+    const activeVoiceHeaderClass = isMinimalLayout ? 'px-4 pt-3 pb-2 flex items-center justify-center gap-2 text-center shrink-0' : 'px-6 pt-6 pb-4 flex items-center justify-center gap-3 text-center shrink-0';
+    const activeVoiceBodyClass = isMinimalLayout ? 'flex-1 min-h-0 px-4 pb-3 flex flex-col overflow-y-auto' : 'flex-1 min-h-0 px-6 pb-4 flex flex-col overflow-y-auto';
     const activeVoiceControlsClass = isMinimalLayout
         ? `shrink-0 px-4 pb-4 pt-3 flex items-center justify-center gap-3 z-30 ${isJotformTheme ? 'border-t border-[#ead9cf] bg-[#fffdf9]' : 'border-t border-gray-100 dark:border-white/5 bg-gray-50/50 dark:bg-white/[0.02]'}`
         : `shrink-0 px-6 pb-8 pt-4 flex items-center justify-center gap-4 z-30 ${isJotformTheme ? 'border-t border-[#ead9cf] bg-[#fffdf9]' : 'border-t border-gray-100 dark:border-white/5 bg-gray-50/50 dark:bg-white/[0.02]'}`;
@@ -1388,7 +1502,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     const resolvePinnedConversationId = async (identity?: { phone?: string; email?: string }) => {
         if (!workspaceId) return null;
 
-        const storedId = localStorage.getItem('coreply_last_conversation_id');
+        const storedId = sessionStorage.getItem(visitorKey('conversation'));
         const candidates = Array.from(new Set([activeConvIdRef.current, storedId].filter(Boolean) as string[]));
         const normalizedIdentityPhone = normalizePhone(identity?.phone || '');
         const normalizedIdentityEmail = String(identity?.email || '').toLowerCase().trim();
@@ -1414,7 +1528,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
 
             setActiveConversationId(conv.id);
             activeConvIdRef.current = conv.id;
-            localStorage.setItem('coreply_last_conversation_id', conv.id);
+            sessionStorage.setItem(visitorKey('conversation'), conv.id);
             return conv.id;
         }
 
@@ -1432,6 +1546,35 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
             nameOverride ?? guestName,
             addressOverride ?? guestAddress,
         );
+
+        const { data: { session } } = await supabase.auth.getSession();
+        if (mode === 'widget' || !session?.access_token) {
+            try {
+                const response = await fetch(apiUrl('/api/public/conversation/start'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        workspace_id: workspaceId,
+                        agent_id: agentId,
+                        name: identity.name,
+                        email: identity.email || null,
+                        phone: identity.phone || null,
+                        address: identity.address || null,
+                    }),
+                });
+                const payload = await response.json().catch(() => ({}));
+                if (!response.ok || !payload.conversation_id) {
+                    throw new Error(payload.error || 'Could not create conversation');
+                }
+                setActiveConversationId(payload.conversation_id);
+                activeConvIdRef.current = payload.conversation_id;
+                sessionStorage.setItem(visitorKey('conversation'), payload.conversation_id);
+                return payload.conversation_id;
+            } catch (e) {
+                console.error('[ChatbotPreview] public conversation create error:', e);
+                return null;
+            }
+        }
 
         const pinnedId = await resolvePinnedConversationId({ phone: identity.phone, email: identity.email });
         if (pinnedId) {
@@ -1541,23 +1684,66 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         const name = (nameOverride || guestName || 'Guest').trim();
         const address = (addressOverride || guestAddress || '').trim();
         const canonicalPhone = normalizePhone(phoneOverride || guestPhone) || '';
-        const canPersist = Boolean(workspaceId && agentId);
-        const { data: { session } } = await supabase.auth.getSession();
-        const canManageContacts = Boolean(session?.user);
         const hasRealEmail = isRealEmail(email);
         const phone = canonicalPhone || undefined;
+        if (isBuilderPreview) {
+            setGuestEmail(email);
+            setGuestName(name);
+            setGuestAddress(address);
+            setGuestPhone(canonicalPhone);
+            guestEmailRef.current = email;
+            hasStartedRef.current = true;
+            setIsFormSubmitted(true);
+            return;
+        }
+        const canPersist = Boolean(workspaceId && agentId);
+        const { data: { session } } = await supabase.auth.getSession();
+        if (mode === 'widget' || !session?.access_token) {
+            const conversationId = await ensureConversationExists(name, hasRealEmail ? email : undefined, phone, address);
+            setGuestEmail(email);
+            setGuestName(name);
+            setGuestAddress(address);
+            setGuestPhone(canonicalPhone);
+            guestEmailRef.current = email;
+            setIsFormSubmitted(true);
+            setIsTyping(false);
+            if (conversationId) {
+                try {
+                    const response = await fetch(apiUrl('/api/public/conversation/history'), {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            workspace_id: workspaceId,
+                            conversation_id: conversationId,
+                            phone: canonicalPhone || null,
+                            email: hasRealEmail ? email : null,
+                        }),
+                    });
+                    const payload = await response.json().catch(() => ({}));
+                    if (response.ok) {
+                        setHistoryList(Array.isArray(payload.conversations) ? payload.conversations : []);
+                        setBookingList(Array.isArray(payload.bookings) ? payload.bookings : []);
+                    }
+                } catch (historyError) {
+                    console.error('[ChatbotPreview] public history refresh error:', historyError);
+                }
+            }
+            void fetchHistory();
+            return;
+        }
+        const canManageContacts = Boolean(session?.user);
         setIsTyping(true);
         try {
             if (hasRealEmail) {
-                localStorage.setItem('coreply_last_email', email);
-                localStorage.setItem('coreply_last_name', name);
+                sessionStorage.setItem(visitorKey('email'), email);
+                sessionStorage.setItem(visitorKey('name'), name);
             }
             if (phone) {
-                localStorage.setItem('coreply_last_phone', phone);
-                if (!hasRealEmail) localStorage.setItem('coreply_last_name', name);
+                sessionStorage.setItem(visitorKey('phone'), phone);
+                if (!hasRealEmail) sessionStorage.setItem(visitorKey('name'), name);
             }
             if (address) {
-                localStorage.setItem('coreply_last_address', address);
+                sessionStorage.setItem(visitorKey('address'), address);
             }
             guestEmailRef.current = email;
             setGuestEmail(email);
@@ -1661,14 +1847,42 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         }
     };
 
+    const startBooking = (args: unknown = {}) => {
+        setProductSearch(null);
+        const result = bookingFields.partial().safeParse(args);
+        const values = result.success ? result.data : {};
+        setBooking({
+            title: values.title || '',
+            date: values.date ? normalizeBookingDateInput(values.date) || '' : '',
+            time: values.time ? normalizeBookingTimeInput(values.time) || '' : '',
+            customer_name: guestName && guestName !== 'Guest' ? guestName : values.customer_name || '',
+            email: isRealEmail(guestEmail) ? guestEmail : values.email || '',
+            phone: guestPhone || values.phone || '',
+            location: values.location || guestAddress || '',
+        });
+    };
+
     const handleSendText = async (textOverride?: string) => {
         const userTxt = (textOverride || inputValue).trim();
         if (!userTxt || isTyping) return;
+        followChat.current = true;
         if (!textOverride) setInputValue('');
         
         setIsTyping(true);
 
         await handleSaveMessage('user', userTxt);
+        const catalogRequest = userTxt.match(/^(?:please )?(?:show(?: me)?|browse|find|search(?: for)?) (?:your |the |all )?(?:products?|catalog(?:ue)?|items?)(?: (?:for |matching )?(.{1,100}))?[.!?]?$/i);
+        if (config.showProductCards && catalogRequest && !booking) {
+            setProductSearch(catalogRequest[1] || '');
+            setIsTyping(false);
+            return;
+        }
+        setProductSearch(null);
+        if (!booking && /^(?:i (?:want|need|would like) to )?(?:book (?:an? )?appointment|check availability|schedule (?:an? )?appointment)[.!?]?$/i.test(userTxt)) {
+            startBooking();
+            setIsTyping(false);
+            return;
+        }
         
         try {
             const canUseServerAi = Boolean(workspaceId && agentId);
@@ -1682,7 +1896,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
 
             // Use authenticated endpoint for logged-in users (admin/builder),
             // fall back to the public endpoint for anonymous website visitors.
-            const chatEndpoint = token ? '/api/gemini/chat' : '/api/public/chat';
+            const chatEndpoint = mode === 'widget' ? '/api/public/chat' : (token ? '/api/gemini/chat' : '/api/public/chat');
             const chatHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
             if (token) {
                 chatHeaders['Authorization'] = `Bearer ${token}`;
@@ -1706,7 +1920,11 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                         role: m.role === 'user' ? 'user' : 'assistant',
                         content: m.text,
                     })),
-                    tools: [bookingTool, rescheduleTool],
+                    tools: booking ? [] : [{
+                        name: 'review_booking',
+                        description: 'Open an editable appointment card. Include only details the visitor supplied. This does not reserve a slot.',
+                        parameters: { type: 'object', properties: { ...bookingTool.parameters.properties, email: { type: 'string' } } },
+                    }, rescheduleTool],
                 }),
             });
 
@@ -1717,6 +1935,12 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
             }
 
             if (data.tool_calls && data.tool_calls.length > 0) {
+                if (booking) return;
+                const review = data.tool_calls.find((call: { name: string }) => ['review_booking', 'book_appointment'].includes(call.name));
+                if (review) {
+                    startBooking(review.args);
+                    return;
+                }
                 const toolResponses = await handleToolCall(data.tool_calls);
                 const toolResultMsg = toolResponses.map((r: any) => `[Tool: ${r.name}] ${r.response.result}`).join('\n');
 
@@ -1759,7 +1983,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                     const reason = [finalData.error, finalData.details].filter(Boolean).join(': ');
                     throw new Error(reason || 'AI follow-up response failed');
                 }
-                await handleSaveMessage('assistant', finalData.response || 'Your appointment has been booked successfully!');
+                await handleSaveMessage('assistant', finalData.response || toolResultMsg);
                 void fetchHistory();
                 return;
             }
@@ -1778,6 +2002,8 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
             stopChat();
         }
         resetConnection();
+        setBooking(null);
+        setProductSearch(null);
         setMessages([]);
         setInputValue('');
         setHistoryList([]);
@@ -1789,11 +2015,9 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         setIsCCEnabled(false);
         setActiveTab('chat');
         setAttachedFile(null);
-        localStorage.removeItem('coreply_last_email');
-        localStorage.removeItem('coreply_last_name');
-        localStorage.removeItem('coreply_last_phone');
-        localStorage.removeItem('coreply_last_address');
-        localStorage.removeItem('coreply_last_conversation_id');
+        if (!isBuilderPreview) {
+            for (const field of ['email','name','phone','address','conversation']) sessionStorage.removeItem(visitorKey(field));
+        }
         setGuestEmail('');
         setGuestName('');
         setGuestPhone('');
@@ -1814,32 +2038,29 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     };
 
     const getContainerStyles = () => {
-        if (mode === 'widget') return { width: '100%', height: '100%', minHeight: '100%', borderRadius: '20px', display: 'flex', flexDirection: 'column' as const };
+        if (mode === 'widget') return { width: '100%', height: '100dvh', maxHeight: '100dvh', borderRadius: '20px', display: 'flex', flexDirection: 'column' as const };
         const widths = { 'Minimal': 330, 'Compact': 375, 'Full': 420 };
-        const tabHeights: Record<string, { Minimal: number; Compact: number; Full: number }> = {
-            voice: { Minimal: 700, Compact: 780, Full: 860 },
-            chat: { Minimal: 560, Compact: 640, Full: 740 },
-            bookings: { Minimal: 560, Compact: 640, Full: 740 },
-            history: { Minimal: 560, Compact: 640, Full: 740 },
-        };
+        const heights = { Minimal: 560, Compact: 640, Full: 740 };
         const scale = config.mobileSize === 'Small' ? 0.9 : config.mobileSize === 'Large' ? 1.1 : 1;
         const layoutKey = (config.layout || 'Compact') as 'Minimal' | 'Compact' | 'Full';
-        const baseHeight = (tabHeights[activeTab] || tabHeights.chat)[layoutKey] || tabHeights.chat.Compact;
+        const baseHeight = heights[layoutKey] || heights.Compact;
 
+        const bounded = mode === 'builder';
         if (viewMode === 'desktop') {
             return {
-                width: `${(widths[layoutKey] || widths.Compact) * scale}px`,
-                maxWidth: 'calc(100vw - 220px)',
-                height: `${baseHeight * scale}px`,
+                width: bounded ? '100%' : `${(widths[layoutKey] || widths.Compact) * scale}px`,
+                maxWidth: bounded ? '100%' : 'calc(100vw - 220px)',
+                height: bounded ? '100%' : `${baseHeight * scale}px`,
+                maxHeight: bounded ? '100%' : 'calc(100dvh - 7rem)',
                 borderRadius: '32px',
             };
         }
 
-        // Mobile-responsive: Use max-width on small screens
         return { 
             width: `min(${(widths[layoutKey] || 375) * scale}px, 100%)`, 
-            maxWidth: '100vw',
+            maxWidth: bounded ? '100%' : '100vw',
             height: `${baseHeight * scale}px`, 
+            maxHeight: bounded ? '100%' : 'calc(100dvh - 2rem)',
             borderRadius: '32px' 
         };
     };
@@ -1853,7 +2074,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         const isWidget = mode === 'widget';
         const anchor = config.launcherPosition === 'Left' ? 'left' : 'right';
         const callWrapperStyle: React.CSSProperties =
-            { position: 'fixed', inset: 0, pointerEvents: 'none' };
+            { position: mode === 'builder' ? 'absolute' : 'fixed', inset: 0, pointerEvents: 'none' };
 
         if (connectionState === 'active') {
             return (
@@ -1887,7 +2108,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         }
         // In widget mode the iframe body may have no height, so use fixed+inset-0 instead of relative h-full
         const wrapperStyle: React.CSSProperties =
-            { position: 'fixed', inset: 0, pointerEvents: 'none' };
+            { position: mode === 'builder' ? 'absolute' : 'fixed', inset: 0, pointerEvents: 'none' };
         const innerStyle: React.CSSProperties = {
             position: 'absolute',
             bottom: '16px',
@@ -1909,7 +2130,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
 
     return (
         <div style={getContainerStyles()} className={outerShellClass}>
-            <div className="pt-3 pb-2 px-4 flex items-end gap-3 shrink-0 z-20 relative transition-all duration-300" style={headerStyle}>
+            <div ref={menuRef} className="pt-3 pb-2 px-4 flex items-end gap-3 shrink-0 z-20 relative transition-all duration-300" style={headerStyle}>
                 {showHeaderPortrait ? (
                     <div className="relative z-10 -mb-2.5 -ml-1 transition-all duration-500">
                         <img src={config.avatarUrl} className="h-20 w-auto max-w-[100px] object-contain object-bottom drop-shadow-md" alt="Avatar" />
@@ -1931,22 +2152,20 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                         </p>
                     )}
                 </div>
-                <div className="absolute top-3 right-3 flex items-center gap-1.5">
-                    <div className="relative" ref={menuRef}>
-                        <button onClick={() => setIsHeaderMenuOpen(!isHeaderMenuOpen)} className={`min-w-[44px] min-h-[44px] w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full bg-white text-gray-900 shadow-lg hover:scale-105 transition-all ${isHeaderMenuOpen ? 'ring-2 ring-primary-500' : ''}`}><MenuVerticalIcon className="w-4 h-4" /></button>
-                        {isHeaderMenuOpen && (
-                            <div className="absolute top-full right-0 mt-2 w-48 bg-white dark:bg-[#1A1D23] rounded-xl shadow-2xl border border-gray-100 dark:border-white/10 py-1 overflow-hidden fade-in zoom-in-95 origin-top-right">
-                                <button onClick={handleNewChat} className="w-full text-left px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 flex items-center gap-2 transition-colors"><PlusIcon className="w-4 h-4" /> New Chat</button>
-                            </div>
-                        )}
-                    </div>
-                    <button onClick={() => onMinimize(true)} className="min-w-[44px] min-h-[44px] w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full bg-white text-gray-900 shadow-lg hover:scale-105 transition-all"><CloseIcon className="w-4 h-4" /></button>
+                <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+                    <button aria-label="Chat options" aria-expanded={isHeaderMenuOpen} onClick={() => setIsHeaderMenuOpen(!isHeaderMenuOpen)} className={`min-w-[44px] min-h-[44px] w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full bg-white text-gray-900 shadow-lg hover:scale-105 transition-all ${isHeaderMenuOpen ? 'ring-2 ring-primary-500' : ''}`}><MenuVerticalIcon className="w-4 h-4" /></button>
+                    <button aria-label="Minimize chat" title="Minimize chat" onClick={() => onMinimize(true)} className="min-w-[44px] min-h-[44px] w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full bg-white text-gray-900 shadow-lg hover:scale-105 transition-all"><Minus className="w-4 h-4" /></button>
                 </div>
+                {isHeaderMenuOpen && (
+                    <div className="absolute top-full right-3 z-20 mt-2 w-40 bg-white dark:bg-[#1A1D23] rounded-xl shadow-2xl border border-gray-100 dark:border-white/10 p-1 overflow-hidden fade-in zoom-in-95 origin-top-right">
+                        <button onClick={handleNewChat} className="w-full min-h-[44px] text-left px-3 rounded-lg text-[10px] font-black uppercase tracking-widest text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 flex items-center gap-3 transition-colors"><PlusIcon className="w-4 h-4 shrink-0" /> New Chat</button>
+                    </div>
+                )}
             </div>
 
             <div className={mainSurfaceClass}>
                 {config.enablePreChat && !isFormSubmitted ? (
-                    <div className="flex-1 p-8 flex flex-col animate-in fade-in duration-500 text-left">
+                    <div className="flex-1 min-h-0 overflow-y-auto p-6 flex flex-col animate-in fade-in duration-500 text-left">
                         <h2 className="text-xl font-black text-gray-900 dark:text-white uppercase mb-2 tracking-tight">{config.preChatTitle || 'Welcome'}</h2>
                         <p className="text-xs text-gray-500 dark:text-gray-400 mb-8 leading-relaxed">{config.preChatDisclaimer || 'Fill details to start.'}</p>
                         <div className="space-y-4">
@@ -1980,7 +2199,10 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                 ) : (
                     activeTab === 'chat' ? (
                         <>
-                            <div className="flex-1 overflow-y-auto p-4 scrollbar-thin text-left">
+                            <div className="flex-1 overflow-y-auto p-4 scrollbar-thin text-left" onScroll={e => {
+                                const el = e.currentTarget;
+                                followChat.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
+                            }}>
                                 {messages.length === 0 && config.welcomeMessage && (
                                     <div className="flex flex-col gap-3 animate-in fade-in">
                                         <div className="flex items-start gap-2">
@@ -1988,7 +2210,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                             <div className="bg-white dark:bg-[#1A1D23] px-4 py-2.5 text-[13px] rounded-2xl shadow-sm border border-gray-100 dark:border-white/5 font-medium">{config.welcomeMessage}</div>
                                         </div>
                                         {config.showButtons && config.greetingButtons && config.greetingButtons.length > 0 && (
-                                            <div className="ml-10 flex flex-wrap gap-2 animate-in slide-in-from-left-2 duration-700">
+                                            <div className="ml-10 flex flex-wrap gap-2 motion-safe:animate-in motion-safe:fade-in duration-150">
                                                 {config.greetingButtons.map(btn => (
                                                     <button key={btn.id} onClick={() => handleSendText(btn.text)} className="px-4 py-2 rounded-xl bg-white dark:bg-[#1A1D23] border border-gray-100 dark:border-white/5 text-[10px] font-black uppercase tracking-widest text-primary-600 dark:text-primary-400 shadow-sm hover:scale-105 active:scale-95 transition-all">{btn.text}</button>
                                                 ))}
@@ -2000,12 +2222,28 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                     <div key={m.id} className={`flex items-end gap-2 mb-3 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                                         {m.role === 'assistant' && <div className="w-6 h-6 rounded-full overflow-hidden shrink-0"><img src={config.avatarUrl} className="w-full h-full object-cover" alt="avatar" /></div>}
                                         <div
-                                            className={`px-4 py-2 text-sm rounded-2xl ${m.role === 'user' ? 'text-white rounded-br-none' : assistantBubbleClass}`}
+                                            className={`min-w-0 break-words px-4 py-2 text-sm rounded-2xl motion-safe:animate-in motion-safe:fade-in duration-150 ${m.role === 'user' ? 'text-white rounded-br-none' : assistantBubbleClass}`}
                                             style={m.role === 'user' ? { backgroundColor: config.headerColor } : {}}
-                                        >{m.text}</div>
+                                        >{m.role === 'assistant' ? <AssistantText text={m.text} /> : m.text}</div>
                                     </div>
                                 ))}
                                 {isTyping && <div className="p-4"><TypingIndicator /></div>}
+                                {config.showProductCards && productSearch !== null && <ProductCards key={productSearch} workspace={workspaceId} agent={agentId} search={productSearch} preview={isBuilderPreview} close={() => setProductSearch(null)} />}
+                                {config.showProductCards && config.showSuggestedActions !== false && !booking && !isTyping && productSearch === null &&
+                                    (!messages.length || /products?|catalog|shop\b/i.test(messages.at(-1)?.text || '')) &&
+                                    <button type="button" className="mr-1 rounded-full border border-primary-500 px-3 py-2 text-sm" onClick={() => setProductSearch('')}>Browse products</button>}
+                                {!booking && !isTyping && config.showSuggestedActions !== false && config.bookingSchedule &&
+                                    (!messages.length || /availability|schedule|appointment|book\b/i.test(messages.at(-1)?.text || '')) &&
+                                    !/booking confirmed|preview only/i.test(messages.at(-1)?.text || '') &&
+                                    <button type="button" className="rounded-full border border-primary-500 px-3 py-2 text-sm text-primary-600 dark:text-primary-300" onClick={() => startBooking()}>Check availability</button>}
+                                {booking && <BookingReview key={activeConversationId || 'preview'} initial={booking} schedule={config.bookingSchedule}
+                                    workspace={workspaceId} agent={agentId} conversation={activeConversationId} preview={false}
+                                    cancel={() => setBooking(null)} complete={summary => {
+                                        followChat.current = true;
+                                        setBooking(null);
+                                        void handleSaveMessage('assistant', summary);
+                                        if (!isBuilderPreview) void fetchHistory();
+                                    }} />}
                                 <div ref={messagesEndRef} />
                             </div>
                             {attachedFile && (
@@ -2031,7 +2269,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                     ) : activeTab === 'voice' ? (
                         <div className={voicePanelClass}>
                             {connectionState === 'active' ? (
-                                <div className="flex-1 flex flex-col h-full overflow-hidden">
+                                <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
                                     {!isCCEnabled && <div className={activeVoiceHeaderClass}>
                                             <span className={`text-sm font-semibold ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-300'}`}>{isAssistantSpeaking ? 'Talking' : 'Listening'}</span>
                                             <div className="flex items-center gap-1.5">
@@ -2063,20 +2301,18 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                                 </div>
                                             </div>
                                         ) : (
-                                            <div className="flex-1 flex items-center justify-center">
+                                            <div className="min-h-full flex items-center justify-center py-2">
                                                 <div className={`${activeVoiceCardClass} text-center`}>
                                                     <div className={`relative mx-auto mb-6 flex items-center justify-center ${isMinimalLayout ? 'h-28 w-28' : 'h-40 w-40'}`}>
-                                                        {isJotformTheme ? (
-                                                            <div className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(217,178,155,0.26)_0%,rgba(255,255,255,0)_68%)]"></div>
-                                                        ) : (
-                                                            <>
-                                                                <div className="absolute inset-2 rounded-full bg-primary-500/10 animate-ping" style={{ animationDuration: '2.2s' }}></div>
-                                                                <div className="absolute inset-5 rounded-full bg-primary-400/10 animate-ping" style={{ animationDuration: '2.2s', animationDelay: '0.4s' }}></div>
-                                                            </>
-                                                        )}
+                                                        <div aria-hidden="true" className="absolute inset-0">
+                                                            {Array.from({ length: 16 }, (_, index) => (
+                                                                <div key={index} className="absolute inset-0" style={{ transform: `rotate(${index * 22.5}deg)` }}>
+                                                                    <span className={`absolute top-0 left-1/2 -translate-x-1/2 rounded-full bg-primary-500 ${isAssistantSpeaking ? 'voice-particle h-2 w-2' : 'h-1.5 w-1.5 opacity-40'}`} style={{ backgroundColor: accentColor, animationDelay: `${index * 80}ms` }} />
+                                                                </div>
+                                                            ))}
+                                                        </div>
                                                         <div className={`relative overflow-hidden rounded-full border-4 ${isMinimalLayout ? 'h-24 w-24' : 'h-32 w-32'} ${isJotformTheme ? 'border-[#f2e2d8] bg-[#f8ebe3]' : 'border-white bg-gray-100 dark:border-white/10'}`}>
                                                             <img src={config.avatarUrl} className="h-full w-full object-cover" alt="avatar" />
-                                                            {isAssistantSpeaking && <div className={`absolute inset-0 flex items-center justify-center gap-1 ${isJotformTheme ? 'bg-[#7b3416]/10' : 'bg-primary-600/10'}`}><div className="w-1.5 h-10 bg-white rounded-full animate-bounce"></div><div className="w-1.5 h-14 bg-white rounded-full animate-bounce delay-100"></div><div className="w-1.5 h-10 bg-white rounded-full animate-bounce delay-200"></div></div>}
                                                         </div>
                                                     </div>
                                                     <h3 className={`${isMinimalLayout ? 'text-2xl' : 'text-4xl'} font-black tracking-tight ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-900 dark:text-white uppercase'}`}>{config.assistantName}</h3>
@@ -2086,9 +2322,9 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                         )}
                                     </div>
                                     <div className={activeVoiceControlsClass}>
-                                        <button onClick={toggleMute} className={`${isMinimalLayout ? 'min-w-[46px] min-h-[46px] w-12 h-12' : 'min-w-[56px] min-h-[56px] w-14 h-14'} rounded-full border shadow-lg transition-all ${isMuted ? 'bg-red-500 text-white border-red-500' : isJotformTheme ? 'bg-[#eef0ff] text-[#4c5188] border-[#e0e4fb]' : 'bg-white text-primary-600 border-white dark:bg-[#151924] dark:border-white/10'}`}>{isMuted ? <MicOffIcon className={`${isMinimalLayout ? 'w-5 h-5' : 'w-6 h-6'}`} /> : <MicIcon className={`${isMinimalLayout ? 'w-5 h-5' : 'w-6 h-6'}`} />}</button>
-                                        <button onClick={() => setIsCCEnabled(!isCCEnabled)} className={`${isMinimalLayout ? 'min-w-[46px] min-h-[46px] w-12 h-12' : 'min-w-[56px] min-h-[56px] w-14 h-14'} rounded-full flex items-center justify-center shadow-lg transition-colors ${isCCEnabled ? 'text-white' : isJotformTheme ? 'bg-white text-[#7b3416] border border-[#ead9cf]' : 'bg-white text-gray-400 border border-gray-100 dark:bg-[#151924] dark:border-white/10'}`} style={isCCEnabled ? { backgroundColor: accentColor } : {}}><CCIcon className={`${isMinimalLayout ? 'w-4 h-4' : 'w-5 h-5'}`} /></button>
-                                        <button onClick={stopChat} className={`${isMinimalLayout ? 'min-w-[54px] min-h-[54px] w-14 h-14' : 'min-w-[64px] min-h-[64px] w-16 h-16'} bg-red-500 text-white rounded-full flex items-center justify-center shadow-2xl border-4 border-white/20 active:scale-95`}><PhoneOffIcon className={`${isMinimalLayout ? 'w-5 h-5' : 'w-6 h-6'}`} /></button>
+                                        <button aria-label={isMuted ? 'Unmute microphone' : 'Mute microphone'} aria-pressed={isMuted} onClick={toggleMute} className={`${isMinimalLayout ? 'min-w-[46px] min-h-[46px] w-12 h-12' : 'min-w-[56px] min-h-[56px] w-14 h-14'} flex items-center justify-center rounded-full border shadow-lg transition-all ${isMuted ? 'bg-red-500 text-white border-red-500' : isJotformTheme ? 'bg-[#eef0ff] text-[#4c5188] border-[#e0e4fb]' : 'bg-white text-primary-600 border-white dark:bg-[#151924] dark:border-white/10'}`}>{isMuted ? <MicOffIcon className={`${isMinimalLayout ? 'w-5 h-5' : 'w-6 h-6'}`} /> : <MicIcon className={`${isMinimalLayout ? 'w-5 h-5' : 'w-6 h-6'}`} />}</button>
+                                        <button aria-label="Closed captions" aria-pressed={isCCEnabled} onClick={() => setIsCCEnabled(!isCCEnabled)} className={`${isMinimalLayout ? 'min-w-[46px] min-h-[46px] w-12 h-12' : 'min-w-[56px] min-h-[56px] w-14 h-14'} rounded-full flex items-center justify-center shadow-lg transition-colors ${isCCEnabled ? 'text-white' : isJotformTheme ? 'bg-white text-[#7b3416] border border-[#ead9cf]' : 'bg-white text-gray-400 border border-gray-100 dark:bg-[#151924] dark:border-white/10'}`} style={isCCEnabled ? { backgroundColor: accentColor } : {}}><Captions className={`${isMinimalLayout ? 'w-5 h-5' : 'w-6 h-6'}`} /></button>
+                                        <button aria-label="End call" onClick={stopChat} className={`${isMinimalLayout ? 'min-w-[54px] min-h-[54px] w-14 h-14' : 'min-w-[64px] min-h-[64px] w-16 h-16'} bg-red-500 text-white rounded-full flex items-center justify-center shadow-2xl border-4 border-white/20 active:scale-95`}><PhoneOffIcon className={`${isMinimalLayout ? 'w-5 h-5' : 'w-6 h-6'}`} /></button>
                                     </div>
                                 </div>
                             ) : connectionState === 'connecting' ? (
@@ -2117,6 +2353,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                         <h3 className={`text-3xl font-black ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-900 dark:text-white uppercase'}`}>{config.assistantName}</h3>
                                         <p className={`mt-2 text-sm font-medium ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-400 uppercase tracking-wide'}`}>{universalVoiceRole}</p>
                                         <div className={`mt-8 flex items-center justify-center gap-3 text-lg font-semibold ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-700 dark:text-gray-100'}`}><PhoneOffIcon className="w-5 h-5" /> Call ended <span className={`font-mono text-xl font-black ${isJotformTheme ? 'text-[#7b3416]' : 'text-primary-600'}`}>{formatDuration(callDuration)}</span></div>
+                                        {endedForInactivity && <p className="mt-3 text-sm text-gray-500" role="status">The call ended because no reply was received.</p>}
                                         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
                                             <button onClick={restartVoiceChat} className={`rounded-full border px-6 py-3 text-sm font-black shadow-sm transition-all ${isJotformTheme ? 'border-[#dfc6b8] text-[#7b3416] hover:bg-[#f6ece5]' : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5'}`}>Call Again</button>
                                             <button onClick={() => { resetConnection(); setActiveTab('chat'); }} className={`rounded-full border px-6 py-3 text-sm font-black shadow-sm transition-all ${isJotformTheme ? 'border-[#dfc6b8] text-[#7b3416] hover:bg-[#f6ece5]' : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5'}`}>Back to Chat</button>
@@ -2129,6 +2366,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                         <div className="mx-auto mb-6 h-36 w-36 overflow-hidden rounded-full border-4 border-white shadow-2xl"><img src={config.avatarUrl} className="h-full w-full object-cover" alt="avatar" /></div>
                                         <h3 className={`text-4xl font-black tracking-tight ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-900 dark:text-white uppercase'}`}>{config.assistantName}</h3>
                                         <p className={`mt-2 text-sm font-medium ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-400 uppercase tracking-wide'}`}>{universalVoiceRole}</p>
+                                        {connectionState === 'error' && voiceError && <p role="alert" className="mt-3 text-sm text-red-600">{voiceError.message}</p>}
                                         <button onClick={() => { void startChat(); }} className={`mt-8 inline-flex items-center justify-center gap-3 rounded-full px-10 py-4 text-lg font-black text-white shadow-2xl active:scale-95 ${isJotformTheme ? 'shadow-[0_20px_45px_rgba(123,52,22,0.22)]' : ''}`} style={{ backgroundColor: config.headerColor }}><MicIcon className="w-6 h-6" /> Talk to {config.assistantName}</button>
                                     </div>
                                 </div>
@@ -2205,8 +2443,58 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                 <div className={`h-16 flex items-center justify-around relative ${isJotformTheme ? 'after:absolute after:left-8 after:right-8 after:top-0 after:h-px after:bg-[#e5d4ca]' : ''}`}>
                     {config.enableChat !== false && <button onClick={() => setActiveTab('chat')} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'chat' ? navActiveClass : navInactiveClass}`}><MessageSquareIcon className="w-5 h-5" /><span className={`text-[9px] font-black ${isJotformTheme ? '' : 'uppercase'}`}>Chat</span></button>}
                     {config.enableVoice !== false && <button onClick={() => setActiveTab('voice')} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'voice' ? navActiveClass : navInactiveClass}`}><VoiceBarIcon className="w-5 h-5" /><span className={`text-[9px] font-black ${isJotformTheme ? '' : 'uppercase'}`}>Voice</span></button>}
-                    <button onClick={() => { setActiveTab('bookings'); if (guestEmail || guestPhone || activeConversationId) fetchHistory(); }} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'bookings' ? navActiveClass : navInactiveClass}`}><CalendarIcon className="w-5 h-5" /><span className={`text-[9px] font-black ${isJotformTheme ? '' : 'uppercase'}`}>Bookings</span></button>
-                    {config.enableHistory !== false && <button onClick={() => { setActiveTab('history'); if (guestEmail || guestPhone || activeConversationId) fetchHistory(); }} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'history' ? navActiveClass : navInactiveClass}`}><ClockIcon className="w-5 h-5" /><span className={`text-[9px] font-black ${isJotformTheme ? '' : 'uppercase'}`}>History</span></button>}
+                    <button onClick={async () => {
+                        setActiveTab('bookings');
+                        if (mode === 'widget' && workspaceId) {
+                            try {
+                                const response = await fetch(apiUrl('/api/public/conversation/history'), {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                        workspace_id: workspaceId,
+                                        conversation_id: activeConversationId,
+                                        phone: normalizePhone(guestPhone) || null,
+                                        email: guestEmail.toLowerCase().trim() || null,
+                                    }),
+                                });
+                                const payload = await response.json().catch(() => ({}));
+                                if (response.ok) {
+                                    setHistoryList(Array.isArray(payload.conversations) ? payload.conversations : []);
+                                    setBookingList(Array.isArray(payload.bookings) ? payload.bookings : []);
+                                }
+                            } catch (error) {
+                                console.error('[ChatbotPreview] public bookings refresh error:', error);
+                            }
+                        } else if (guestEmail || guestPhone || activeConversationId) {
+                            fetchHistory();
+                        }
+                    }} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'bookings' ? navActiveClass : navInactiveClass}`}><CalendarIcon className="w-5 h-5" /><span className={`text-[9px] font-black ${isJotformTheme ? '' : 'uppercase'}`}>Bookings</span></button>
+                    {config.enableHistory !== false && <button onClick={async () => {
+                        setActiveTab('history');
+                        if (mode === 'widget' && workspaceId) {
+                            try {
+                                const response = await fetch(apiUrl('/api/public/conversation/history'), {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                        workspace_id: workspaceId,
+                                        conversation_id: activeConversationId,
+                                        phone: normalizePhone(guestPhone) || null,
+                                        email: guestEmail.toLowerCase().trim() || null,
+                                    }),
+                                });
+                                const payload = await response.json().catch(() => ({}));
+                                if (response.ok) {
+                                    setHistoryList(Array.isArray(payload.conversations) ? payload.conversations : []);
+                                    setBookingList(Array.isArray(payload.bookings) ? payload.bookings : []);
+                                }
+                            } catch (error) {
+                                console.error('[ChatbotPreview] public history refresh error:', error);
+                            }
+                        } else if (guestEmail || guestPhone || activeConversationId) {
+                            fetchHistory();
+                        }
+                    }} className={`flex-1 flex flex-col items-center gap-1 transition-colors ${activeTab === 'history' ? navActiveClass : navInactiveClass}`}><ClockIcon className="w-5 h-5" /><span className={`text-[9px] font-black ${isJotformTheme ? '' : 'uppercase'}`}>History</span></button>}
                 </div>
                 <p className={`text-center pb-2 opacity-70 ${isJotformTheme ? 'text-[10px] font-medium text-[#b08f80]' : 'text-[8px] font-black text-gray-400 uppercase tracking-widest opacity-50'}`}>Powered by coreply.my</p>
             </div>
