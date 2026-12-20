@@ -920,14 +920,13 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     }, [activeConversationId, isBuilderPreview]);
 
     const fetchHistory = async () => {
-        if (isBuilderPreview) return;
         const normalizedPhone = normalizePhone(guestPhone);
         const normalizedEmail = guestEmail.toLowerCase().trim();
         if (!workspaceId || (!normalizedPhone && !normalizedEmail && !activeConversationId)) return;
         setIsLoadingHistory(true);
         try {
             const { data: { session } } = await supabase.auth.getSession();
-            if (mode === 'widget' || !session?.access_token) {
+            if (isBuilderPreview || mode === 'widget' || !session?.access_token) {
                 const response = await fetch(apiUrl('/api/public/conversation/history'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -1051,7 +1050,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
 
     const loadConversationMessages = async (conversationId: string) => {
         const { data: { session } } = await supabase.auth.getSession();
-        if (mode === 'widget' || !session?.access_token) {
+        if (isBuilderPreview || mode === 'widget' || !session?.access_token) {
             const response = await fetch(apiUrl('/api/public/conversation/messages'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -1121,9 +1120,32 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         
         // Optimistic UI
         setMessages(prev => [...prev, newMessage]);
-        if (isBuilderPreview) return newMessage;
+        if (isBuilderPreview) {
+            let currentConvId = activeConvIdRef.current;
+            if (!currentConvId) {
+                currentConvId = await ensureConversationExists();
+            }
+            if (currentConvId && !currentConvId.startsWith('mock-conv-')) {
+                try {
+                    await fetch(apiUrl('/api/public/conversation/message'), {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            workspace_id: workspaceId,
+                            agent_id: agentId,
+                            conversation_id: currentConvId,
+                            role: role === 'user' ? 'user' : 'agent',
+                            content: text,
+                        }),
+                    });
+                } catch (e) {
+                    console.error('Builder preview history persist error:', e);
+                }
+            }
+            return newMessage;
+        }
         const { data: { session } } = await supabase.auth.getSession();
-        if (mode === 'widget' || !session?.access_token) {
+        if (isBuilderPreview || mode === 'widget' || !session?.access_token) {
             let currentConvId = activeConvIdRef.current;
             if (!currentConvId) {
                 currentConvId = await ensureConversationExists();
@@ -1548,7 +1570,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         );
 
         const { data: { session } } = await supabase.auth.getSession();
-        if (mode === 'widget' || !session?.access_token) {
+        if (isBuilderPreview || mode === 'widget' || !session?.access_token) {
             try {
                 const response = await fetch(apiUrl('/api/public/conversation/start'), {
                     method: 'POST',
@@ -1686,19 +1708,9 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         const canonicalPhone = normalizePhone(phoneOverride || guestPhone) || '';
         const hasRealEmail = isRealEmail(email);
         const phone = canonicalPhone || undefined;
-        if (isBuilderPreview) {
-            setGuestEmail(email);
-            setGuestName(name);
-            setGuestAddress(address);
-            setGuestPhone(canonicalPhone);
-            guestEmailRef.current = email;
-            hasStartedRef.current = true;
-            setIsFormSubmitted(true);
-            return;
-        }
         const canPersist = Boolean(workspaceId && agentId);
         const { data: { session } } = await supabase.auth.getSession();
-        if (mode === 'widget' || !session?.access_token) {
+        if (isBuilderPreview || mode === 'widget' || !session?.access_token) {
             const conversationId = await ensureConversationExists(name, hasRealEmail ? email : undefined, phone, address);
             setGuestEmail(email);
             setGuestName(name);
@@ -2227,7 +2239,17 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                         >{m.role === 'assistant' ? <AssistantText text={m.text} /> : m.text}</div>
                                     </div>
                                 ))}
-                                {isTyping && <div className="p-4"><TypingIndicator /></div>}
+                                {isTyping && (
+                                    <div className="mb-3 flex items-end gap-2 justify-start" aria-live="polite">
+                                        <div className="h-6 w-6 shrink-0 overflow-hidden rounded-full">
+                                            <img src={config.avatarUrl} className="h-full w-full object-cover" alt="" />
+                                        </div>
+                                        <div className="flex items-center gap-2 rounded-2xl rounded-bl-none border border-gray-100 bg-gray-50 px-3 py-2 text-xs font-medium text-gray-500 shadow-sm dark:border-white/5 dark:bg-white/5 dark:text-gray-300">
+                                            <span>Typing</span>
+                                            <TypingIndicator />
+                                        </div>
+                                    </div>
+                                )}
                                 {config.showProductCards && productSearch !== null && <ProductCards key={productSearch} workspace={workspaceId} agent={agentId} search={productSearch} preview={isBuilderPreview} close={() => setProductSearch(null)} />}
                                 {config.showProductCards && config.showSuggestedActions !== false && !booking && !isTyping && productSearch === null &&
                                     (!messages.length || /products?|catalog|shop\b/i.test(messages.at(-1)?.text || '')) &&
@@ -2307,7 +2329,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                                         <div aria-hidden="true" className="absolute inset-0">
                                                             {Array.from({ length: 16 }, (_, index) => (
                                                                 <div key={index} className="absolute inset-0" style={{ transform: `rotate(${index * 22.5}deg)` }}>
-                                                                    <span className={`absolute top-0 left-1/2 -translate-x-1/2 rounded-full bg-primary-500 ${isAssistantSpeaking ? 'voice-particle h-2 w-2' : 'h-1.5 w-1.5 opacity-40'}`} style={{ backgroundColor: accentColor, animationDelay: `${index * 80}ms` }} />
+                                                                    <span className={`absolute top-0 left-1/2 -translate-x-1/2 rounded-full bg-primary-500 ${isAssistantSpeaking ? 'voice-particle h-2 w-2' : connectionState === 'active' ? 'voice-particle-listening h-1.5 w-1.5' : 'h-1.5 w-1.5 opacity-40'}`} style={{ backgroundColor: accentColor, animationDelay: `${index * 55}ms` }} />
                                                                 </div>
                                                             ))}
                                                         </div>

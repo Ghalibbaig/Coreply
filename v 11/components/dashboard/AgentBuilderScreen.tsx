@@ -510,7 +510,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
 
                         <div className={`flex-1 min-w-0 h-full relative z-10 flex flex-col overflow-hidden ${isSidebarOpen ? 'lg:pr-[340px]' : ''}`}>
                             <div role="status" className="relative z-30 mx-3 mt-3 shrink-0 rounded-xl border border-blue-200 bg-white/95 px-3 py-2 text-xs text-blue-900 shadow-sm dark:border-blue-800 dark:bg-slate-900/95 dark:text-blue-100">
-                                Test preview: conversations and bookings are not saved. AI text uses saved agent settings. AI and voice may incur usage.
+                                Test preview: conversations and bookings are recorded for testing. AI text uses saved agent settings. AI and voice may incur usage.
                             </div>
                             {isLivePreview && !hasWebsiteUrl && (
                                 <div className="relative z-30 mx-3 mt-3 flex shrink-0 items-start gap-3 rounded-xl border border-blue-200 bg-white/95 p-3 text-left shadow-sm dark:border-blue-800 dark:bg-slate-900/95">
