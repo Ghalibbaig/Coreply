@@ -4,6 +4,10 @@ import { ArrowLeftIcon } from '../icons/ArrowLeftIcon';
 import { BriefcaseIcon } from '../icons/BriefcaseIcon';
 import { EditIcon } from '../icons/EditIcon';
 import { AlertTriangleIcon } from '../icons/AlertTriangleIcon';
+import { Button } from '../atoms/Button';
+import { Card } from '../atoms/Card';
+import { Input } from '../atoms/Input';
+import PageShell from '../layouts/foundation/PageShell';
 
 interface CreateWorkspaceScreenProps {
     onBack: () => void;
@@ -49,19 +53,15 @@ const CreateWorkspaceScreen: React.FC<CreateWorkspaceScreenProps> = ({ onBack, o
 
 
     return (
-        <div className="w-full h-full flex flex-col animate-in fade-in duration-300 bg-[#020617]">
-             <header className="bg-white/5 backdrop-blur-xl border-b border-white/5 px-6 h-16 flex items-center flex-shrink-0 z-10 sticky top-0">
-                <div className="flex items-center gap-3">
-                    <button onClick={onBack} disabled={isLoading} className="p-2 rounded-full hover:bg-white/5 text-gray-400 transition-colors disabled:opacity-50">
-                        <ArrowLeftIcon className="w-5 h-5" />
-                    </button>
-                    <div className="w-px h-6 bg-white/10"></div>
-                    <h1 className="text-sm font-black uppercase tracking-widest text-white truncate">Create New Workspace</h1>
-                </div>
-            </header>
-            <main className="flex-1 overflow-y-auto p-6 flex items-center justify-center">
-                <div className="w-full max-w-lg">
-                    <form onSubmit={handleSubmit} className="bg-[#0F1115] rounded-[40px] shadow-2xl border border-white/5 p-10">
+        <PageShell
+            title="Create New Workspace"
+            actions={<Button variant="ghost" size="sm" onClick={onBack} disabled={isLoading} leftIcon={<ArrowLeftIcon className="w-5 h-5" />}>Back</Button>}
+            className="animate-in fade-in duration-300"
+            viewportClassName="bg-bg-subtle"
+            bodyClassName="flex items-center"
+        >
+                <div className="w-full max-w-lg mx-auto">
+                    <Card as="form" onSubmit={handleSubmit} variant="raised" padding="lg" className="p-6 sm:p-10">
                         <div className="text-center mb-8">
                             <div className="w-20 h-20 mx-auto rounded-3xl flex items-center justify-center mb-6 relative group shadow-2xl" style={{ backgroundColor: color }}>
                                 {logo ? (
@@ -86,56 +86,54 @@ const CreateWorkspaceScreen: React.FC<CreateWorkspaceScreenProps> = ({ onBack, o
                                         type="button"
                                         disabled={isLoading}
                                         onClick={() => setColor(presetColor)}
-                                        className={`w-5 h-5 rounded-full transition-all ${color === presetColor ? 'ring-2 ring-offset-2 ring-primary-500 ring-offset-[#0F1115] scale-110' : ''} disabled:opacity-50`}
+                                        className={`w-5 h-5 rounded-full transition-all ${color === presetColor ? 'ring-2 ring-offset-2 ring-primary-500 ring-offset-surface scale-110' : ''} disabled:opacity-50`}
                                         style={{ backgroundColor: presetColor }}
                                     />
                                 ))}
                             </div>
-                            <h2 className="text-2xl font-black text-white uppercase tracking-tight">Name your workspace</h2>
-                            <p className="text-gray-500 font-bold text-xs uppercase tracking-widest mt-2">Add a logo and choose a color to personalize it.</p>
+                            <h2 className="text-2xl font-bold text-fg-primary">Name your workspace</h2>
+                            <p className="text-fg-muted text-sm mt-2">Add a logo and choose a color to personalize it.</p>
                         </div>
                         
                         {error && (
-                            <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 text-red-500 rounded-2xl text-[10px] font-black uppercase tracking-widest flex items-center gap-3 animate-in shake duration-300">
+                            <div className="mb-6 p-4 bg-state-error/10 border border-state-error/20 text-state-error rounded-lg text-xs font-semibold flex items-center gap-3">
                                 <AlertTriangleIcon className="w-4 h-4" /> {error}
                             </div>
                         )}
 
                         <div className="space-y-6">
                             <div>
-                                <label htmlFor="workspaceName" className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-2 block px-1">Workspace Name</label>
-                                <input
+                                <Input
                                     type="text"
                                     id="workspaceName"
+                                    label="Workspace Name"
                                     value={name}
                                     onChange={(e) => setName(e.target.value)}
                                     placeholder="e.g., CoReply Inc."
                                     disabled={isLoading}
-                                    className="w-full bg-white/5 border-none rounded-2xl p-4 text-sm font-bold text-white placeholder-gray-700 focus:ring-4 focus:ring-primary-500/10 outline-none ring-0 transition-all disabled:opacity-50"
                                     autoFocus
                                 />
                             </div>
                         </div>
 
                         <div className="mt-10 flex flex-col gap-3">
-                            <button 
+                            <Button 
                                 type="submit" 
                                 disabled={!name.trim() || isLoading} 
-                                className="w-full font-black text-white py-4 rounded-2xl transition-all text-xs uppercase tracking-[0.2em] shadow-xl disabled:bg-gray-800 disabled:text-gray-600 disabled:cursor-not-allowed active:scale-95 flex items-center justify-center gap-3"
+                                loading={isLoading}
+                                size="lg"
+                                fullWidth
                                 style={{ backgroundColor: (name.trim() && !isLoading) ? color : undefined }}
                             >
-                                {isLoading ? (
-                                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                                ) : 'Create Workspace'}
-                            </button>
-                             <button type="button" onClick={onBack} disabled={isLoading} className="w-full font-black text-gray-500 py-3 rounded-2xl hover:text-white transition-colors text-[10px] uppercase tracking-widest disabled:opacity-50">
+                                Create Workspace
+                            </Button>
+                             <Button type="button" variant="ghost" onClick={onBack} disabled={isLoading} fullWidth>
                                 Cancel
-                            </button>
+                            </Button>
                         </div>
-                    </form>
+                    </Card>
                 </div>
-            </main>
-        </div>
+        </PageShell>
     );
 };
 
