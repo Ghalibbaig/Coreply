@@ -31,3 +31,9 @@ export type { SkeletonProps } from './Skeleton';
 
 export { Tabs }      from './Tabs';
 export type { TabsProps, Tab } from './Tabs';
+
+export { ChatMessage } from './ChatMessage';
+export type { ChatMessageProps } from './ChatMessage';
+
+export { VoiceStatus } from './VoiceStatus';
+export type { VoiceStatusProps } from './VoiceStatus';

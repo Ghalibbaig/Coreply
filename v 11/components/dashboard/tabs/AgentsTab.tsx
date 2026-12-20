@@ -31,6 +31,7 @@ import {
     DropdownMenuTrigger,
 } from '../../atoms/DropdownMenu';
 import { PageShell } from '../../layouts';
+import { Card } from '../../atoms/Card';
 
 
 const getStatusColor = (status: 'Live' | 'Draft' | 'Training') => {
@@ -43,7 +44,7 @@ const getStatusColor = (status: 'Live' | 'Draft' | 'Training') => {
 
 const AgentCard: React.FC<{ agent: Agent, onOpen: () => void, onEdit: () => void, onDelete: () => void }> = ({ agent, onOpen, onEdit, onDelete }) => {
     return (
-        <article className="group relative flex flex-col rounded-xl border border-border-default bg-surface p-4 transition-colors hover:border-border-strong">
+        <Card as="article" variant="default" padding="md" hoverable className="group relative flex flex-col">
             <div className="mb-4 flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
                      <img src={agent.config.avatarUrl || '/icons/icon-192.svg'} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/icons/icon-192.svg'; }} alt="" className="h-10 w-10 rounded-full border border-border-default object-cover" />
@@ -94,7 +95,7 @@ const AgentCard: React.FC<{ agent: Agent, onOpen: () => void, onEdit: () => void
                     Test Chat
                 </Button>
             </div>
-        </article>
+        </Card>
     );
 };
 

@@ -19,6 +19,7 @@ import { TelegramIcon } from '../icons/TelegramIcon';
 import { InboxIcon } from '../icons/InboxIcon';
 import { MessageSquareIcon } from '../icons/MessageSquareIcon';
 import { PageShell, AsyncStateFrame } from '../layouts';
+import { Card } from '../atoms/Card';
 import { CHANNEL_ICONS } from '../../utils/constants';
 
 
@@ -32,7 +33,7 @@ const getStatusColor = (status: 'Live' | 'Draft' | 'Training') => {
 }
 
 const AgentCard: React.FC<{ agent: Agent & { workspaceName: string }, onOpen: () => void }> = ({ agent, onOpen }) => (
-    <div className="group relative bg-white dark:bg-gradient-to-br dark:from-[#0F1115] dark:via-[#13151A] dark:to-[#0F1115] rounded-2xl shadow-sm border border-gray-200 dark:border-white/[0.08] p-5 sm:p-6 flex flex-col transition-all duration-500 hover:-translate-y-2 hover:border-primary-500/40 hover:shadow-[0_20px_60px_rgba(99,102,241,0.15)] dark:hover:shadow-[0_20px_60px_rgba(99,102,241,0.25)] before:absolute before:inset-0 before:rounded-2xl before:bg-gradient-to-br before:from-white/[0.02] before:to-transparent before:opacity-0 hover:before:opacity-100 before:transition-opacity before:pointer-events-none">
+    <Card as="article" variant="raised" padding="lg" hoverable className="group relative flex flex-col rounded-2xl">
         <div className="flex items-start justify-between mb-4 relative z-10">
             <div className="flex items-center gap-3">
                  <div className="relative">
@@ -61,7 +62,7 @@ const AgentCard: React.FC<{ agent: Agent & { workspaceName: string }, onOpen: ()
                 <MessageSquareIcon className="w-4 h-4" /> Test Chat
             </button>
         </div>
-    </div>
+    </Card>
 );
 
 const CreateAgentCard: React.FC<{ onClick: () => void }> = ({ onClick }) => (

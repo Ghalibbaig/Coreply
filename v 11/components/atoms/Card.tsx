@@ -40,10 +40,10 @@ export const Card: React.FC<CardProps> = ({
   <Tag
     onClick={onClick}
     className={[
-      'rounded-xl transition-colors duration-150',
+      'rounded-xl transition-[transform,border-color,box-shadow,background-color] duration-180',
       variantClasses[variant],
       paddingClasses[padding],
-      hoverable || onClick ? 'cursor-pointer hover:border-primary-500/30 hover:shadow-elev-2' : '',
+      hoverable || onClick ? 'cursor-pointer hover:-translate-y-0.5 hover:border-primary-500/30 hover:shadow-elev-2 motion-safe:active:translate-y-0 motion-safe:active:scale-[0.995]' : '',
       className,
     ].join(' ')}
   >

@@ -49,7 +49,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
       ref={ref}
       disabled={isDisabled}
       className={[
-        'inline-flex items-center justify-center transition-colors duration-150',
+        'inline-flex items-center justify-center transition-[transform,background-color,border-color,color,box-shadow] duration-150 motion-safe:active:scale-[0.98]',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 focus-visible:ring-offset-2',
         'select-none cursor-pointer',
         'disabled:cursor-not-allowed',

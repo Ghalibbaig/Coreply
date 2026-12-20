@@ -31,6 +31,7 @@ import { CalendarIcon } from './icons/CalendarIcon';
 import { PlusIcon } from './icons/PlusIcon.tsx';
 import { MaximizeIcon } from './icons/MaximizeIcon.tsx';
 import GreetingPreview from './GreetingPreview';
+import { ChatMessage } from './atoms/ChatMessage';
 
 type SharedPreviewSession = {
     messages: TranscriptEntry[];
@@ -2266,13 +2267,14 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                     </div>
                                 )}
                                 {messages.map(m => (
-                                    <div key={m.id} className={`flex items-end gap-2 mb-3 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                                        {m.role === 'assistant' && <div className="w-6 h-6 rounded-full overflow-hidden shrink-0"><img src={config.avatarUrl} className="w-full h-full object-cover" alt="avatar" /></div>}
-                                        <div
-                                            className={`min-w-0 break-words px-4 py-2 text-sm rounded-2xl motion-safe:animate-in motion-safe:fade-in duration-150 ${m.role === 'user' ? 'text-white rounded-br-none' : assistantBubbleClass}`}
-                                            style={m.role === 'user' ? { backgroundColor: config.headerColor } : {}}
-                                        >{m.role === 'assistant' ? <AssistantText text={m.text} /> : m.text}</div>
-                                    </div>
+                                    <ChatMessage
+                                        key={m.id}
+                                        role={m.role}
+                                        avatarUrl={m.role === 'assistant' ? config.avatarUrl : undefined}
+                                        accentColor={config.headerColor}
+                                    >
+                                        {m.role === 'assistant' ? <AssistantText text={m.text} /> : m.text}
+                                    </ChatMessage>
                                 ))}
                                 {isTyping && (
                                     <div className="mb-3 flex items-end gap-2 justify-start" aria-live="polite">
