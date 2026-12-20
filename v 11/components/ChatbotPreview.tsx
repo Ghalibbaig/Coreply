@@ -2165,9 +2165,9 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
 
             <div className={mainSurfaceClass}>
                 {config.enablePreChat && !isFormSubmitted ? (
-                    <div className="flex-1 min-h-0 overflow-y-auto p-6 flex flex-col animate-in fade-in duration-500 text-left">
+                    <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 flex flex-col animate-in fade-in duration-500 text-left">
                         <h2 className="text-xl font-black text-gray-900 dark:text-white uppercase mb-2 tracking-tight">{config.preChatTitle || 'Welcome'}</h2>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mb-8 leading-relaxed">{config.preChatDisclaimer || 'Fill details to start.'}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mb-4 sm:mb-8 leading-relaxed">{config.preChatDisclaimer || 'Fill details to start.'}</p>
                         <div className="space-y-4">
                             {config.requireName && (
                                 <div>

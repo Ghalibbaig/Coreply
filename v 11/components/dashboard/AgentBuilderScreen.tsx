@@ -593,7 +593,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                                 <Settings2 className={`h-5 w-5 transition-transform duration-300 ${isSidebarOpen ? 'rotate-90' : 'rotate-0'}`} strokeWidth={1.8} aria-hidden="true" />
                             </button>
 
-                            <div className="px-6 py-4 border-b border-gray-100 dark:border-white/5 bg-gray-50/50 dark:bg-transparent shrink-0">
+                            <div className="hidden lg:block px-6 py-4 border-b border-gray-100 dark:border-white/5 bg-gray-50/50 dark:bg-transparent shrink-0">
                                 <h2 className="text-[10px] font-black text-primary-600 dark:text-primary-400 uppercase tracking-[0.2em]">Appearance Config</h2>
                             </div>
                             <div className="flex-1 overflow-y-auto custom-scrollbar">
@@ -632,6 +632,18 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
 
                 <div className="flex items-center gap-2 sm:gap-4 shrink-0">
                     {activeTab === 'build' && (
+                        <button
+                            type="button"
+                            onClick={() => setIsSidebarOpen(true)}
+                            aria-label="Open appearance settings"
+                            aria-controls="agent-builder-appearance-settings"
+                            aria-expanded={isSidebarOpen}
+                            className="lg:hidden min-w-[44px] min-h-[44px] rounded-xl border border-gray-200 bg-white text-gray-600 shadow-sm flex items-center justify-center transition-colors hover:border-primary-300 hover:text-primary-600 dark:border-white/10 dark:bg-white/5 dark:text-gray-300"
+                        >
+                            <Settings2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                    )}
+                    {activeTab === 'build' && (
                         <div className="hidden sm:flex bg-gray-100 dark:bg-white/5 p-1 rounded-lg border border-gray-200 dark:border-white/5">
                             <button onClick={() => { setPreviewDevice('mobile'); setIsVoiceCallMinimized(false); }} className={`hidden lg:block p-1.5 rounded-md transition-all ${previewDevice === 'mobile' ? 'bg-white dark:bg-gray-700 text-primary-600 dark:text-white shadow-sm' : 'text-gray-400'}`} title="Mobile Preview">
                                 <Smartphone className="w-4 h-4" />
@@ -663,7 +675,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                     </button>
                 </div>
             </header>
-            <nav aria-label="Agent builder tabs" onTouchStart={e => e.stopPropagation()} onTouchMove={e => e.stopPropagation()} onTouchEnd={e => e.stopPropagation()} className="sticky top-0 z-[180] flex lg:hidden overflow-x-auto gap-2 px-3 py-2 shrink-0 border-b border-gray-200 bg-white/95 dark:border-white/5 dark:bg-[#020617]/95">
+            <nav aria-label="Agent builder tabs" onTouchStart={e => e.stopPropagation()} onTouchMove={e => e.stopPropagation()} onTouchEnd={e => e.stopPropagation()} className="sticky top-14 sm:top-16 z-[150] flex lg:hidden overflow-x-auto gap-2 px-3 py-2 shrink-0 border-b border-gray-200 bg-white/95 dark:border-white/5 dark:bg-[#020617]/95">
                 {(['build', 'train', 'integrations', 'tools', 'publish'] as const).map(tab => (
                     <button key={tab} onClick={() => setActiveTab(tab)} aria-current={activeTab === tab ? 'page' : undefined} className={`flex-shrink-0 min-h-[44px] px-4 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${activeTab === tab ? 'bg-primary-600 text-white shadow-sm' : 'bg-gray-100 dark:bg-white/5 text-gray-500 dark:text-gray-300'}`}>
                         {tab}
@@ -821,14 +833,6 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
             <div className="min-h-0 flex-1 overflow-y-auto relative pb-4 custom-scrollbar">
                 {renderMainContent()}
             </div>
-            {activeTab === 'build' && !isSidebarOpen && (
-                <button
-                    onClick={() => setIsSidebarOpen(true)}
-                    className="lg:hidden mr-4 mt-2 mb-[calc(1rem+env(safe-area-inset-bottom))] min-h-[48px] shrink-0 self-end rounded-2xl bg-primary-600 px-4 py-3 text-xs font-bold text-white shadow-xl"
-                >
-                    Open Settings
-                </button>
-            )}
         </div>
     );
 };
