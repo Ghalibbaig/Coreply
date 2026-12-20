@@ -3,8 +3,9 @@ import React, { useState, useEffect } from 'react';
 import { User, BillingPlan } from '../types';
 import { supabase } from '../lib/supabase';
 import { CheckCircleIcon } from './icons/CheckCircleIcon';
-import { ArrowLeftIcon } from './icons/ArrowLeftIcon';
 import { getActiveWorkspaceId } from '../lib/workspaceContext';
+import { Badge, Button, Card } from './atoms';
+import { PageShell } from './layouts';
 
 interface BillingScreenProps {
     user: User;
@@ -139,87 +140,85 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onBack }) => {
     };
 
     return (
-        <div className="w-full h-full overflow-y-auto bg-gray-50 dark:bg-[#020617] animate-in fade-in duration-300">
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-                <button type="button" onClick={onBack} className="mb-6 rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 dark:border-white/10 dark:text-white">Back to dashboard</button>
-                {/* Header */}
-                <div className="text-center mb-10">
-                    <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 dark:text-white mb-2">
-                        Welcome, {user.name}!
-                    </h1>
-                    <p className="text-lg text-gray-500 dark:text-gray-400">
-                        Choose the plan that scales with your business.
-                    </p>
+        <PageShell
+            title={`Welcome, ${user.name}!`}
+            subtitle="Choose the plan that scales with your business."
+            actions={<Button variant="outline" size="md" onClick={onBack}>Back to dashboard</Button>}
+            maxWidthClassName="max-w-6xl"
+            viewportClassName="animate-in fade-in"
+            bodyClassName="py-6 md:py-8"
+        >
+                <div className="mb-8 text-center">
                     {checkoutError && (
-                        <p role="alert" className="mx-auto mt-4 max-w-xl text-sm font-medium text-red-600 dark:text-red-400">
+                        <p role="alert" className="mx-auto max-w-xl text-sm font-medium text-state-error">
                             {checkoutError}
                         </p>
                     )}
 
-                    <p className="mt-6 text-sm font-semibold text-gray-500">Monthly billing</p>
+                    <p className="mt-4 text-sm font-semibold text-fg-muted">Monthly billing</p>
                 </div>
                 
                 {/* Plan Cards */}
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+                <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-3">
                     {plans.map((plan, idx) => {
                         const isPopular = idx === 1;
                         const isCurrent = usageData?.plan_id ? plan.id === usageData.plan_id : plan.isCurrent;
                         return (
-                            <div 
-                                key={plan.id} 
-                                className={`relative bg-white dark:bg-white/[0.03] rounded-[32px] border-2 p-8 flex flex-col transition-all duration-500 hover:-translate-y-2 ${
-                                    isPopular 
-                                        ? 'border-primary-500 shadow-[0_20px_60px_rgba(99,102,241,0.2)] dark:shadow-[0_20px_60px_rgba(99,102,241,0.3)] scale-[1.02]'
-                                        : 'border-gray-200 dark:border-white/[0.08] hover:border-primary-300 dark:hover:border-primary-500/30 hover:shadow-xl'
+                            <Card
+                                as="article"
+                                key={plan.id}
+                                variant={isPopular ? 'raised' : 'default'}
+                                padding="lg"
+                                className={`relative flex h-full flex-col rounded-3xl ${
+                                    isPopular
+                                        ? 'border-primary-500 shadow-elev-3'
+                                        : 'border-border-default'
                                 }`}
                             >
                                 {isPopular && (
-                                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-primary-500 to-purple-600 text-white text-[10px] font-bold px-4 py-1 rounded-full uppercase tracking-wider shadow-lg">
+                                    <Badge size="xs" variant="primary" className="absolute -top-3 left-1/2 -translate-x-1/2 shadow-sm">
                                         Most Popular
-                                    </div>
+                                    </Badge>
                                 )}
 
                                 <div className="mb-6">
-                                    <h3 className="text-xl font-extrabold text-gray-900 dark:text-white">{plan.name}</h3>
-                                    <p className="mt-3 text-sm text-gray-500">Confirm pricing in secure checkout.</p>
+                                    <h3 className="text-xl font-bold text-fg-primary">{plan.name}</h3>
+                                    <p className="mt-3 text-sm text-fg-muted">Confirm pricing in secure checkout.</p>
                                 </div>
 
                                 <ul className="space-y-3 flex-grow mb-8">
                                     {plan.features.map((feature, i) => (
                                         <li key={i} className="flex items-start gap-3">
-                                            <CheckCircleIcon className="w-5 h-5 text-green-500 shrink-0 mt-0.5" />
-                                            <span className="text-sm text-gray-600 dark:text-gray-300">{feature}</span>
+                                            <CheckCircleIcon className="mt-0.5 h-5 w-5 shrink-0 text-state-success" />
+                                            <span className="text-sm text-fg-secondary">{feature}</span>
                                         </li>
                                     ))}
                                 </ul>
 
-                                <button
+                                <Button
                                     onClick={() => handleSelectPlan(plan.id)}
                                     disabled={isLoading || isCurrent || !workspaceId}
-                                    className={`w-full font-bold py-4 rounded-2xl transition-all active:scale-95 disabled:opacity-50 ${
-                                        isPopular
-                                            ? 'bg-primary-600 hover:bg-primary-700 text-white shadow-lg shadow-primary-500/30'
-                                            : isCurrent
-                                                ? 'bg-green-50 dark:bg-green-500/10 text-green-600 border-2 border-green-200 dark:border-green-500/30 cursor-default'
-                                                : 'bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 text-gray-900 dark:text-white border border-gray-200 dark:border-white/10'
-                                    }`}
+                                    variant={isPopular ? 'primary' : isCurrent ? 'success' : 'secondary'}
+                                    size="lg"
+                                    fullWidth
+                                    loading={isLoading}
                                 >
                                     {isCurrent ? 'Current Plan' : plan.cta}
-                                </button>
-                            </div>
+                                </Button>
+                            </Card>
                         );
                     })}
                 </div>
 
                 {/* Usage Meters */}
                 {user.planId && (
-                    <div className="mt-12 bg-white dark:bg-white/[0.03] border border-gray-200 dark:border-white/[0.06] rounded-3xl p-8">
-                        <div className="flex items-center justify-between mb-6">
-                            <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Current Usage</h3>
+                    <Card variant="default" padding="lg" className="mt-12 rounded-3xl">
+                        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <h3 className="text-lg font-bold text-fg-primary">Current Usage</h3>
                             {usageData && (
-                                <span className="text-xs font-semibold text-gray-400 dark:text-gray-500">
+                                <Badge variant="outline" size="xs">
                                     Billing period: {new Date().toLocaleString('default', { month: 'long', year: 'numeric' })}
-                                </span>
+                                </Badge>
                             )}
                         </div>
 
@@ -238,19 +237,19 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onBack }) => {
                                     label: 'Messages / Month',
                                     used: usageData.messages_used,
                                     limit: lim.max_messages_per_month,
-                                    color: 'bg-emerald-500',
+                                    color: 'bg-state-success',
                                 },
                                 {
                                     label: 'Voice Minutes / Month',
                                     used: usageData.voice_minutes_used,
                                     limit: lim.max_voice_minutes,
-                                    color: 'bg-blue-500',
+                                    color: 'bg-state-info',
                                 },
                                 {
                                     label: 'API Calls / Month',
                                     used: usageData.api_calls_used,
                                     limit: lim.max_api_calls_per_month,
-                                    color: 'bg-purple-500',
+                                    color: 'bg-secondary-500',
                                 },
                             ];
                             return (
@@ -262,18 +261,18 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onBack }) => {
                                         return (
                                             <div key={i}>
                                                 <div className="flex items-center justify-between mb-2">
-                                                    <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">{m.label}</span>
-                                                    <span className={`text-xs font-bold ${isDanger ? 'text-red-500' : isWarning ? 'text-yellow-500' : 'text-gray-900 dark:text-white'}`}>
+                                                    <span className="text-sm font-semibold text-fg-secondary">{m.label}</span>
+                                                    <span className={`text-xs font-bold ${isDanger ? 'text-state-error' : isWarning ? 'text-state-warning' : 'text-fg-primary'}`}>
                                                         {m.used.toLocaleString()} / {fmt(m.limit)}
                                                     </span>
                                                 </div>
-                                                <div className="w-full h-3 bg-gray-100 dark:bg-white/5 rounded-full overflow-hidden">
+                                                <div className="h-3 w-full overflow-hidden rounded-full bg-bg-muted">
                                                     <div
-                                                        className={`h-full rounded-full transition-all duration-700 ${isDanger ? 'bg-red-500' : isWarning ? 'bg-yellow-500' : m.color}`}
+                                                        className={`h-full rounded-full transition-all duration-700 ${isDanger ? 'bg-state-error' : isWarning ? 'bg-state-warning' : m.color}`}
                                                         style={{ width: m.limit === -1 ? '0%' : `${p}%` }}
                                                     />
                                                 </div>
-                                                <p className={`text-[10px] mt-1 font-semibold ${isDanger ? 'text-red-500' : isWarning ? 'text-yellow-500' : 'text-gray-400'}`}>
+                                                <p className={`mt-1 text-xs font-semibold ${isDanger ? 'text-state-error' : isWarning ? 'text-state-warning' : 'text-fg-muted'}`}>
                                                     {m.limit === -1 ? 'Unlimited' : `${Math.round(p)}% used`}
                                                 </p>
                                             </div>
@@ -285,16 +284,15 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onBack }) => {
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                                 {Array.from({ length: 4 }).map((_, i) => (
                                     <div key={i} className="space-y-2">
-                                        <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
-                                        <div className="h-3 bg-gray-100 dark:bg-gray-800 rounded-full animate-pulse" />
+                                        <div className="h-4 rounded bg-bg-muted animate-pulse" />
+                                        <div className="h-3 rounded-full bg-bg-subtle animate-pulse" />
                                     </div>
                                 ))}
                             </div>
                         )}
-                    </div>
+                    </Card>
                 )}
-            </div>
-        </div>
+        </PageShell>
     );
 };
 
