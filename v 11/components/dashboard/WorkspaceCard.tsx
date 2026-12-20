@@ -4,6 +4,8 @@ import { EditIcon } from '../icons/EditIcon';
 import { TrashIcon } from '../icons/TrashIcon';
 import { BotIcon } from '../icons/BotIcon';
 import Button from '../atoms/Button';
+import { Card } from '../atoms/Card';
+import { IconButton } from '../atoms/IconButton';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,7 +31,7 @@ const WorkspaceCard: React.FC<WorkspaceCardProps> = ({ workspace, onOpen, onEdit
   const plan = String(workspace.currentPlanId || workspace.plan_id || 'starter');
 
   return (
-    <article className="group flex flex-col rounded-xl border border-border-default bg-surface p-4 transition-colors hover:border-primary-300 dark:hover:border-primary-500/40">
+    <Card as="article" variant="default" padding="md" hoverable className="group flex flex-col">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: accent }}>
@@ -42,13 +44,9 @@ const WorkspaceCard: React.FC<WorkspaceCardProps> = ({ workspace, onOpen, onEdit
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg-primary"
-              aria-label={`Actions for ${workspace.name}`}
-            >
+            <IconButton label={`Actions for ${workspace.name}`} size="sm" className="text-fg-muted">
               <MenuVerticalIcon className="h-4 w-4" />
-            </button>
+            </IconButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
             <DropdownMenuItem onSelect={onOpen}>
@@ -80,7 +78,7 @@ const WorkspaceCard: React.FC<WorkspaceCardProps> = ({ workspace, onOpen, onEdit
         <p className="text-xs text-fg-muted">{liveCount} live</p>
         <Button type="button" size="sm" onClick={onOpen}>Open</Button>
       </div>
-    </article>
+    </Card>
   );
 };
 

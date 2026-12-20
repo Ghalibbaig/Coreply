@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Workspace } from '../../types';
 import Button from '../atoms/Button';
+import { Card } from '../atoms/Card';
 
 import AgentsTab from './tabs/AgentsTab';
 import InboxTab from './tabs/InboxTab';
@@ -166,9 +167,9 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
                         initial={{ opacity: 0, y: 12 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.28, ease: 'easeOut' }}
-                        className="rounded-xl border border-border-default bg-surface p-5 sm:p-6"
                     >
-                        <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+                        <Card as="div" variant="default" padding="lg" className="relative">
+                            <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
                             <div className="max-w-2xl">
                                 <p className="mb-2 text-xs font-medium text-primary-700 dark:text-primary-300">Workspace overview</p>
                                 <h1 className="text-2xl font-semibold tracking-tight text-fg-primary sm:text-3xl">{workspace.name}</h1>
@@ -186,13 +187,14 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
                             </div>
                             <div className="grid grid-cols-3 gap-2 sm:gap-3">
                                 {heroStats.map((stat) => (
-                                    <div key={stat.label} className="min-w-[78px] rounded-lg border border-border-default bg-surface-raised px-3 py-2.5">
+                                    <Card key={stat.label} variant="raised" padding="sm" className="min-w-[78px]">
                                         <p className="text-xs font-medium text-fg-muted">{stat.label}</p>
                                         <p className="mt-1 text-sm font-semibold text-fg-primary">{stat.value}</p>
-                                    </div>
+                                    </Card>
                                 ))}
                             </div>
                         </div>
+                        </Card>
                     </motion.section>
                     <motion.div
                         initial={{ opacity: 0, y: 12 }}
@@ -201,20 +203,20 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
                         className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4"
                     >
                         {operationsCards.map((card) => (
-                            <div key={card.id} className="rounded-xl border border-border-default bg-surface p-4">
+                            <Card key={card.id} variant="default" padding="md">
                                 <p className="mb-1 text-xs font-medium text-fg-muted">{card.label}</p>
                                 <p className={`text-lg font-semibold ${card.tone}`}>{card.value}</p>
-                            </div>
+                            </Card>
                         ))}
                     </motion.div>
                     <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
-                        <div className="rounded-xl border border-border-default bg-surface p-4 xl:col-span-8">
+                        <Card variant="default" padding="md" className="xl:col-span-8">
                             <div className="flex items-center justify-between gap-3">
                                 <div>
                                     <p className="text-xs font-medium text-fg-muted">Next steps</p>
                                     <h2 className="mt-1 text-sm font-semibold text-fg-primary">Keep your workspace ready</h2>
                                 </div>
-                                <button type="button" onClick={() => setActiveTab('settings')} className="text-sm font-medium text-primary-700 hover:text-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-primary-300">Workspace settings</button>
+                                <Button type="button" variant="ghost" size="sm" onClick={() => setActiveTab('settings')} className="text-primary-700 dark:text-primary-300">Workspace settings</Button>
                             </div>
                             <div className="mt-4 grid gap-2 sm:grid-cols-3">
                                 {[
@@ -222,30 +224,38 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
                                     { label: workspace.channelsConnected > 0 ? 'Channels connected' : 'Connect a channel', action: () => setActiveTab('settings'), done: workspace.channelsConnected > 0 },
                                     { label: 'Review conversations', action: () => setActiveTab('inbox'), done: false },
                                 ].map((step) => (
-                                    <button type="button" key={step.label} onClick={step.action} className="rounded-lg border border-border-default bg-surface-raised px-3 py-3 text-left transition-colors hover:border-primary-300 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-                                        <span className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-xs font-semibold ${step.done ? 'bg-state-success/10 text-state-success' : 'bg-primary-100 text-primary-700 dark:bg-primary-500/20 dark:text-primary-300'}`}>{step.done ? '✓' : '→'}</span>
-                                        <span className="mt-2 block text-sm font-medium text-fg-primary">{step.label}</span>
-                                    </button>
+                                    <Button type="button" variant="outline" key={step.label} onClick={step.action} className="h-auto flex-col items-start whitespace-normal px-3 py-3 text-left">
+                                        <span className="flex items-center gap-2">
+                                            <span className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${step.done ? 'bg-state-success/10 text-state-success' : 'bg-primary-100 text-primary-700 dark:bg-primary-500/20 dark:text-primary-300'}`}>{step.done ? '✓' : '→'}</span>
+                                            <span className="text-sm font-medium text-fg-primary">{step.label}</span>
+                                        </span>
+                                    </Button>
                                 ))}
                             </div>
-                        </div>
-                        <div className="rounded-xl border border-border-default bg-surface p-4 xl:col-span-4">
+                        </Card>
+                        <Card variant="default" padding="md" className="xl:col-span-4">
                             <div className="flex items-center justify-between">
                                 <div>
                                     <p className="text-xs font-medium text-fg-muted">Agent health</p>
                                     <h2 className="mt-1 text-sm font-semibold text-fg-primary">Current readiness</h2>
                                 </div>
-                                <button type="button" onClick={() => setActiveTab('agents')} className="text-sm font-medium text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-primary-300">View all</button>
+                                <Button type="button" variant="ghost" size="sm" onClick={() => setActiveTab('agents')} className="text-primary-700 dark:text-primary-300">View all</Button>
                             </div>
                             <div className="mt-4 space-y-2">
                                 {agentStatusRows.length > 0 ? agentStatusRows.map((agent) => (
-                                    <button type="button" key={agent.id} onClick={() => onOpenAgent(agent.id)} className="flex w-full items-center justify-between rounded-lg px-2 py-2 text-left transition-colors hover:bg-bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-                                        <span className="min-w-0 truncate text-sm font-medium text-fg-primary">{agent.name}</span>
-                                        <span className={`ml-2 shrink-0 text-xs font-medium ${agent.status === 'Live' ? 'text-state-success' : agent.status === 'Training' ? 'text-state-warning' : 'text-fg-muted'}`}>{agent.status}</span>
-                                    </button>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        key={agent.id}
+                                        onClick={() => onOpenAgent(agent.id)}
+                                        fullWidth
+                                        leftIcon={<span className="min-w-0 truncate text-sm font-medium text-fg-primary">{agent.name}</span>}
+                                        rightIcon={<span className={`shrink-0 text-xs font-medium ${agent.status === 'Live' ? 'text-state-success' : agent.status === 'Training' ? 'text-state-warning' : 'text-fg-muted'}`}>{agent.status}</span>}
+                                        className="h-auto justify-between px-2 py-2 text-left"
+                                    />
                                 )) : <p className="rounded-lg bg-bg-subtle px-3 py-4 text-sm text-fg-secondary">No agents yet. Create one to start configuring your workspace.</p>}
                             </div>
-                        </div>
+                        </Card>
                     </div>
                 </div>
             ) : (
