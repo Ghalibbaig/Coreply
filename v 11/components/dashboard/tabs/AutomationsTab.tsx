@@ -11,6 +11,7 @@ import { ArrowLeftIcon } from '../../icons/ArrowLeftIcon';
 import VisualFlowBuilder, { FlowNode } from '../../VisualFlowBuilder';
 import { FlowEdge } from '../../../utils/flowTypes';
 import ConfirmDialog from '../../atoms/ConfirmDialog';
+import { Badge, Button, Card } from '../../atoms';
 
 type TriggerType = 'form_submitted' | 'new_contact' | 'inbox_message' | 'booking_created' | 'tag_added' | 'specific_time';
 type ActionType = 'send_email' | 'send_sms' | 'create_task' | 'update_contact' | 'add_tag' | 'webhook' | 'create_booking' | 'send_notification';
@@ -184,12 +185,8 @@ const AutomationsTab: React.FC = () => {
                         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Connect triggers and actions to keep customer operations moving.</p>
                     </div>
                     <div className="flex items-center gap-3">
-                        <button onClick={handleCreateAutomation} className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 min-h-[44px]">
-                            <PlusIcon className="w-4 h-4" /> New Automation
-                        </button>
-                        <button onClick={() => { setVisualEditingAutomation(null); setFlowNodes([]); setFlowEdges([]); setView('visual'); }} className="bg-surface hover:bg-bg-muted text-fg-primary border border-border-default px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 min-h-[44px]">
-                            <ZapIcon className="w-4 h-4" /> Visual Builder
-                        </button>
+                        <Button onClick={handleCreateAutomation} leftIcon={<PlusIcon className="w-4 h-4" />}>New Automation</Button>
+                        <Button variant="outline" onClick={() => { setVisualEditingAutomation(null); setFlowNodes([]); setFlowEdges([]); setView('visual'); }} leftIcon={<ZapIcon className="w-4 h-4" />}>Visual Builder</Button>
                     </div>
                 </div>
 
@@ -209,7 +206,7 @@ const AutomationsTab: React.FC = () => {
                 ) : (
                     <div className="space-y-4">
                         {automations.map(rule => (
-                            <div key={rule.id} className="bg-surface rounded-xl p-4 shadow-sm border border-border-default hover:border-primary-500 transition-all group">
+                            <Card key={rule.id} padding="md" hoverable className="group">
                                 <div className="flex items-center justify-between">
                                     <div className="flex items-center gap-4 flex-1">
                                         <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${rule.active ? 'bg-gradient-to-br from-purple-500 to-primary-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-400'}`}>
@@ -219,9 +216,7 @@ const AutomationsTab: React.FC = () => {
                                             <div className="flex items-center gap-2 flex-wrap">
                                                 <h3 className="font-bold text-gray-900 dark:text-white">{rule.name}</h3>
                                                 {Array.isArray(rule.flowNodes) && rule.flowNodes.length > 0 && (
-                                                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-                                                        Has Flow
-                                                    </span>
+                                                    <Badge variant="primary" size="xs">Has Flow</Badge>
                                                 )}
                                             </div>
                                             <div className="flex items-center gap-2 text-xs text-gray-500 mt-1 flex-wrap">
@@ -261,7 +256,7 @@ const AutomationsTab: React.FC = () => {
                                         </button>
                                     </div>
                                 </div>
-                            </div>
+                            </Card>
                         ))}
                     </div>
                 )}

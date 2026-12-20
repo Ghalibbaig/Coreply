@@ -23,6 +23,7 @@ import { MessageSquareIcon } from '../../icons/MessageSquareIcon';
 import ConfirmDialog from '../../atoms/ConfirmDialog';
 import Button from '../../atoms/Button';
 import Input from '../../atoms/Input';
+import { Badge, Button as AtomButton, Card, Modal } from '../../atoms';
 
 interface ContactsTabProps { 
     showToast?: (msg: string) => void;
@@ -470,10 +471,10 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
                         { label: 'Qualified', value: contacts.filter(contact => contact.status === 'Qualified').length },
                         { label: 'With history', value: contacts.filter(contact => contact.lastContacted && contact.lastContacted !== 'Never').length },
                     ].map(stat => (
-                        <div key={stat.label} className="rounded-xl border border-border-default bg-surface px-4 py-3">
+                        <Card key={stat.label} padding="sm">
                             <p className="text-xs font-medium text-fg-muted">{stat.label}</p>
                             <p className="mt-1 text-xl font-semibold text-fg-primary">{stat.value}</p>
-                        </div>
+                        </Card>
                     ))}
                 </div>
                 <div className="mb-6 flex items-center gap-3">
@@ -486,12 +487,10 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
                             leftIcon={<SearchIcon className="h-4 w-4" />}
                         />
                     </div>
-                    <button type="button" className="flex min-h-10 items-center gap-2 rounded-lg border border-border-default bg-surface px-3 text-sm text-fg-secondary transition-colors hover:bg-bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-                        <FilterIcon className="w-4 h-4" /> Filter
-                    </button>
+                    <AtomButton type="button" variant="outline" size="sm" leftIcon={<FilterIcon className="w-4 h-4" />}>Filter</AtomButton>
                 </div>
 
-                <div className="relative flex flex-1 flex-col overflow-hidden rounded-xl border border-border-default bg-surface">
+                <Card padding="none" className="relative flex flex-1 flex-col overflow-hidden">
                     {selectedContactIds.size > 0 && (
                         <div className="absolute top-0 left-0 right-0 bg-primary-600 text-white p-3 z-20 flex items-center justify-between slide-in-from-top-2 duration-200">
                             <div className="flex items-center gap-4 px-4">
@@ -568,12 +567,12 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
                                         <td className="px-6 py-4">
                                             <div className="flex flex-wrap gap-1">
                                                 {contact.tags.map(tag => (
-                                                    <span key={tag} className="px-2 py-0.5 text-[10px] rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 font-medium">{tag}</span>
+                                                    <Badge key={tag} size="xs" variant="outline">{tag}</Badge>
                                                 ))}
                                             </div>
                                         </td>
                                         <td className="px-6 py-4">
-                                            <span className={`px-2 py-1 text-xs font-bold rounded-full ${contact.status === 'Qualified' ? 'bg-green-100 text-green-800' : contact.status === 'New' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-800'}`}>{contact.status}</span>
+                                            <Badge size="sm" variant={contact.status === 'Qualified' ? 'success' : contact.status === 'New' ? 'info' : 'default'}>{contact.status}</Badge>
                                         </td>
                                         <td className="px-6 py-4 text-xs text-gray-500">{contact.lastContacted}</td>
                                         <td className="px-6 py-4 text-right">
@@ -591,47 +590,32 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
                             </tbody>
                         </table>
                     </div>
-                </div>
+                </Card>
             </div>
 
             {/* Add/Edit Contact Modal */}
-            {isModalOpen && (
-                <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-                    <div className="bg-white dark:bg-gray-800 w-full max-w-md rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 p-6">
-                        <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">{editingId ? 'Edit Contact' : 'Add New Contact'}</h3>
-                        <form onSubmit={handleSaveContact} className="space-y-4">
-                            <div>
-                                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Full Name</label>
-                                <input autoFocus type="text" value={newContactName} onChange={e => setNewContactName(e.target.value)} className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg p-2 text-sm" placeholder="John Doe" required />
-                            </div>
-                            <div>
-                                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Email</label>
-                                <input type="email" value={newContactEmail} onChange={e => setNewContactEmail(e.target.value)} className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg p-2 text-sm" placeholder="john@example.com" required />
-                            </div>
+            <Modal
+                isOpen={isModalOpen}
+                onClose={() => setIsModalOpen(false)}
+                title={editingId ? 'Edit Contact' : 'Add New Contact'}
+                size="md"
+                footer={
+                    <>
+                        <AtomButton type="button" variant="ghost" onClick={() => setIsModalOpen(false)}>Cancel</AtomButton>
+                        <AtomButton type="submit" form="contact-form">{editingId ? 'Save Changes' : 'Create Contact'}</AtomButton>
+                    </>
+                }
+            >
+                        <form id="contact-form" onSubmit={handleSaveContact} className="space-y-4">
+                            <Input label="Full Name" autoFocus type="text" value={newContactName} onChange={e => setNewContactName(e.target.value)} placeholder="John Doe" required />
+                            <Input label="Email" type="email" value={newContactEmail} onChange={e => setNewContactEmail(e.target.value)} placeholder="john@example.com" required />
                             <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                    <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Phone</label>
-                                    <input type="tel" value={newContactPhone} onChange={e => setNewContactPhone(e.target.value)} className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg p-2 text-sm" placeholder="+1 555..." />
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Company</label>
-                                    <input type="text" value={newContactCompany} onChange={e => setNewContactCompany(e.target.value)} className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg p-2 text-sm" placeholder="Company Inc" />
-                                </div>
+                                <Input label="Phone" type="tel" value={newContactPhone} onChange={e => setNewContactPhone(e.target.value)} placeholder="+1 555..." />
+                                <Input label="Company" type="text" value={newContactCompany} onChange={e => setNewContactCompany(e.target.value)} placeholder="Company Inc" />
                             </div>
-                            <div>
-                                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Location</label>
-                                <input type="text" value={newContactLocation} onChange={e => setNewContactLocation(e.target.value)} className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg p-2 text-sm" placeholder="City, Country" />
-                            </div>
-                            <div className="flex justify-end gap-2 mt-6">
-                                <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">Cancel</button>
-                                <button type="submit" className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700">
-                                    {editingId ? 'Save Changes' : 'Create Contact'}
-                                </button>
-                            </div>
+                            <Input label="Location" type="text" value={newContactLocation} onChange={e => setNewContactLocation(e.target.value)} placeholder="City, Country" />
                         </form>
-                    </div>
-                </div>
-            )}
+            </Modal>
 
             {/* Contact Detail Sidebar */}
             {selectedContact && (

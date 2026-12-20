@@ -3,7 +3,7 @@ import React from 'react';
 type CardVariant = 'default' | 'raised' | 'outline' | 'ghost' | 'glass';
 type CardPadding = 'none' | 'sm' | 'md' | 'lg';
 
-export interface CardProps {
+export interface CardProps extends React.HTMLAttributes<HTMLElement> {
   variant?:  CardVariant;
   padding?:  CardPadding;
   hoverable?: boolean;
@@ -36,8 +36,10 @@ export const Card: React.FC<CardProps> = ({
   onClick,
   children,
   as: Tag  = 'div',
+  ...rest
 }) => (
   <Tag
+    {...rest}
     onClick={onClick}
     className={[
       'rounded-xl transition-[transform,border-color,box-shadow,background-color] duration-180',

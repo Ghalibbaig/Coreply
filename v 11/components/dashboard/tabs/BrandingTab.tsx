@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Workspace } from '../../../types';
 import { supabase } from '../../../lib/supabase';
+import { Button, Card, Input } from '../../atoms';
 
 interface BrandingTabProps {
     workspace: Workspace;
@@ -167,18 +168,17 @@ const BrandingTab: React.FC<BrandingTabProps> = ({ workspace, showToast, onUpdat
                     <h2 className="mt-1 text-2xl font-semibold tracking-tight text-fg-primary">Branding</h2>
                     <p className="text-sm text-fg-secondary mt-1">Customize the customer-facing widget without changing your dashboard theme.</p>
                 </div>
-                <button
+                <Button
                     onClick={handleSave}
                     disabled={isSaving || !dirty}
-                    style={{ backgroundColor: dirty ? accent : undefined }}
-                    className={`px-5 py-2.5 rounded-lg text-sm font-semibold text-white transition-all shadow-sm active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed min-h-[44px] ${!dirty ? 'bg-gray-300 dark:bg-white/10' : 'hover:opacity-90'}`}
+                    variant={dirty ? 'primary' : 'secondary'}
                 >
                     {isSaving ? 'Saving…' : dirty ? 'Save Changes' : 'Saved'}
-                </button>
+                </Button>
             </div>
 
             {/* Logo */}
-            <section className="bg-surface border border-border-default rounded-xl p-6 space-y-5">
+            <Card padding="lg" className="space-y-5">
                 <h3 className="text-sm font-semibold text-fg-primary">Workspace Logo</h3>
                 <div className="flex items-center gap-6 flex-wrap">
                     {/* Preview */}
@@ -203,13 +203,14 @@ const BrandingTab: React.FC<BrandingTabProps> = ({ workspace, showToast, onUpdat
                             className="hidden"
                             onChange={handleLogoUpload}
                         />
-                        <button
+                        <Button
+                            variant="outline"
+                            size="sm"
                             onClick={() => fileInputRef.current?.click()}
                             disabled={isUploading}
-                            className="px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest bg-gray-100 dark:bg-white/5 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10 transition-all disabled:opacity-50"
                         >
                             {isUploading ? 'Uploading…' : 'Upload Logo'}
-                        </button>
+                        </Button>
                         {form.logo_url && (
                             <button
                                 onClick={() => update('logo_url', '')}
@@ -223,20 +224,19 @@ const BrandingTab: React.FC<BrandingTabProps> = ({ workspace, showToast, onUpdat
 
                     {/* URL input fallback */}
                     <div className="flex-1 min-w-[200px]">
-                        <label className="text-[10px] font-black uppercase tracking-[0.15em] text-gray-400 mb-2 block">Or paste URL</label>
-                        <input
+                        <Input
+                            label="Or paste URL"
                             type="url"
                             placeholder="https://…"
                             value={form.logo_url}
                             onChange={e => update('logo_url', e.target.value)}
-                            className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl px-4 py-3 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-primary-500/30 transition-all"
                         />
                     </div>
                 </div>
-            </section>
+            </Card>
 
             {/* Accent colour */}
-            <section className="bg-surface border border-border-default rounded-xl p-6 space-y-5">
+            <Card padding="lg" className="space-y-5">
                 <h3 className="text-xs font-black uppercase tracking-[0.2em] text-gray-500 dark:text-gray-400">Accent Color</h3>
                 <div className="flex flex-wrap gap-3 items-center">
                     {ACCENT_PRESETS.map(c => (
@@ -278,10 +278,10 @@ const BrandingTab: React.FC<BrandingTabProps> = ({ workspace, showToast, onUpdat
                     </div>
                     <span className="ml-auto rounded-xl px-4 py-2 text-xs font-semibold text-white" style={{ backgroundColor: accent }} aria-hidden="true">Preview</span>
                 </div>
-            </section>
+            </Card>
 
             {/* Chatbot Appearance */}
-            <section className="bg-white dark:bg-white/[0.03] border border-gray-200 dark:border-white/[0.06] rounded-2xl p-6 space-y-5">
+            <Card padding="lg" className="space-y-5">
                 <h3 className="text-xs font-black uppercase tracking-[0.2em] text-gray-500 dark:text-gray-400">Chat Widget Appearance</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     <div>
@@ -328,10 +328,10 @@ const BrandingTab: React.FC<BrandingTabProps> = ({ workspace, showToast, onUpdat
                         </div>
                     </div>
                 </div>
-            </section>
+            </Card>
 
             {/* Custom Domain */}
-            <section className="bg-white dark:bg-white/[0.03] border border-gray-200 dark:border-white/[0.06] rounded-2xl p-6 space-y-5">
+            <Card padding="lg" className="space-y-5">
                 <div className="flex items-center justify-between">
                     <h3 className="text-xs font-black uppercase tracking-[0.2em] text-gray-500 dark:text-gray-400">Custom Domain</h3>
                     {form.domain_verified && (
@@ -368,7 +368,7 @@ const BrandingTab: React.FC<BrandingTabProps> = ({ workspace, showToast, onUpdat
                         <p className="text-xs mt-1 opacity-75">DNS propagation may take up to 48 hours.</p>
                     </div>
                 )}
-            </section>
+            </Card>
         </div>
     );
 };

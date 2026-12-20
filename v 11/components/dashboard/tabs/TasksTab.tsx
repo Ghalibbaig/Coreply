@@ -7,6 +7,7 @@ import { ClockIcon } from '../../icons/ClockIcon';
 import { AlertTriangleIcon } from '../../icons/AlertTriangleIcon';
 import { useWorkspaceData, Task } from '../../../context/WorkspaceDataContext';
 import ConfirmDialog from '../../atoms/ConfirmDialog';
+import { Badge, Button, Card, Input, Modal, Tabs } from '../../atoms';
 
 const COLUMNS: { id: Task['status']; label: string; color: string }[] = [
     { id: 'new-lead', label: 'New Lead', color: 'bg-blue-500' },
@@ -16,21 +17,27 @@ const COLUMNS: { id: Task['status']; label: string; color: string }[] = [
 ];
 
 const TaskCard: React.FC<{ task: Task; onDragStart: (e: React.DragEvent, id: string) => void; onDelete: (id: string) => void; onEdit: (task: Task) => void }> = ({ task, onDragStart, onDelete, onEdit }) => (
-    <div 
+    <Card
+        variant="default"
+        padding="md"
+        hoverable
         draggable 
         onDragStart={(e) => onDragStart(e, task.id)}
         onClick={() => onEdit(task)}
-        className="bg-surface p-4 rounded-xl shadow-sm border border-border-default mb-3 hover:shadow-md hover:border-primary-300 transition-all cursor-grab active:cursor-grabbing group relative"
+        className="mb-3 cursor-grab active:cursor-grabbing group relative"
     >
         <div className="flex justify-between items-start mb-2">
-            <div className={`w-fit px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wide ${task.tagColor}`}>{task.tag}</div>
+            <Badge variant="default" size="xs">{task.tag}</Badge>
             <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                <button 
+                <Button
+                    variant="ghost"
+                    size="xs"
+                    aria-label={`Delete ${task.title}`}
                     onClick={(e) => { e.stopPropagation(); onDelete(task.id); }}
-                    className="text-gray-400 hover:text-red-500 p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700"
+                    className="h-7 w-7 px-0 text-fg-muted hover:text-state-error"
                 >
                     <TrashIcon className="w-3 h-3" />
-                </button>
+                </Button>
             </div>
         </div>
         <h4 className="text-sm font-semibold text-fg-primary mb-1">{task.title}</h4>
@@ -39,12 +46,12 @@ const TaskCard: React.FC<{ task: Task; onDragStart: (e: React.DragEvent, id: str
             <span>{task.customer}</span>
         </div>
         <div className="flex items-center justify-between pt-2 border-t border-border-default">
-            <div className={`flex items-center gap-1 text-[10px] font-medium ${task.dueDate === 'Overdue' ? 'text-red-500' : 'text-gray-400'}`}>
+            <Badge variant={task.dueDate === 'Overdue' ? 'error' : 'outline'} size="xs">
                 <ClockIcon className="w-3 h-3" /> {task.dueDate}
-            </div>
-            {task.priority === 'High' && <div title="High Priority"><AlertTriangleIcon className="w-3 h-3 text-orange-500" /></div>}
+            </Badge>
+            {task.priority === 'High' && <Badge variant="warning" size="xs"><AlertTriangleIcon className="w-3 h-3" />High</Badge>}
         </div>
-    </div>
+    </Card>
 );
 
 const TasksTab: React.FC = () => {
@@ -151,25 +158,22 @@ const TasksTab: React.FC = () => {
                     <h2 className="text-2xl font-semibold tracking-tight text-fg-primary">Sales Pipeline</h2>
                     <p className="text-sm text-fg-secondary">Drag and drop to move deals through the pipeline.</p>
                 </div>
-                <button onClick={handleOpenAddModal} className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 transition-colors min-h-[44px]">
-                    <PlusIcon className="w-4 h-4" /> Add Deal
-                </button>
+                <Button onClick={handleOpenAddModal} size="md" leftIcon={<PlusIcon className="w-4 h-4" />}>
+                    Add Deal
+                </Button>
             </div>
 
             <div className="flex-1 overflow-x-auto">
                 {isMobile ? (
                     <div className="h-full pb-4">
-                        <div className="flex gap-2 overflow-x-auto mb-4 pb-1">
-                            {COLUMNS.map(col => (
-                                <button
-                                    key={col.id}
-                                    onClick={() => setActiveStage(col.id)}
-                                    className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap min-h-[44px] ${activeStage === col.id ? 'bg-primary-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}
-                                >
-                                    {col.label} ({getTasksByStatus(col.id).length})
-                                </button>
-                            ))}
-                        </div>
+                        <Tabs
+                            tabs={COLUMNS.map(col => ({ id: col.id, label: `${col.label} (${getTasksByStatus(col.id).length})` }))}
+                            activeTab={activeStage}
+                            onChange={(id) => setActiveStage(id as Task['status'])}
+                            variant="pill"
+                            size="sm"
+                            className="mb-4 overflow-x-auto"
+                        />
                         <div className="space-y-3">
                             {getTasksByStatus(activeStage).map(task => {
                                 const currentIndex = COLUMNS.findIndex(c => c.id === task.status);
@@ -205,16 +209,18 @@ const TasksTab: React.FC = () => {
                 ) : (
                 <div className="flex gap-6 min-w-[1000px] h-full pb-4">
                     {COLUMNS.map(col => (
-                        <div 
+                        <Card
+                            variant="ghost"
+                            padding="md"
                             key={col.id}
                             onDragOver={handleDragOver} 
                             onDrop={(e) => handleDrop(e, col.id)}
-                            className="flex-1 min-w-[280px] flex flex-col bg-gray-50 dark:bg-gray-900/30 rounded-xl p-4 transition-colors hover:bg-gray-100 dark:hover:bg-gray-900/50"
+                            className="flex-1 min-w-[280px] flex-col bg-bg-subtle hover:bg-bg-muted"
                         >
                             <div className="flex justify-between items-center mb-4">
                                 <h3 className="font-bold text-gray-700 dark:text-gray-300 text-sm uppercase flex items-center gap-2">
                                     <span className={`w-2 h-2 rounded-full ${col.color}`}></span> {col.label}
-                                    <span className="bg-gray-200 dark:bg-gray-700 px-2 py-0.5 rounded-full text-xs ml-1">{getTasksByStatus(col.id).length}</span>
+                                    <Badge size="xs" variant="default">{getTasksByStatus(col.id).length}</Badge>
                                 </h3>
                             </div>
                             <div className="flex-1 overflow-y-auto min-h-[100px]">
@@ -223,47 +229,42 @@ const TasksTab: React.FC = () => {
                                 ))}
                                 {getTasksByStatus(col.id).length === 0 && <div className="h-full border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-lg flex items-center justify-center text-gray-400 text-xs">Drop here</div>}
                             </div>
-                        </div>
+                        </Card>
                     ))}
                 </div>
                 )}
             </div>
 
-            {isModalOpen && (
-                <div className="absolute inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 animate-in fade-in duration-200">
-                    <div className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-xl w-full max-w-md border border-gray-200 dark:border-gray-700">
-                        <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">{editingTask ? 'Edit Deal' : 'Add New Deal'}</h3>
-                        <form onSubmit={handleSaveTask} className="space-y-4">
-                            <div>
-                                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Deal Title</label>
-                                <input autoFocus type="text" value={taskTitle} onChange={e => setTaskTitle(e.target.value)} className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg p-2 text-sm" placeholder="e.g. Enterprise License" />
-                            </div>
-                            <div>
-                                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Customer Name</label>
-                                <input type="text" value={taskCustomer} onChange={e => setTaskCustomer(e.target.value)} className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg p-2 text-sm" placeholder="e.g. John Smith" />
-                            </div>
+            <Modal
+                isOpen={isModalOpen}
+                onClose={() => setIsModalOpen(false)}
+                title={editingTask ? 'Edit Deal' : 'Add New Deal'}
+                size="md"
+                footer={
+                    <>
+                        <Button type="button" variant="ghost" onClick={() => setIsModalOpen(false)}>Cancel</Button>
+                        <Button type="submit" form="task-deal-form" disabled={!taskTitle || !taskCustomer}>
+                            {editingTask ? 'Save Changes' : 'Add Deal'}
+                        </Button>
+                    </>
+                }
+            >
+                        <form id="task-deal-form" onSubmit={handleSaveTask} className="space-y-4">
+                            <Input label="Deal Title" autoFocus value={taskTitle} onChange={e => setTaskTitle(e.target.value)} placeholder="e.g. Enterprise License" />
+                            <Input label="Customer Name" value={taskCustomer} onChange={e => setTaskCustomer(e.target.value)} placeholder="e.g. John Smith" />
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Priority</label>
-                                    <select value={taskPriority} onChange={e => setTaskPriority(e.target.value as any)} className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg p-2 text-sm">
+                                    <label className="mb-1 block text-sm font-medium text-fg-secondary">Priority</label>
+                                    <select value={taskPriority} onChange={e => setTaskPriority(e.target.value as any)} className="h-10 w-full rounded-lg border border-border-default bg-surface px-3 text-sm text-fg-primary">
                                         <option value="High">High</option>
                                         <option value="Medium">Medium</option>
                                         <option value="Low">Low</option>
                                     </select>
                                 </div>
-                                <div>
-                                    <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Close Date</label>
-                                    <input type="text" value={taskDueDate} onChange={e => setTaskDueDate(e.target.value)} className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg p-2 text-sm" placeholder="e.g. Tomorrow" />
-                                </div>
-                            </div>
-                            <div className="flex justify-end gap-2 mt-6">
-                                <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">Cancel</button>
-                                <button type="submit" disabled={!taskTitle || !taskCustomer} className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50">{editingTask ? 'Save Changes' : 'Add Deal'}</button>
+                                <Input label="Close Date" value={taskDueDate} onChange={e => setTaskDueDate(e.target.value)} placeholder="e.g. Tomorrow" />
                             </div>
                         </form>
-                    </div>
-                </div>
-            )}
+            </Modal>
 
             <ConfirmDialog
                 isOpen={!!pendingDeleteTaskId}

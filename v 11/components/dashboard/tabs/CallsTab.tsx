@@ -12,6 +12,7 @@ import { useCallsCampaignState } from './calls/useCallsCampaignState';
 import { useCallsHistoryState } from './calls/useCallsHistoryState';
 import { useCallsInfrastructureState } from './calls/useCallsInfrastructureState';
 import { AsyncStateFrame, PageShell, SplitPanelLayout } from '../../layouts';
+import { Badge, Button, Card, Tabs } from '../../atoms';
 
 type CallsWorkspaceTab = 'campaigns' | 'leads' | 'dialer' | 'infrastructure' | 'analytics';
 
@@ -335,7 +336,7 @@ const CallsTab: React.FC<{ workspace: Workspace; showToast: (msg: string) => voi
   const activeSectionEmptyFallback =
     activeTab === 'campaigns'
       ? (
-        <div className="rounded-xl border border-border-default bg-surface p-6 md:p-8">
+        <Card padding="lg" className="md:p-8">
           <div className="mx-auto max-w-2xl text-center">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-600 text-white shadow-lg shadow-primary-500/25">
               <PhoneIcon className="h-7 w-7" />
@@ -351,19 +352,21 @@ const CallsTab: React.FC<{ workspace: Workspace; showToast: (msg: string) => voi
               { step: '02', title: 'Choose dialer', detail: 'Select an agent and test number.', tab: 'dialer' as const },
               { step: '03', title: 'Create campaign', detail: 'Import leads and launch calls.', tab: 'campaigns' as const },
             ].map((item) => (
-              <button
+              <Card
+                as="button"
                 key={item.step}
-                type="button"
                 onClick={() => setActiveTab(item.tab)}
-                className="rounded-lg border border-border-default bg-surface-raised p-4 text-left transition-colors hover:border-primary-400 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                variant="raised"
+                padding="md"
+                className="text-left"
               >
                 <span className="text-xs font-medium text-primary-700 dark:text-primary-300">{item.step}</span>
                 <p className="mt-2 text-sm font-semibold text-fg-primary">{item.title}</p>
                 <p className="mt-1 text-sm leading-5 text-fg-secondary">{item.detail}</p>
-              </button>
+              </Card>
             ))}
           </div>
-        </div>
+        </Card>
       )
       : (
         <div className="rounded-xl border border-border-default bg-surface p-8 text-center">
@@ -372,9 +375,7 @@ const CallsTab: React.FC<{ workspace: Workspace; showToast: (msg: string) => voi
           </div>
           <h3 className="mt-5 text-xl font-semibold tracking-tight text-fg-primary">No call history yet</h3>
           <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-fg-secondary">Run a test call from the Dialer to populate response time, completion, and channel analytics.</p>
-          <button type="button" onClick={() => setActiveTab('dialer')} className="mt-5 inline-flex min-h-10 items-center rounded-lg bg-primary-600 px-4 text-sm font-medium text-white transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-            Open dialer
-          </button>
+          <Button type="button" onClick={() => setActiveTab('dialer')} size="sm" className="mt-5">Open dialer</Button>
         </div>
       );
 

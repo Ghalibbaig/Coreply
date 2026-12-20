@@ -16,6 +16,7 @@ import ChannelsConfigTab from '../settings/ChannelsConfigTab';
 import LLMConfigTab from '../settings/LLMConfigTab';
 import VoiceSettingsTab from '../settings/VoiceSettingsTab';
 import ConfirmDialog from '../../atoms/ConfirmDialog';
+import { Badge, Button, Card, Input, Modal, Tabs } from '../../atoms';
 
 type SettingsView = 'general' | 'team' | 'channels' | 'llm' | 'voice';
 
@@ -271,28 +272,20 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
         <div className="p-4 sm:p-6 lg:p-8 animate-in fade-in duration-300 relative h-full bg-bg-subtle text-fg-primary">
             {/* Settings Navigation Tabs */}
             <div className="mb-8">
-                <div className="flex flex-wrap gap-2 mb-6 border-b border-border-default">
-                    {([
+                <Tabs
+                    tabs={[
                         { id: 'general', label: 'General', Icon: SettingsIcon },
                         { id: 'team', label: 'Team', Icon: UsersIcon },
                         { id: 'channels', label: 'Messaging', Icon: MessageSquareIcon },
                         { id: 'llm', label: 'LLM Models', Icon: BotIcon },
                         { id: 'voice', label: 'Voice', Icon: PhoneIcon },
-                    ] as const).map(({ id, label, Icon }) => (
-                    <button
-                        key={id}
-                        onClick={() => handleViewChange(id)}
-                        className={`inline-flex items-center gap-2 px-3 py-3 text-sm font-medium whitespace-nowrap border-b-2 transition ${
-                            activeView === id
-                                ? 'border-primary-600 text-primary-600 dark:text-primary-400'
-                                : 'border-transparent text-fg-secondary hover:text-fg-primary'
-                        }`}
-                    >
-                        <Icon className="h-4 w-4" />
-                        {label}
-                    </button>
-                    ))}
-                </div>
+                    ].map(({ id, label, Icon }) => ({ id, label, icon: <Icon className="h-4 w-4" /> }))}
+                    activeTab={activeView}
+                    onChange={(id) => handleViewChange(id as SettingsView)}
+                    variant="underline"
+                    size="md"
+                    className="mb-6 flex-wrap"
+                />
             </div>
 
             {/* Settings Content */}
@@ -304,31 +297,28 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                             <h2 className="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">General</h2>
                             <p className="text-sm text-gray-500 dark:text-gray-400">Name, plan, and the ID support uses for this workspace.</p>
                         </div>
-                        <div className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
-                            <label className="mb-1.5 block text-xs font-semibold text-gray-500" htmlFor="workspaceName">Workspace name</label>
-                            <input id="workspaceName" value={workspaceName} onChange={(e) => setWorkspaceName(e.target.value)} className="h-10 w-full rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm outline-none focus:border-primary-400 dark:border-white/10 dark:bg-white/5 dark:text-white" />
+                        <Card padding="lg" className="space-y-4">
+                            <Input id="workspaceName" label="Workspace name" value={workspaceName} onChange={(e) => setWorkspaceName(e.target.value)} />
                             <div className="mt-4 flex items-center justify-between gap-3">
                                 <div>
                                     <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">Plan</p>
                                     <p className="text-sm font-semibold capitalize text-gray-800 dark:text-gray-100">{workspacePlan || 'Starter'}</p>
                                 </div>
                                 <div className="flex items-center gap-2">
-                                {onOpenBilling && <button type="button" onClick={onOpenBilling} className="rounded-lg border border-primary-200 px-4 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50 dark:text-primary-300">View plans</button>}
-                                <button type="button" onClick={() => void handleSaveGeneral()} disabled={isSavingGeneral || workspaceName.trim() === savedWorkspaceName} className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
-                                    {isSavingGeneral ? 'Saving…' : 'Save'}
-                                </button>
+                                {onOpenBilling && <Button type="button" variant="outline" size="sm" onClick={onOpenBilling}>View plans</Button>}
+                                <Button type="button" size="sm" onClick={() => void handleSaveGeneral()} disabled={isSavingGeneral || workspaceName.trim() === savedWorkspaceName}>{isSavingGeneral ? 'Saving…' : 'Save'}</Button>
                                 </div>
                             </div>
-                        </div>
-                        <div className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
+                        </Card>
+                        <Card padding="lg" className="flex items-center justify-between gap-3">
                             <div className="min-w-0">
                                 <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">Workspace ID</p>
                                 <p className="truncate font-mono text-xs text-gray-600 dark:text-gray-300">{workspaceId}</p>
                             </div>
-                            <button type="button" onClick={() => { void navigator.clipboard.writeText(workspaceId || ''); showToast('Workspace ID copied'); }} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gray-200 text-gray-500 dark:border-white/10" aria-label="Copy workspace ID">
+                            <Button type="button" variant="ghost" size="sm" onClick={() => { void navigator.clipboard.writeText(workspaceId || ''); showToast('Workspace ID copied'); }} className="h-9 w-9 px-0" aria-label="Copy workspace ID">
                                 <CopyIcon className="h-4 w-4" />
-                            </button>
-                        </div>
+                            </Button>
+                        </Card>
                     </div>
                 )}
 
@@ -343,12 +333,9 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                             <h2 className="mt-1 text-2xl font-black mb-1 text-gray-900 dark:text-white">Team Members</h2>
                             <p className="text-gray-500 dark:text-gray-400">Manage team access and invitations for this workspace.</p>
                         </div>
-                        <button onClick={() => setIsInviteModalOpen(true)} className="flex items-center gap-2 bg-primary-600 text-white font-semibold px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors text-sm shadow-sm">
-                            <PlusIcon className="w-5 h-5" />
-                            Invite Member
-                        </button>
+                        <Button onClick={() => setIsInviteModalOpen(true)} size="sm" leftIcon={<PlusIcon className="w-5 h-5" />}>Invite Member</Button>
                     </div>
-                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+                    <Card padding="none" className="overflow-hidden">
                         <ul className="divide-y divide-gray-200 dark:divide-gray-700">
                             {/* Existing Members */}
                             {teamMembers.map(member => (
@@ -378,9 +365,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                                                 <option value="Viewer">Viewer</option>
                                             </select>
                                         ) : (
-                                            <button onClick={() => setEditingMember(member)} className={`text-xs font-semibold px-2.5 py-1 rounded-full ${getRoleColor(member.role)}`}>
-                                                {member.role}
-                                            </button>
+                                            <Badge variant={member.role === 'Admin' ? 'primary' : 'default'} size="sm">{member.role}</Badge>
                                         )}
                                         
                                         {/* Don't allow removing yourself blindly, though backend handles it */}
@@ -402,7 +387,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                                         </div>
                                     </div>
                                     <div className="flex items-center gap-4">
-                                        <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${getRoleColor('Pending')}`}>{invite.role}</span>
+                                        <Badge variant="warning" size="sm">{invite.role}</Badge>
                                         <button onClick={() => handleCancelInvite(invite.id)} className="p-2 text-gray-400 hover:text-red-500 rounded-full hover:bg-red-50 dark:hover:bg-red-900/50 transition-colors" title="Cancel Invite"><CloseIcon className="w-4 h-4" /></button>
                                     </div>
                                 </li>
@@ -414,7 +399,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                                 </li>
                             )}
                         </ul>
-                    </div>
+                    </Card>
                 </div>
             </div>
                 )}
@@ -457,15 +442,20 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
             />
 
             {/* Invite Modal */}
-            {isInviteModalOpen && (
-                <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-                    <div className="bg-white dark:bg-gray-800 w-full max-w-md rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 p-6">
-                        <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Invite Team Member</h3>
-                        <form onSubmit={handleInvite} className="space-y-4">
-                            <div>
-                                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Email Address</label>
-                                <input autoFocus type="email" required value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg p-2 text-sm focus:ring-primary-500 focus:border-primary-500" placeholder="colleague@company.com" />
-                            </div>
+            <Modal
+                isOpen={isInviteModalOpen}
+                onClose={() => setIsInviteModalOpen(false)}
+                title="Invite Team Member"
+                size="sm"
+                footer={
+                    <>
+                        <Button type="button" variant="ghost" onClick={() => setIsInviteModalOpen(false)}>Cancel</Button>
+                        <Button type="submit" form="invite-team-form" disabled={!inviteEmail}>Send Invitation</Button>
+                    </>
+                }
+            >
+                        <form id="invite-team-form" onSubmit={handleInvite} className="space-y-4">
+                            <Input label="Email Address" autoFocus type="email" required value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} placeholder="colleague@company.com" />
                             <div>
                                 <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Role</label>
                                 <select value={inviteRole} onChange={e => setInviteRole(e.target.value as any)} className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg p-2 text-sm">
@@ -474,14 +464,8 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                                     <option value="Viewer">Viewer (Read only)</option>
                                 </select>
                             </div>
-                            <div className="flex justify-end gap-2 mt-6">
-                                <button type="button" onClick={() => setIsInviteModalOpen(false)} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">Cancel</button>
-                                <button type="submit" disabled={!inviteEmail} className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed">Send Invitation</button>
-                            </div>
                         </form>
-                    </div>
-                </div>
-            )}
+            </Modal>
         </div>
     );
 };

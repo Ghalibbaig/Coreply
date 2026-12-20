@@ -10,6 +10,8 @@ import { CloseIcon } from '../../icons/CloseIcon';
 import { EditIcon } from '../../icons/EditIcon';
 import { AlertTriangleIcon } from '../../icons/AlertTriangleIcon';
 import { useWorkspaceData, CalendarEvent } from '../../../context/WorkspaceDataContext';
+import { Badge, Button, Card, Input, Modal, Tabs } from '../../atoms';
+import ConfirmDialog from '../../atoms/ConfirmDialog';
 
 // Helper for formatting date
 const formatLocalDate = (date: Date) => {
@@ -372,19 +374,20 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                     <p className="text-sm text-fg-secondary">Schedule overview and appointments</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-4 w-full lg:w-auto">
-                    <div className="flex bg-bg-muted p-1 rounded-lg border border-border-default overflow-x-auto">
-                        {(['Month', 'Week', 'Day'] as ViewMode[]).map(mode => (
-                            <button key={mode} onClick={() => setViewMode(mode)} aria-pressed={viewMode === mode} className={`px-4 sm:px-5 py-2 text-sm font-medium rounded-md transition-colors min-h-[44px] whitespace-nowrap ${viewMode === mode ? 'bg-surface text-fg-primary shadow-sm' : 'text-fg-secondary hover:text-fg-primary'}`}>{mode === 'Day' && isMobile ? 'Agenda' : mode}</button>
-                        ))}
-                    </div>
+                    <Tabs
+                        tabs={(['Month', 'Week', 'Day'] as ViewMode[]).map(mode => ({ id: mode, label: mode === 'Day' && isMobile ? 'Agenda' : mode }))}
+                        activeTab={viewMode}
+                        onChange={(id) => setViewMode(id as ViewMode)}
+                        variant="segment"
+                        size="sm"
+                        className="overflow-x-auto"
+                    />
                     <div className="flex items-center bg-surface rounded-lg border border-border-default p-1 shadow-sm">
-                        <button onClick={handlePrev} aria-label="Previous period" className="p-2 text-fg-secondary hover:bg-bg-muted hover:text-fg-primary rounded-md transition-colors"><ChevronLeftIcon className="w-5 h-5" /></button>
+                        <Button variant="ghost" size="sm" onClick={handlePrev} aria-label="Previous period" className="h-8 w-8 px-0"><ChevronLeftIcon className="w-5 h-5" /></Button>
                         <span className="px-4 sm:px-6 font-medium text-sm min-w-[140px] sm:min-w-[160px] text-center text-fg-primary">{getHeaderText()}</span>
-                        <button onClick={handleNext} aria-label="Next period" className="p-2 text-fg-secondary hover:bg-bg-muted hover:text-fg-primary rounded-md transition-colors"><ChevronRightIcon className="w-5 h-5" /></button>
+                        <Button variant="ghost" size="sm" onClick={handleNext} aria-label="Next period" className="h-8 w-8 px-0"><ChevronRightIcon className="w-5 h-5" /></Button>
                     </div>
-                    <button onClick={() => handleNewEvent()} className="bg-primary-600 hover:bg-primary-700 text-white px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 shadow-sm active:scale-[0.98] transition-all shrink-0 min-h-[44px]">
-                        <PlusIcon className="w-4 h-4" /> New Entry
-                    </button>
+                    <Button onClick={() => handleNewEvent()} leftIcon={<PlusIcon className="w-4 h-4" />} className="shrink-0">New Entry</Button>
                 </div>
             </div>
 
@@ -393,81 +396,41 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
             </div>
 
             {/* CREATE / EDIT MODAL */}
-            {isModalOpen && (
-                <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-300">
-                    <div className="bg-white dark:bg-[#0F1115] w-full max-w-md rounded-[40px] shadow-2xl border border-gray-100 dark:border-white/10 p-10 relative overflow-hidden">
-                         <button onClick={() => setIsModalOpen(false)} className="absolute top-8 right-8 p-2 hover:bg-gray-100 dark:hover:bg-white/5 rounded-full transition-colors"><CloseIcon className="w-5 h-5 text-gray-400" /></button>
-                         <h3 className="text-2xl font-black text-gray-900 dark:text-white mb-10 uppercase tracking-tight">{editingEvent ? 'Edit Booking' : 'New Booking'}</h3>
-                        <form onSubmit={handleSaveEvent} className="space-y-6">
+            <Modal
+                isOpen={isModalOpen}
+                onClose={() => setIsModalOpen(false)}
+                title={editingEvent ? 'Edit Booking' : 'New Booking'}
+                size="md"
+                footer={
+                    <>
+                        <Button type="button" variant="ghost" onClick={() => setIsModalOpen(false)}>Cancel</Button>
+                        <Button type="submit" form="calendar-event-form">Save Booking</Button>
+                    </>
+                }
+            >
+                        <form id="calendar-event-form" onSubmit={handleSaveEvent} className="space-y-4">
+                            <Input label="Description" autoFocus type="text" value={eventTitle} onChange={e => setEventTitle(e.target.value)} placeholder="e.g. Stakeholder Sync" required />
                             <div>
-                                <label className="text-[10px] font-black text-gray-500 uppercase mb-2 block px-1 tracking-widest">Description</label>
-                                <input autoFocus type="text" value={eventTitle} onChange={e => setEventTitle(e.target.value)} className="w-full bg-gray-50 dark:bg-white/5 border border-transparent dark:border-white/5 rounded-2xl p-5 text-sm font-bold text-gray-900 dark:text-white focus:ring-4 focus:ring-primary-500/10 outline-none ring-0" placeholder="e.g. Stakeholder Sync" required />
-                            </div>
-                            <div>
-                                <label className="text-[10px] font-black text-gray-500 uppercase mb-2 block px-1 tracking-widest">Lead Name</label>
-                                <input list="contacts-list" type="text" value={eventCustomer} onChange={e => setEventCustomer(e.target.value)} className="w-full bg-gray-50 dark:bg-white/5 border border-transparent dark:border-white/5 rounded-2xl p-5 text-sm font-bold text-gray-900 dark:text-white focus:ring-4 focus:ring-primary-500/10 outline-none ring-0" placeholder="Select or type lead..." />
+                                <Input label="Lead Name" list="contacts-list" type="text" value={eventCustomer} onChange={e => setEventCustomer(e.target.value)} placeholder="Select or type lead..." />
                                 <datalist id="contacts-list">{contacts.map(c => <option key={c.id} value={c.name} />)}</datalist>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                    <label className="text-[10px] font-black text-gray-500 uppercase mb-2 block px-1 tracking-widest">Date</label>
-                                    <input type="date" value={eventDateInput} onChange={e => setEventDateInput(e.target.value)} className="w-full bg-gray-50 dark:bg-white/5 border border-transparent dark:border-white/5 rounded-2xl p-4 text-xs font-bold text-gray-900 dark:text-white uppercase outline-none ring-0" required />
-                                </div>
-                                <div>
-                                    <label className="text-[10px] font-black text-gray-500 uppercase mb-2 block px-1 tracking-widest">Time</label>
-                                    <input type="time" value={eventTime} onChange={e => setEventTime(e.target.value)} className="w-full bg-gray-50 dark:bg-white/5 border border-transparent dark:border-white/5 rounded-2xl p-4 text-xs font-bold text-gray-900 dark:text-white uppercase outline-none ring-0" required />
-                                </div>
-                            </div>
-                            <div className="flex flex-col gap-3 pt-6 border-t border-gray-100 dark:border-white/5">
-                                <button type="submit" className="w-full bg-primary-600 text-white font-black py-5 rounded-2xl hover:bg-primary-700 transition-all shadow-xl shadow-primary-500/30 uppercase tracking-[0.2em] text-xs active:scale-95">Save Booking</button>
+                                <Input label="Date" type="date" value={eventDateInput} onChange={e => setEventDateInput(e.target.value)} required />
+                                <Input label="Time" type="time" value={eventTime} onChange={e => setEventTime(e.target.value)} required />
                             </div>
                         </form>
-                    </div>
-                </div>
-            )}
+            </Modal>
 
-            {/* DANGER ZONE: PURGE BOOKING MODAL */}
-            {eventToDelete && (
-                <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/90 backdrop-blur-xl p-4 animate-in fade-in duration-300">
-                    <div className="bg-white dark:bg-[#0B0C10] w-full max-w-md rounded-[48px] shadow-[0_40px_100px_rgba(239,68,68,0.3)] border-2 border-red-500/40 p-10 relative overflow-hidden text-center animate-in zoom-in-95 duration-300">
-                        <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-b from-red-600/10 to-transparent pointer-events-none"></div>
-                        
-                        <div className="relative z-10">
-                            <div className="w-24 h-24 bg-red-500/10 rounded-full flex items-center justify-center mx-auto mb-8 text-red-500 border-2 border-red-500/20 animate-pulse">
-                                <AlertTriangleIcon className="w-12 h-12" />
-                            </div>
-                            
-                            <h3 className="text-3xl font-black text-gray-900 dark:text-white mb-4 uppercase tracking-tighter">Purge Booking?</h3>
-                            
-                            <div className="space-y-4 mb-10 text-gray-500 dark:text-gray-400 font-black uppercase tracking-widest text-[10px]">
-                                <div className="p-5 bg-red-600/5 dark:bg-red-500/5 rounded-3xl border border-red-500/10 text-red-600 dark:text-red-400 font-bold leading-relaxed">
-                                    Remove appointment <span className="text-white">#{eventToDelete.appointmentId}</span>?
-                                    This will free up the time slot. This action is irreversible.
-                                </div>
-                            </div>
-
-                            <div className="flex flex-col gap-3">
-                                <button 
-                                    onClick={executePurge}
-                                    disabled={isPurging}
-                                    className="w-full bg-red-600 hover:bg-red-700 text-white font-black py-5 rounded-[24px] transition-all shadow-2xl shadow-red-500/40 uppercase tracking-[0.2em] text-xs active:scale-95 disabled:opacity-50 flex items-center justify-center gap-3"
-                                >
-                                    {isPurging ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : <TrashIcon className="w-4 h-4" />}
-                                    {isPurging ? 'PURGING SLOT...' : 'CONFIRM PURGE'}
-                                </button>
-                                
-                                <button 
-                                    onClick={() => setEventToDelete(null)}
-                                    disabled={isPurging}
-                                    className="w-full text-gray-500 hover:text-gray-900 dark:hover:text-white font-black py-4 rounded-[24px] transition-all text-[10px] uppercase tracking-widest disabled:opacity-50"
-                                >
-                                    Cancel & Retain
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <ConfirmDialog
+                isOpen={!!eventToDelete}
+                title="Purge Booking?"
+                message={eventToDelete ? `Remove appointment #${eventToDelete.appointmentId}? This will free up the time slot and cannot be undone.` : ''}
+                confirmLabel={isPurging ? 'Purging...' : 'Confirm Purge'}
+                isDestructive
+                isLoading={isPurging}
+                onConfirm={executePurge}
+                onClose={() => setEventToDelete(null)}
+            />
         </div>
     );
 };

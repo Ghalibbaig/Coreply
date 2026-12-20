@@ -13,6 +13,7 @@ import { ChevronDownIcon } from '../../icons/ChevronDownIcon';
 import { CopyIcon } from '../../icons/CopyIcon';
 import { supabase } from '../../../lib/supabase';
 import ConfirmDialog from '../../atoms/ConfirmDialog';
+import { Badge, Button, Card } from '../../atoms';
 
 type FieldType = 'text' | 'email' | 'phone' | 'textarea' | 'dropdown' | 'checkbox';
 
@@ -275,9 +276,7 @@ const FormsTab: React.FC = () => {
                         <h2 className="mt-1 text-2xl font-semibold tracking-tight text-fg-primary">Forms</h2>
                         <p className="mt-1 text-sm text-fg-secondary">Build, preview, embed, and review submissions.</p>
                     </div>
-                    <button onClick={handleCreateForm} className="flex min-h-[44px] items-center gap-2 rounded-lg bg-create px-4 py-2.5 text-sm font-semibold text-fg-primary transition-colors hover:bg-create/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-                        <PlusIcon className="w-4 h-4" /> Create Form
-                    </button>
+                    <Button onClick={handleCreateForm} leftIcon={<PlusIcon className="w-4 h-4" />}>Create Form</Button>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -289,14 +288,12 @@ const FormsTab: React.FC = () => {
                         </div>
                     )}
                     {forms.map(form => (
-                        <div key={form.id} className="bg-surface rounded-xl p-6 shadow-sm border border-border-default hover:border-primary-500 transition-all group relative">
+                        <Card key={form.id} padding="lg" hoverable className="group relative">
                             <div className="flex justify-between items-start mb-4">
                                 <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 rounded-lg flex items-center justify-center text-purple-600 dark:text-purple-400">
                                     <ClipboardCheckIcon className="w-5 h-5" />
                                 </div>
-                                <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider ${form.status === 'Active' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}`}>
-                                    {form.status}
-                                </span>
+                                <Badge variant={form.status === 'Active' ? 'success' : 'default'} size="xs">{form.status}</Badge>
                             </div>
                             <h3 className="font-semibold text-base text-fg-primary mb-1 truncate pr-2">{form.name}</h3>
                             <p className="text-sm text-gray-500 mb-4">Created {form.created}</p>
@@ -317,7 +314,7 @@ const FormsTab: React.FC = () => {
                                     </button>
                                 </div>
                             </div>
-                        </div>
+                        </Card>
                     ))}
                     
                     <button onClick={handleCreateForm} className="border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-xl p-6 flex flex-col items-center justify-center text-gray-400 hover:text-primary-600 hover:border-primary-500 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-all min-h-[180px]">
