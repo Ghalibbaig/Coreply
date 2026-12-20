@@ -106,6 +106,8 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
     const [websiteUrls, setWebsiteUrls] = useState<string[]>([]);
     const [newUrl, setNewUrl] = useState('');
     const [primaryChannel, setPrimaryChannel] = useState<AgentChannel>('web');
+    const [agentDescription, setAgentDescription] = useState('');
+    const [isFinishing, setIsFinishing] = useState(false);
 
     const progress = (step / 4) * 100;
     const selectedRole = AGENT_ROLES.find(r => r.value === role);
@@ -169,9 +171,19 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
     });
 
     const validateStep1 = (): boolean => {
-        if (!name.trim()) {
-            setNameError('Agent name is required');
+        if (!name.trim() && !agentDescription.trim() && websiteUrls.length === 0) {
+            setNameError('Add a description or website URL to continue');
             return false;
+        }
+        if (!name.trim()) {
+            const source = agentDescription.trim() || websiteUrls[0] || '';
+            const cleaned = source
+                .replace(/^https?:\/\/(www\.)?/i, '')
+                .split(/[/?#]/)[0]
+                .replace(/\.[^.]+$/, '')
+                .replace(/[-_]/g, ' ')
+                .trim();
+            setName(cleaned ? cleaned.replace(/\b\w/g, (char) => char.toUpperCase()).slice(0, 50) : 'New Assistant');
         }
         if (name.trim().length < 2) {
             setNameError('Agent name must be at least 2 characters');
@@ -203,6 +215,7 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
     };
 
     const handleFinish = () => {
+        setIsFinishing(true);
         onComplete({
             name: name || 'New Assistant',
             role: selectedRole?.value || 'support',
@@ -237,7 +250,33 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
 
     return (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-xl p-1 sm:p-3 md:p-4 fade-in duration-300">
-            <div className="w-full max-w-xs sm:max-w-2xl md:max-w-4xl max-h-[94vh] bg-white dark:bg-[#0B0C10] rounded-xl sm:rounded-[24px] md:rounded-[32px] shadow-[0_40px_100px_rgba(99,102,241,0.4)] border border-gray-100 dark:border-white/10 overflow-hidden zoom-in-95 duration-300 flex flex-col">
+            <div className="relative w-full max-w-xs sm:max-w-2xl md:max-w-4xl max-h-[94vh] bg-white dark:bg-[#0B0C10] rounded-xl sm:rounded-[24px] md:rounded-[32px] shadow-[0_40px_100px_rgba(99,102,241,0.4)] border border-gray-100 dark:border-white/10 overflow-hidden zoom-in-95 duration-300 flex flex-col">
+                {(isFinishing || saving) && (
+                    <div className="absolute inset-0 z-[50] flex items-center justify-center bg-white/95 px-6 text-center backdrop-blur-xl dark:bg-[#0B0C10]/95">
+                        <div className="w-full max-w-md">
+                            <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-primary-100 to-purple-100 shadow-[0_18px_50px_rgba(99,102,241,0.18)] dark:from-primary-500/15 dark:to-purple-500/15">
+                                <BotIcon className="h-10 w-10 text-primary-600 dark:text-primary-300" />
+                            </div>
+                            <h3 className="text-xl font-black text-gray-900 dark:text-white">Crafting your perfect agent</h3>
+                            <div className="mt-6 space-y-3 text-left">
+                                {[
+                                    'Setting up your agent identity',
+                                    'Customizing conversations to match your needs',
+                                    'Preparing knowledge and helpful responses',
+                                    'Training the agent for your workspace',
+                                ].map((text, index) => (
+                                    <div key={text} className="flex items-center gap-3 rounded-xl border border-gray-100 px-4 py-3 text-sm font-bold text-gray-700 dark:border-white/5 dark:text-gray-200">
+                                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary-100 text-primary-600 dark:bg-primary-500/15 dark:text-primary-300">
+                                            <CheckCircleIcon className="h-3.5 w-3.5" />
+                                        </span>
+                                        {text}
+                                    </div>
+                                ))}
+                            </div>
+                            <p className="mt-5 text-xs font-bold text-primary-600 dark:text-primary-300">Your AI agent is almost ready to assist.</p>
+                        </div>
+                    </div>
+                )}
                 {/* Progress Bar */}
                 <div className="h-1 bg-gray-100 dark:bg-white/5">
                     <div className="h-full bg-gradient-to-r from-primary-500 to-purple-500 transition-all duration-500" style={{ width: `${progress}%` }} />
@@ -256,185 +295,91 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
 
                 {/* Content */}
                 <div className="p-2 sm:p-5 md:p-8 overflow-y-auto">
-                    {/* Step 1: Agent Identity */}
+                    {/* Step 1: Describe the agent */}
                     {step === 1 && (
-                        <div className="space-y-4 sm:space-y-6 md:space-y-8 fade-in duration-300">
-                            <div className="text-center mb-4 sm:mb-8">
-                                <div className="w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-br from-primary-500 to-purple-500 rounded-2xl flex items-center justify-center mx-auto mb-2 sm:mb-4 shadow-lg">
-                                    <BotIcon className="w-6 h-6 sm:w-8 sm:h-8 text-white" />
+                        <div className="mx-auto max-w-3xl fade-in duration-300">
+                            <div className="mb-5 text-center sm:mb-7">
+                                <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-500 to-purple-500 shadow-lg shadow-primary-500/20">
+                                    <BotIcon className="h-7 w-7 text-white" />
                                 </div>
-                                <h3 className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white mb-1 sm:mb-2">Agent Identity</h3>
-                                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">Give your AI assistant a name and personality</p>
+                                <h3 className="text-xl font-black tracking-tight text-gray-900 dark:text-white sm:text-2xl">Describe your agent</h3>
+                                <p className="mt-1 text-sm font-medium text-gray-500 dark:text-gray-400">Add a website or explain what you want to automate.</p>
                             </div>
 
-                            <div>
-                                <label className="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 block">Agent Name <span className="text-red-500">*</span></label>
-                                <input 
-                                    type="text" 
-                                    value={name} 
-                                    onChange={e => handleNameChange(e.target.value)}
-                                    placeholder="e.g., Sarah, Support Bot, AI Assistant"
-                                    className={`w-full bg-white dark:bg-white/5 border-2 rounded-2xl p-3 sm:p-4 text-base font-bold outline-none dark:text-white transition-all min-h-[44px] ${
-                                        nameError
-                                            ? 'border-red-500 focus:ring-2 focus:ring-red-500/20'
-                                            : 'border-gray-200 dark:border-white/10 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
-                                    }`}
+                            <div className={`relative rounded-2xl border-2 bg-white p-3 transition-all dark:bg-white/[0.03] sm:p-4 ${nameError ? 'border-red-400' : 'border-primary-300 shadow-[0_12px_40px_rgba(99,102,241,0.12)] dark:border-primary-500/40'}`}>
+                                <textarea
+                                    value={agentDescription}
+                                    onChange={(event) => {
+                                        setAgentDescription(event.target.value);
+                                        if (nameError) setNameError('');
+                                        if (!name.trim()) setName(event.target.value.trim().slice(0, 50));
+                                    }}
+                                    placeholder="Describe your agent or add your website domain..."
+                                    className="min-h-[92px] w-full resize-none bg-transparent text-base font-semibold text-gray-900 outline-none placeholder:text-gray-400 dark:text-white"
                                     autoFocus
                                 />
-                                {nameError && (
-                                    <div className="mt-2 p-2 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg flex items-start gap-2">
-                                        <span className="text-red-500 dark:text-red-400 text-xs font-black mt-0.5">!</span>
-                                        <p className="text-red-700 dark:text-red-400 text-xs font-semibold">{nameError}</p>
-                                    </div>
-                                )}
-                            </div>
-
-                            <div>
-                                <label className="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 block">Role</label>
-                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
-                                    {AGENT_ROLES.map(r => (
-                                        <button
-                                            key={r.value}
-                                            onClick={() => setRole(r.value)}
-                                            className={`p-3 sm:p-4 rounded-2xl border-2 transition-all text-left min-h-[44px] ${
-                                                role === r.value 
-                                                    ? 'border-primary-500 bg-primary-50 dark:bg-primary-500/10 shadow-lg' 
-                                                    : 'border-gray-200 dark:border-white/10 hover:border-primary-300 dark:hover:border-primary-500/40'
-                                            }`}
-                                        >
-                                            <div className="text-2xl mb-2">{r.icon}</div>
-                                            <div className="text-sm font-bold text-gray-900 dark:text-white">{r.label}</div>
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-
-                            <div>
-                                <label className="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 block">Choose Avatar</label>
-                                <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 sm:gap-3">
-                                    {avatarOptions.map(url => (
-                                        <button
-                                            key={url}
-                                            onClick={() => setAvatarUrl(url)}
-                                            className={`aspect-square rounded-2xl overflow-hidden border-4 transition-all hover:scale-105 min-h-[44px] ${
-                                                avatarUrl === url 
-                                                    ? 'border-primary-500 shadow-lg' 
-                                                    : 'border-transparent hover:border-gray-300'
-                                            }`}
-                                        >
-                                            <img src={url} alt="Avatar" className="w-full h-full object-cover" />
-                                        </button>
-                                    ))}
-                                </div>
-                                {isLoadingAvatars && (
-                                    <p className="mt-2 text-xs font-semibold text-gray-400">Loading avatar gallery...</p>
-                                )}
-                                <div className="mt-2 flex flex-col sm:flex-row gap-1 sm:gap-2">
-                                    <input
-                                        type="url"
-                                        value={customAvatarUrl}
-                                        onChange={e => setCustomAvatarUrl(e.target.value)}
-                                        placeholder="Or paste your avatar URL"
-                                        className="flex-1 bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-2 sm:p-3 text-sm font-semibold outline-none dark:text-white focus:border-primary-500 min-h-[44px]"
-                                    />
+                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                    <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-xl border border-gray-200 px-3 text-xs font-bold text-gray-600 transition-colors hover:border-primary-300 hover:text-primary-600 dark:border-white/10 dark:text-gray-300">
+                                        <UploadIcon className="h-4 w-4" />
+                                        Upload
+                                        <input type="file" multiple className="hidden" onChange={handleFileUpload} />
+                                    </label>
                                     <button
+                                        type="button"
                                         onClick={() => {
-                                            if (!customAvatarUrl.trim()) return;
-                                            setAvatarUrl(customAvatarUrl.trim());
+                                            const value = newUrl.trim() || agentDescription.trim();
+                                            if (!value) return;
+                                            const normalized = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+                                            setWebsiteUrls((prev) => prev.includes(normalized) ? prev : [...prev, normalized]);
+                                            setNewUrl(normalized);
+                                            if (!name.trim()) setName(normalized.replace(/^https?:\/\//i, '').slice(0, 50));
                                         }}
-                                        className="px-3 sm:px-4 py-2 sm:py-3 bg-primary-600 text-white text-xs font-black uppercase tracking-wider rounded-xl hover:bg-primary-700 transition-colors min-h-[44px]"
+                                        className="min-h-[40px] rounded-xl border border-gray-200 px-3 text-xs font-bold text-gray-600 transition-colors hover:border-primary-300 hover:text-primary-600 dark:border-white/10 dark:text-gray-300"
                                     >
-                                        Use URL
+                                        Add Website
                                     </button>
-                                </div>
-                            </div>
-
-                            <div>
-                                <label className="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 block">Voice</label>
-                                <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-2">Gemini TTS voices available in free tier limits: {VOICE_OPTIONS.length}</p>
-                                <div className="flex flex-col sm:flex-row gap-1 sm:gap-2 mb-2 sm:mb-3">
-                                    <input
-                                        type="text"
-                                        value={voiceSearch}
-                                        onChange={(e) => setVoiceSearch(e.target.value)}
-                                        placeholder="Search voice by name or style"
-                                        className="flex-1 bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-2 sm:p-3 text-sm font-semibold outline-none dark:text-white focus:border-primary-500 min-h-[44px]"
-                                    />
-                                    {voiceSearch.trim() && (
-                                        <button
-                                            onClick={() => setVoiceSearch('')}
-                                            className="px-3 sm:px-4 py-2 sm:py-3 bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-200 text-xs font-black uppercase tracking-wider rounded-xl hover:bg-gray-200 dark:hover:bg-white/20 transition-colors min-h-[44px]"
-                                        >
-                                            Clear
-                                        </button>
+                                    {websiteUrls.length > 0 && (
+                                        <span className="max-w-[220px] truncate rounded-lg bg-primary-50 px-2 py-1 text-[10px] font-bold text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
+                                            {websiteUrls[websiteUrls.length - 1]}
+                                        </span>
                                     )}
                                 </div>
-                                {favoriteVoices.length > 0 && (
-                                    <div className="mb-2 sm:mb-3">
-                                        <p className="text-xs font-black text-amber-600 dark:text-amber-400 uppercase tracking-widest mb-1 sm:mb-2">Favorites</p>
-                                        <div className="flex flex-wrap gap-1 sm:gap-2">
-                                            {favoriteVoices.map((fav) => (
-                                                <button
-                                                    key={`fav-${fav}`}
-                                                    onClick={() => setVoice(fav)}
-                                                    className={`px-2 sm:px-3 py-2 rounded-xl border text-xs font-black transition-colors min-h-[44px] ${
-                                                        voice === fav
-                                                            ? 'border-primary-500 bg-primary-50 dark:bg-primary-500/10 text-primary-700 dark:text-primary-300'
-                                                            : 'border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/20'
-                                                    }`}
-                                                >
-                                                    {fav}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </div>
-                                )}
-                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 sm:gap-3 max-h-[280px] overflow-y-auto pr-1">
-                                    {filteredVoiceOptions.map(v => {
-                                        const isFavorite = favoriteVoices.includes(v.value);
-                                        return (
-                                            <div
-                                                key={v.value}
-                                                role="button"
-                                                tabIndex={0}
-                                                onClick={() => setVoice(v.value)}
-                                                onKeyDown={(e) => {
-                                                    if (e.key === 'Enter' || e.key === ' ') {
-                                                        e.preventDefault();
-                                                        setVoice(v.value);
-                                                    }
-                                                }}
-                                                className={`p-3 sm:p-4 rounded-2xl border-2 transition-all flex items-center gap-2 sm:gap-3 cursor-pointer min-h-[44px] ${
-                                                    voice === v.value
-                                                        ? 'border-primary-500 bg-primary-50 dark:bg-primary-500/10'
-                                                        : 'border-gray-200 dark:border-white/10 hover:border-primary-300'
-                                                }`}
-                                            >
-                                                <span className="text-lg sm:text-2xl">{v.demo}</span>
-                                                <div className="flex-1 min-w-0">
-                                                    <span className="text-xs font-bold text-gray-900 dark:text-white block truncate">{v.label}</span>
-                                                </div>
-                                                <button
-                                                    type="button"
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        toggleFavoriteVoice(v.value);
-                                                    }}
-                                                    className={`text-base sm:text-lg leading-none transition-colors ${
-                                                        isFavorite ? 'text-amber-500' : 'text-gray-300 hover:text-amber-400'
-                                                    }`}
-                                                    aria-label={isFavorite ? `Remove ${v.value} from favorites` : `Add ${v.value} to favorites`}
-                                                >
-                                                    {isFavorite ? '★' : '☆'}
-                                                </button>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                                {filteredVoiceOptions.length === 0 && (
-                                    <p className="mt-2 text-xs font-semibold text-gray-500 dark:text-gray-400">No voices matched your search.</p>
-                                )}
-                                <p className="mt-2 text-xs font-semibold text-gray-500 dark:text-gray-400">Tip: star voices to pin them on top for faster setup.</p>
+                            </div>
+                            {nameError && <p className="mt-2 text-xs font-semibold text-red-600">{nameError}</p>}
+
+                            <div className="mt-4 flex flex-wrap justify-center gap-2">
+                                {AGENT_ROLES.slice(0, 3).map((item) => (
+                                    <button
+                                        key={item.value}
+                                        type="button"
+                                        onClick={() => {
+                                            setRole(item.value);
+                                            setAgentDescription(item.prompt);
+                                            if (!name.trim()) setName(item.label);
+                                        }}
+                                        className={`min-h-[38px] rounded-full border px-3 text-xs font-bold transition-all ${role === item.value ? 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300' : 'border-gray-200 text-gray-600 hover:border-primary-300 hover:text-primary-600 dark:border-white/10 dark:text-gray-300'}`}
+                                    >
+                                        {item.label}
+                                    </button>
+                                ))}
+                            </div>
+
+                            <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                                {CHANNELS.map((channel) => {
+                                    const Icon = channel.icon;
+                                    const active = primaryChannel === channel.value;
+                                    return (
+                                        <button
+                                            key={channel.value}
+                                            type="button"
+                                            onClick={() => setPrimaryChannel(channel.value)}
+                                            className={`min-h-[76px] rounded-2xl border p-3 text-left transition-all ${active ? 'border-primary-500 bg-primary-50 shadow-md dark:bg-primary-500/10' : 'border-gray-200 bg-white hover:border-primary-300 dark:border-white/10 dark:bg-white/[0.02]'}`}
+                                        >
+                                            <Icon className={`mb-2 h-5 w-5 ${active ? 'text-primary-600' : 'text-gray-500 dark:text-gray-400'}`} />
+                                            <div className="text-xs font-black text-gray-900 dark:text-white">{channel.label}</div>
+                                        </button>
+                                    );
+                                })}
                             </div>
                         </div>
                     )}

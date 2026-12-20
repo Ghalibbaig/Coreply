@@ -3,7 +3,6 @@ import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Agent, AgentChannel, AgentTemplate, Workspace } from '../../types';
 import { PlusIcon } from '../icons/PlusIcon';
-import { EditIcon } from '../icons/EditIcon';
 import { WhatsAppIcon } from '../icons/WhatsAppIcon';
 import { InstagramIcon } from '../icons/InstagramIcon';
 import { VoiceIcon } from '../icons/VoiceIcon';
@@ -59,7 +58,7 @@ const AgentCard: React.FC<{ agent: Agent & { workspaceName: string }, onOpen: ()
                 </div>
             </div>
             <button onClick={onOpen} className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-primary-600 dark:text-primary-400 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-all hover:gap-2">
-                <EditIcon className="w-4 h-4" /> Edit
+                <MessageSquareIcon className="w-4 h-4" /> Test Chat
             </button>
         </div>
     </div>

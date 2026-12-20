@@ -91,7 +91,7 @@ const AgentCard: React.FC<{ agent: Agent, onOpen: () => void, onEdit: () => void
                     </div>
                 </div>
                 <Button variant="ghost" size="sm" onClick={onOpen} className="text-primary-700 dark:text-primary-300">
-                    Open Builder
+                    Test Chat
                 </Button>
             </div>
         </article>
