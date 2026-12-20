@@ -735,6 +735,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     const isBuilderPreview = mode === 'builder';
     const previewTheme = (config.previewTheme || 'coreply') as PreviewTheme;
     const isJotformTheme = previewTheme === 'style2' || previewTheme === 'jotform';
+    const isStyle3Theme = previewTheme === 'style3';
     const accentColor = config.headerColor || '#006ED5';
     const [booking, setBooking] = useState<BookingFields | null>(null);
     const [productSearch, setProductSearch] = useState<string | null>(null);
@@ -1471,40 +1472,56 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     const isVoiceTab = activeTab === 'voice';
     const universalVoiceRole = 'Support Specialist';
     const showHeaderPortrait = !isVoiceTab;
-    const headerStyle = isJotformTheme
-        ? { background: `linear-gradient(135deg, ${accentColor} 0%, #1e2b61 100%)` }
-        : { backgroundColor: accentColor };
+    const headerStyle = isStyle3Theme
+        ? { background: `linear-gradient(135deg, ${accentColor} 0%, #7c83f7 55%, #6870df 100%)` }
+        : isJotformTheme
+            ? { background: `linear-gradient(135deg, ${accentColor} 0%, #1e2b61 100%)` }
+            : { backgroundColor: accentColor };
     const outerShellClass = mode === 'widget'
         ? 'chat-widget-shell relative flex flex-col bg-white dark:bg-[#0B0C10] overflow-hidden transition-all'
+        : isStyle3Theme
+            ? 'chat-widget-shell relative flex flex-col bg-[#f7f8ff] overflow-hidden transition-all'
+            : isJotformTheme
+                ? 'chat-widget-shell relative flex flex-col bg-[#fffdf9] overflow-hidden transition-all'
+                : 'chat-widget-shell relative flex flex-col bg-white dark:bg-[#0B0C10] overflow-hidden transition-all';
+    const mainSurfaceClass = isStyle3Theme
+        ? 'flex-1 min-h-0 overflow-hidden relative flex flex-col bg-[#f7f8ff]'
         : isJotformTheme
-            ? 'chat-widget-shell relative flex flex-col bg-[#fffdf9] overflow-hidden transition-all'
-            : 'chat-widget-shell relative flex flex-col bg-white dark:bg-[#0B0C10] overflow-hidden transition-all';
-    const mainSurfaceClass = isJotformTheme
-        ? 'flex-1 min-h-0 overflow-hidden relative flex flex-col bg-[#fffaf6]'
-        : 'flex-1 min-h-0 overflow-hidden relative flex flex-col bg-gray-50 dark:bg-[#0B0C10]';
+            ? 'flex-1 min-h-0 overflow-hidden relative flex flex-col bg-[#fffaf6]'
+            : 'flex-1 min-h-0 overflow-hidden relative flex flex-col bg-gray-50 dark:bg-[#0B0C10]';
     const footerShellClass = isJotformTheme
         ? 'bg-[#fffdf9] border-t border-[#ead9cf] shrink-0'
         : 'bg-white dark:bg-[#0B0C10] border-t border-gray-50 dark:border-white/5 shrink-0';
     const historyCardClass = isJotformTheme
         ? 'bg-white p-4 rounded-[24px] border border-[#ecd8cd] hover:border-[#d6b6a5] transition-all shadow-sm cursor-pointer group'
         : 'bg-white dark:bg-[#1A1D23] p-4 rounded-xl border border-gray-100 dark:border-white/5 hover:border-primary-500/30 transition-all shadow-sm cursor-pointer group';
-    const assistantBubbleClass = isJotformTheme
-        ? 'bg-white text-[#5f2c12] border border-[#ecd8cd] rounded-[22px] rounded-bl-md shadow-sm'
-        : 'bg-white dark:bg-[#1A1D23] dark:text-white border border-gray-100 dark:border-white/5 rounded-bl-none';
-    const inputSurfaceClass = isJotformTheme
-        ? 'p-4 bg-[#fffdf9] border-t border-[#ead9cf] flex items-center gap-2'
-        : 'p-4 bg-white dark:bg-[#0B0C10] border-t border-gray-100 dark:border-white/5 flex items-center gap-2';
-    const textInputClass = isJotformTheme
-        ? 'flex-1 bg-[#f6ece5] rounded-2xl px-4 py-3 text-sm outline-none text-[#6a3112] placeholder:text-[#bf9f8f]'
-        : 'flex-1 bg-gray-100 dark:bg-white/5 rounded-xl px-4 py-2.5 text-sm outline-none dark:text-white';
+    const assistantBubbleClass = isStyle3Theme
+        ? 'bg-white text-[#30356a] border border-[#e7e9ff] rounded-[22px] rounded-bl-md shadow-sm'
+        : isJotformTheme
+            ? 'bg-white text-[#5f2c12] border border-[#ecd8cd] rounded-[22px] rounded-bl-md shadow-sm'
+            : 'bg-white dark:bg-[#1A1D23] dark:text-white border border-gray-100 dark:border-white/5 rounded-bl-none';
+    const inputSurfaceClass = isStyle3Theme
+        ? 'p-4 bg-white border-t border-[#edf0ff] flex items-center gap-2'
+        : isJotformTheme
+            ? 'p-4 bg-[#fffdf9] border-t border-[#ead9cf] flex items-center gap-2'
+            : 'p-4 bg-white dark:bg-[#0B0C10] border-t border-gray-100 dark:border-white/5 flex items-center gap-2';
+    const textInputClass = isStyle3Theme
+        ? 'flex-1 bg-[#eef1ff] rounded-2xl px-4 py-3 text-sm outline-none text-[#30356a] placeholder:text-[#7c86b8]'
+        : isJotformTheme
+            ? 'flex-1 bg-[#f6ece5] rounded-2xl px-4 py-3 text-sm outline-none text-[#6a3112] placeholder:text-[#bf9f8f]'
+            : 'flex-1 bg-gray-100 dark:bg-white/5 rounded-xl px-4 py-2.5 text-sm outline-none dark:text-white';
     const navInactiveClass = isJotformTheme ? 'text-[#c19d8f]' : 'text-gray-400';
     const navActiveClass = isJotformTheme ? 'text-[#7b3416]' : 'text-primary-600';
-    const voicePanelClass = isJotformTheme
-        ? 'flex-1 min-h-0 flex flex-col relative overflow-y-auto bg-[#fffaf6]'
-        : 'flex-1 min-h-0 flex flex-col relative bg-white dark:bg-[#0B0C10] overflow-y-auto';
-    const voiceCardClass = isJotformTheme
-        ? 'w-full max-w-[290px] rounded-[28px] border border-[#ecd8cd] bg-white/90 shadow-[0_24px_60px_rgba(123,52,22,0.08)] px-6 py-7 backdrop-blur-sm'
-        : 'w-full max-w-[290px] rounded-[30px] border border-gray-100 bg-white/90 shadow-[0_24px_60px_rgba(15,23,42,0.08)] px-6 py-7 backdrop-blur-sm dark:border-white/10 dark:bg-[#131720]/90';
+    const voicePanelClass = isStyle3Theme
+        ? 'flex-1 min-h-0 flex flex-col relative overflow-y-auto bg-[#f7f8ff]'
+        : isJotformTheme
+            ? 'flex-1 min-h-0 flex flex-col relative overflow-y-auto bg-[#fffaf6]'
+            : 'flex-1 min-h-0 flex flex-col relative bg-white dark:bg-[#0B0C10] overflow-y-auto';
+    const voiceCardClass = isStyle3Theme
+        ? 'w-full max-w-[290px] rounded-[28px] border border-[#e5e8ff] bg-white/95 shadow-[0_24px_60px_rgba(74,82,170,0.12)] px-6 py-7 backdrop-blur-sm'
+        : isJotformTheme
+            ? 'w-full max-w-[290px] rounded-[28px] border border-[#ecd8cd] bg-white/90 shadow-[0_24px_60px_rgba(123,52,22,0.08)] px-6 py-7 backdrop-blur-sm'
+            : 'w-full max-w-[290px] rounded-[30px] border border-gray-100 bg-white/90 shadow-[0_24px_60px_rgba(15,23,42,0.08)] px-6 py-7 backdrop-blur-sm dark:border-white/10 dark:bg-[#131720]/90';
     const voiceTranscriptPanelClass = isJotformTheme
         ? 'mx-4 mb-4 flex-1 overflow-y-auto rounded-[28px] border border-[#ead9cf] bg-white px-4 py-5 shadow-sm'
         : 'mx-4 mb-4 flex-1 overflow-y-auto rounded-[28px] border border-gray-100 bg-gray-50 px-4 py-5 shadow-sm dark:border-white/10 dark:bg-[#0f131b]';
@@ -2355,8 +2372,7 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                                             <img src={config.avatarUrl} className="h-full w-full object-cover" alt="avatar" />
                                                         </div>
                                                     </div>
-                                                    <h3 className={`${isMinimalLayout ? 'text-2xl' : 'text-4xl'} font-black tracking-tight ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-900 dark:text-white uppercase'}`}>{config.assistantName}</h3>
-                                                    <p className={`mt-2 ${isMinimalLayout ? 'text-xs' : 'text-sm'} font-medium ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-400 uppercase tracking-wide'}`}>{universalVoiceRole}</p>
+                                                    <p className={`mt-1 ${isMinimalLayout ? 'text-xs' : 'text-sm'} font-bold uppercase tracking-[0.16em] ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-400 dark:text-gray-400'}`}>{universalVoiceRole}</p>
                                                 </div>
                                             </div>
                                         )}
@@ -2391,7 +2407,6 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                 <div className="flex-1 flex flex-col items-center justify-center px-5 py-4 text-center">
                                     <div className={`${voiceCardClass} text-center`}>
                                         <div className="mx-auto mb-4 h-24 w-24 overflow-hidden rounded-full border-4 border-white shadow-lg"><img src={config.avatarUrl} className="h-full w-full object-cover" alt="avatar" /></div>
-                                        <h3 className={`text-2xl font-black ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-900 dark:text-white'}`}>{config.assistantName}</h3>
                                         <p className={`mt-1 text-xs font-bold uppercase tracking-[0.16em] ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-400'}`}>{universalVoiceRole}</p>
                                         <div className={`mt-5 rounded-2xl px-4 py-3 ${isJotformTheme ? 'bg-[#f6ece5]' : 'bg-gray-50 dark:bg-white/5'}`}>
                                             <div className="flex items-center justify-center gap-2 text-sm font-bold text-gray-600 dark:text-gray-300"><PhoneOffIcon className="w-4 h-4" /> Call ended</div>
@@ -2412,7 +2427,6 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                             <div className="absolute inset-2 rounded-full border border-primary-300/50"></div>
                                             <div className="absolute inset-4 overflow-hidden rounded-full border-4 border-white shadow-xl"><img src={config.avatarUrl} className="h-full w-full object-cover" alt="avatar" /></div>
                                         </div>
-                                        <h3 className={`text-2xl font-black tracking-tight ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-900 dark:text-white'}`}>{config.assistantName}</h3>
                                         <p className={`mt-1 text-xs font-bold uppercase tracking-[0.16em] ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-400'}`}>{universalVoiceRole}</p>
                                         {connectionState === 'error' && voiceError && <p role="alert" className="mt-3 text-sm text-red-600">{voiceError.message}</p>}
                                         <div className={`mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.14em] ${isJotformTheme ? 'bg-[#f6ece5] text-[#7b3416]' : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300'}`}><span className="h-1.5 w-1.5 rounded-full bg-current"></span> Ready to listen</div>

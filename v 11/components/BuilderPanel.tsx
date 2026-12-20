@@ -403,20 +403,21 @@ const WebDesigner: React.FC = () => {
 
                     {/* ── Interface Density ───────────────────────────── */}
                     <div>
-                        <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block px-1">Interface Density</label>
+                        <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-3 block px-1">Interface Density</label>
                         <div className="flex bg-gray-100 dark:bg-white/5 p-1 rounded-xl border border-gray-200 dark:border-white/5">
                             {['Minimal', 'Compact', 'Full'].map(l => (
-                                <button key={l} onClick={() => setConfig(p => ({...p, layout: l as any}))} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all ${config.layout === l ? 'bg-white dark:bg-primary-600 shadow-lg text-primary-600 dark:text-white' : 'text-gray-400'}`}>{l}</button>
+                                <button key={l} onClick={() => setConfig(p => ({...p, layout: l as any}))} className={`flex-1 py-2.5 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all ${config.layout === l ? 'bg-white dark:bg-primary-600 shadow-lg text-primary-600 dark:text-white' : 'text-gray-400'}`}>{l}</button>
                             ))}
                         </div>
                     </div>
 
                     <div>
-                        <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 block px-1">Preview Theme</label>
+                        <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-3 block px-1">Preview Theme</label>
                         <div className="grid grid-cols-2 gap-2">
                             {[
                                 { value: 'coreply', label: 'Coreply', hint: 'Current design' },
                                 { value: 'style2', label: 'Style 2', hint: 'Alternate style' },
+                                { value: 'style3', label: 'Style 3', hint: 'Soft modern' },
                             ].map((theme) => {
                                 const currentTheme = config.previewTheme || 'coreply';
                                 const isActive = theme.value === 'style2'
@@ -432,8 +433,8 @@ const WebDesigner: React.FC = () => {
                                                 : 'border-gray-200 bg-gray-50 text-gray-600 hover:border-primary-300 dark:border-white/10 dark:bg-white/[0.02] dark:text-gray-300'
                                         }`}
                                     >
-                                        <div className="text-[10px] font-black uppercase tracking-widest">{theme.label}</div>
-                                        <div className={`mt-1 text-[9px] font-medium ${isActive ? 'text-white/80' : 'text-gray-400'}`}>{theme.hint}</div>
+                                        <div className="text-[11px] font-black uppercase tracking-wider">{theme.label}</div>
+                                        <div className={`mt-1 text-[10px] font-medium ${isActive ? 'text-white/80' : 'text-gray-400'}`}>{theme.hint}</div>
                                     </button>
                                 );
                             })}
@@ -1258,8 +1259,8 @@ const BuilderPanel: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
     return (
         <div className="flex flex-col h-full">
             <div className="p-1 mx-6 mt-6 bg-gray-100 dark:bg-white/5 rounded-[20px] flex shrink-0 border border-gray-200 dark:border-white/5">
-                <button onClick={() => setTab('designer')} className={`flex-1 py-3 text-[10px] font-black uppercase tracking-[0.2em] rounded-2xl transition-all ${tab === 'designer' ? 'bg-white dark:bg-primary-600 text-primary-600 dark:text-white shadow-xl' : 'text-gray-400'}`}>Web UI</button>
-                <button onClick={() => setTab('modules')} className={`flex-1 py-3 text-[10px] font-black uppercase tracking-[0.2em] rounded-2xl transition-all ${tab === 'modules' ? 'bg-white dark:bg-primary-600 text-primary-600 dark:text-white shadow-xl' : 'text-gray-400'}`}>Behavior</button>
+                <button onClick={() => setTab('designer')} className={`flex-1 py-3 text-[11px] font-black uppercase tracking-[0.16em] rounded-2xl transition-all ${tab === 'designer' ? 'bg-white dark:bg-primary-600 text-primary-600 dark:text-white shadow-xl' : 'text-gray-400'}`}>Web UI</button>
+                <button onClick={() => setTab('modules')} className={`flex-1 py-3 text-[11px] font-black uppercase tracking-[0.16em] rounded-2xl transition-all ${tab === 'modules' ? 'bg-white dark:bg-primary-600 text-primary-600 dark:text-white shadow-xl' : 'text-gray-400'}`}>Behavior</button>
             </div>
             <div className="flex-1 px-6 py-8 overflow-y-auto scrollbar-hide">
                 {tab === 'designer' ? (

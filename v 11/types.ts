@@ -47,7 +47,7 @@ export interface FAQItem {
     answer: string;
 }
 
-export type PreviewTheme = 'coreply' | 'style2' | 'jotform';
+export type PreviewTheme = 'coreply' | 'style2' | 'style3' | 'jotform';
 
 export interface ChatbotConfig {
   assistantName: string;
