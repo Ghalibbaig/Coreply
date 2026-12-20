@@ -105,7 +105,7 @@ const PublicAgentChat: React.FC<PublicAgentChatProps> = ({ agentId }) => {
 
     return (
         <ConfigProvider initialConfig={config} agentId={agentId}>
-            <div className="w-full min-h-screen bg-transparent" style={{ width: '100%', minHeight: '100dvh', overflow: 'hidden' }}>
+            <div className="h-[100dvh] w-full bg-transparent" style={{ width: '100%', height: '100dvh', overflow: 'hidden' }}>
                 <ChatbotPreview 
                     agentId={agentId} 
                     workspaceId={workspaceId} 

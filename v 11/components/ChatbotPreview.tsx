@@ -1475,10 +1475,10 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
         ? { background: `linear-gradient(135deg, ${accentColor} 0%, #1e2b61 100%)` }
         : { backgroundColor: accentColor };
     const outerShellClass = mode === 'widget'
-        ? 'relative flex flex-col bg-white dark:bg-[#0B0C10] overflow-hidden transition-all'
+        ? 'chat-widget-shell relative flex flex-col bg-white dark:bg-[#0B0C10] overflow-hidden transition-all'
         : isJotformTheme
-            ? 'relative flex flex-col bg-[#fffdf9] shadow-2xl overflow-hidden border border-[#e8d8cf] transition-all'
-            : 'relative flex flex-col bg-white dark:bg-[#0B0C10] shadow-2xl overflow-hidden border border-gray-200 dark:border-white/10 transition-all';
+            ? 'chat-widget-shell relative flex flex-col bg-[#fffdf9] overflow-hidden transition-all'
+            : 'chat-widget-shell relative flex flex-col bg-white dark:bg-[#0B0C10] overflow-hidden transition-all';
     const mainSurfaceClass = isJotformTheme
         ? 'flex-1 min-h-0 overflow-hidden relative flex flex-col bg-[#fffaf6]'
         : 'flex-1 min-h-0 overflow-hidden relative flex flex-col bg-gray-50 dark:bg-[#0B0C10]';
@@ -2050,30 +2050,48 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
     };
 
     const getContainerStyles = () => {
-        if (mode === 'widget') return { width: '100%', height: '100dvh', maxHeight: '100dvh', borderRadius: '20px', display: 'flex', flexDirection: 'column' as const };
+        const shellStyles: React.CSSProperties = {
+            boxSizing: 'border-box',
+            borderRadius: '28px',
+            overflow: 'hidden',
+            border: '1px solid rgba(15, 23, 42, 0.06)',
+        };
+        if (mode === 'widget') return {
+            ...shellStyles,
+            width: '100%',
+            height: '100dvh',
+            maxHeight: '100dvh',
+            display: 'flex',
+            flexDirection: 'column' as const,
+        };
         const widths = { 'Minimal': 330, 'Compact': 375, 'Full': 420 };
         const heights = { Minimal: 560, Compact: 640, Full: 740 };
         const scale = config.mobileSize === 'Small' ? 0.9 : config.mobileSize === 'Large' ? 1.1 : 1;
         const layoutKey = (config.layout || 'Compact') as 'Minimal' | 'Compact' | 'Full';
         const baseHeight = heights[layoutKey] || heights.Compact;
+        const builderShadow: React.CSSProperties = mode === 'builder'
+            ? { boxShadow: '0 12px 40px rgba(15, 23, 42, 0.10)' }
+            : {};
 
         const bounded = mode === 'builder';
         if (viewMode === 'desktop') {
             return {
+                ...shellStyles,
+                ...builderShadow,
                 width: bounded ? '100%' : `${(widths[layoutKey] || widths.Compact) * scale}px`,
                 maxWidth: bounded ? '100%' : 'calc(100vw - 220px)',
                 height: bounded ? '100%' : `${baseHeight * scale}px`,
                 maxHeight: bounded ? '100%' : 'calc(100dvh - 7rem)',
-                borderRadius: '32px',
             };
         }
 
         return { 
+            ...shellStyles,
+            ...builderShadow,
             width: `min(${(widths[layoutKey] || 375) * scale}px, 100%)`, 
             maxWidth: bounded ? '100%' : '100vw',
             height: `${baseHeight * scale}px`, 
             maxHeight: bounded ? '100%' : 'calc(100dvh - 2rem)',
-            borderRadius: '32px' 
         };
     };
 

@@ -40,6 +40,11 @@
   50% { transform: translate(-50%, -3px) scale(1.15); opacity: 0.85; }
 }
 
+.chat-widget-shell,
+.chat-widget-shell * {
+  box-sizing: border-box;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .voice-particle { animation: voice-particle-wave 1.1s ease-in-out infinite; }
   .voice-particle-listening { animation: voice-particle-listening 1.8s ease-in-out infinite; }

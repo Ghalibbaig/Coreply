@@ -550,7 +550,7 @@ const AgentBuilderContent: React.FC<AgentBuilderScreenProps & { previewDevice: '
                             </div>
 
                             <div className="lg:hidden flex-1 overflow-y-auto px-3 py-3 pb-4">
-                                <div className="mx-auto w-full max-w-[430px] overflow-hidden rounded-[28px] border border-gray-200 bg-white shadow-[0_18px_60px_rgba(15,23,42,0.18)] dark:border-white/10 dark:bg-[#0B0C10]">
+                                <div className="mx-auto w-full max-w-[430px] rounded-[28px] bg-transparent">
                                     <ChatbotPreview
                                         key={`mobile-builder-preview-${agent.id}`}
                                         isMinimized={isVoiceCallMinimized}

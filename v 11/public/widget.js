@@ -57,8 +57,12 @@
             'width:100%',
             'height:100%',
             'border:none',
+            'border-radius:28px',
+            'overflow:hidden',
             'background:transparent',
             'display:block',
+            'box-sizing:border-box',
+            'contain:layout paint',
             'pointer-events:auto',          // iframe itself always clickable
         ].join(';');
         iframe.allow = 'microphone';
@@ -78,6 +82,8 @@
             container.style[oppositeSide] = 'auto';
             // Only the iframe circle is interactive; no overlay blocker
             container.style.pointerEvents = 'none';
+            iframe.style.boxShadow = 'none';
+            iframe.style.borderRadius = '28px';
             iframe.style.pointerEvents = 'auto';
         };
 
@@ -93,6 +99,8 @@
             // Container is transparent/click-through, but the iframe inside stays clickable.
             // CSS: parent pointer-events:none + child pointer-events:auto = child is still interactive.
             container.style.pointerEvents = 'none';
+            iframe.style.boxShadow = '0 12px 40px rgba(15, 23, 42, 0.10)';
+            iframe.style.borderRadius = '28px';
             iframe.style.pointerEvents = 'auto';
         };
 
@@ -106,6 +114,8 @@
             container.style[anchorSide] = '20px';
             container.style[oppositeSide] = 'auto';
             container.style.pointerEvents = 'auto';
+            iframe.style.boxShadow = '0 12px 40px rgba(15, 23, 42, 0.10)';
+            iframe.style.borderRadius = '28px';
             iframe.style.pointerEvents = 'auto';
         };
 
@@ -116,6 +126,8 @@
             container.style.maxHeight = 'calc(100vh - 24px)';
             container.style.minHeight = '';
             container.style.pointerEvents = 'none';
+            iframe.style.boxShadow = 'none';
+            iframe.style.borderRadius = '28px';
             iframe.style.pointerEvents = 'auto';
         };
 
