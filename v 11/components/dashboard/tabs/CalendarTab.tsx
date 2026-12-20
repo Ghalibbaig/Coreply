@@ -62,12 +62,6 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
         return () => window.removeEventListener('resize', onResize);
     }, []);
 
-    useEffect(() => {
-        if (isMobile && viewMode === 'Month') {
-            setViewMode('Day');
-        }
-    }, [isMobile, viewMode]);
-
     const handleNext = () => {
         const newDate = new Date(currentDate);
         if (viewMode === 'Month') newDate.setMonth(newDate.getMonth() + 1);
@@ -187,41 +181,53 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
         return currentDate.toLocaleString('default', { month: 'long', year: 'numeric' });
     }
 
-    const renderMonthView = () => (
-        <div className="flex-1 flex flex-col bg-white dark:bg-[#0F1115] rounded-[28px] border border-gray-100 dark:border-white/5 overflow-hidden min-h-0 animate-in fade-in duration-500">
-            <div className="grid grid-cols-7 border-b border-gray-100 dark:border-white/5 bg-gray-50 dark:bg-white/[0.02]">
-                {days.map(day => <div key={day} className="py-4 text-center text-[10px] font-black text-gray-400 uppercase tracking-widest">{day}</div>)}
+    const renderMonthView = () => {
+        const selectedDayEvents = events
+            .filter(e => isSameDayString(currentDate, e.dateString))
+            .sort((a, b) => a.time.localeCompare(b.time));
+
+        return (
+        <div className="flex min-h-0 flex-1 flex-col gap-3">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white animate-in fade-in duration-300 dark:border-white/5 dark:bg-[#0F1115]">
+            <div className="grid grid-cols-7 border-b border-gray-100 bg-gray-50 dark:border-white/5 dark:bg-white/[0.02]">
+                {days.map(day => <div key={day} className="py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-gray-400 sm:py-3">{isMobile ? day.slice(0, 1) : day}</div>)}
             </div>
-            <div className="grid grid-cols-7 grid-rows-6 flex-1 overflow-y-auto custom-scrollbar relative">
-                {isLoading && <div className="absolute inset-0 bg-white/20 dark:bg-black/20 flex items-center justify-center z-10 backdrop-blur-[1px]"><div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin"></div></div>}
+            <div className="relative grid min-h-0 flex-1 grid-cols-7 overflow-y-auto custom-scrollbar">
+                {isLoading && <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/20 backdrop-blur-[1px] dark:bg-black/20"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary-600 border-t-transparent"></div></div>}
                 {calendarGrid.map((date, index) => {
                     const dayEvents = events.filter(e => isSameDayString(date, e.dateString)).sort((a, b) => a.time.localeCompare(b.time));
                     const isToday = isSameDayString(date, formatLocalDate(new Date()));
+                    const isSelected = isSameDayString(date, formatLocalDate(currentDate));
                     const isCurrentMonth = date.getMonth() === currentDate.getMonth();
                     
                     return (
                         <div 
                             key={index} 
-                            className={`border-b border-r border-gray-100 dark:border-white/5 p-3 min-h-[100px] flex flex-col transition-all cursor-pointer ${!isCurrentMonth ? 'bg-gray-50/50 dark:bg-black/20 opacity-30' : 'hover:bg-gray-50 dark:hover:bg-white/[0.02]'}`} 
-                            onClick={() => { setCurrentDate(date); setViewMode('Day'); }}
+                            className={`flex min-h-[52px] cursor-pointer flex-col border-b border-r border-gray-100 p-1 transition-colors dark:border-white/5 sm:min-h-[100px] sm:p-3 ${!isCurrentMonth ? 'bg-gray-50/70 opacity-40 dark:bg-black/20' : 'hover:bg-gray-50 dark:hover:bg-white/[0.02]'} ${isSelected ? 'bg-primary-50/70 dark:bg-primary-500/10' : ''}`} 
+                            onClick={() => {
+                                setCurrentDate(date);
+                                if (!isMobile) setViewMode('Day');
+                            }}
                         >
-                            <span className={`text-[11px] font-black w-6 h-6 flex items-center justify-center rounded-lg mb-2 ${isToday ? 'bg-primary-600 text-white shadow-lg shadow-primary-500/30' : 'text-gray-500'}`}>{date.getDate()}</span>
-                            <div className="flex flex-col gap-1.5 overflow-y-auto scrollbar-none">
-                                {dayEvents.map(event => (
+                            <span className={`mb-1 flex h-6 w-6 items-center justify-center self-center rounded-full text-[11px] font-semibold sm:mb-2 sm:self-start ${isToday ? 'bg-primary-600 text-white' : isSelected ? 'text-primary-700 dark:text-primary-300' : 'text-gray-500'}`}>{date.getDate()}</span>
+                            <div className="flex flex-col gap-1 overflow-hidden">
+                                {isMobile ? (
+                                    dayEvents.length > 0 && <span className="mx-auto h-1.5 w-1.5 rounded-full bg-primary-500" />
+                                ) : dayEvents.map(event => (
                                     <div 
                                         key={event.id} 
                                         onClick={(e) => { e.stopPropagation(); handleEditEvent(event); }} 
-                                        className={`text-[9px] p-2 rounded-xl font-black uppercase tracking-tight truncate border-l-2 ${event.color} hover:opacity-80 transition-opacity group relative flex justify-between items-center`}
+                                        className={`group relative flex items-center justify-between truncate rounded-lg border-l-2 p-1.5 text-[9px] font-semibold uppercase tracking-tight ${event.color} transition-opacity hover:opacity-80`}
                                     >
                                         <div className="truncate">
-                                            <span className="opacity-50 mr-1">{event.time}</span>{event.title}
+                                            <span className="mr-1 opacity-50">{event.time}</span>{event.title}
                                         </div>
-                                        <div className="hidden group-hover:flex items-center gap-1">
-                                            <button onClick={(e) => { e.stopPropagation(); handleEditEvent(event); }} className="w-4 h-4 bg-white dark:bg-black rounded-full flex items-center justify-center text-primary-500 shadow-sm hover:scale-110 transition-transform">
-                                                <EditIcon className="w-2.5 h-2.5" />
+                                        <div className="hidden items-center gap-1 group-hover:flex">
+                                            <button type="button" onClick={(e) => { e.stopPropagation(); handleEditEvent(event); }} className="flex h-4 w-4 items-center justify-center rounded-full bg-white text-primary-500 shadow-sm dark:bg-black">
+                                                <EditIcon className="h-2.5 w-2.5" />
                                             </button>
-                                            <button onClick={(e) => { e.stopPropagation(); setEventToDelete(event); }} className="w-4 h-4 bg-white dark:bg-black rounded-full flex items-center justify-center text-red-500 shadow-sm hover:scale-110 transition-transform">
-                                                <TrashIcon className="w-2.5 h-2.5" />
+                                            <button type="button" onClick={(e) => { e.stopPropagation(); setEventToDelete(event); }} className="flex h-4 w-4 items-center justify-center rounded-full bg-white text-red-500 shadow-sm dark:bg-black">
+                                                <TrashIcon className="h-2.5 w-2.5" />
                                             </button>
                                         </div>
                                     </div>
@@ -232,7 +238,29 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                 })}
             </div>
         </div>
-    );
+        {isMobile && (
+            <div className="shrink-0 rounded-2xl border border-gray-100 bg-white p-3 dark:border-white/5 dark:bg-[#0F1115]">
+                <div className="mb-2 flex items-center justify-between">
+                    <p className="text-sm font-semibold">{currentDate.toLocaleDateString('default', { weekday: 'short', month: 'short', day: 'numeric' })}</p>
+                    <button type="button" onClick={() => setViewMode('Day')} className="text-xs font-semibold text-primary-600">Open agenda</button>
+                </div>
+                {selectedDayEvents.length === 0 ? (
+                    <p className="text-xs text-gray-400">No appointments this day.</p>
+                ) : (
+                    <div className="space-y-2">
+                        {selectedDayEvents.map(event => (
+                            <button type="button" key={event.id} onClick={() => handleEditEvent(event)} className="flex w-full items-center justify-between rounded-xl bg-gray-50 px-3 py-2 text-left text-xs dark:bg-white/5">
+                                <span className="font-semibold">{event.title}</span>
+                                <span className="text-gray-400">{event.time}</span>
+                            </button>
+                        ))}
+                    </div>
+                )}
+            </div>
+        )}
+        </div>
+        );
+    };
 
     const renderWeekView = () => {
         const startOfWeek = getStartOfWeek(currentDate);

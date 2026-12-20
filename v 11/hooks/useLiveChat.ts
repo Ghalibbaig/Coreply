@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChatbotConfig, TranscriptEntry } from '../types';
 import { supabase } from '../lib/supabase';
 import { decode, decodeAudioData } from '../utils/audioUtils';
+import { buildVoiceIdentityContext, buildVoiceSystemInstruction } from '../utils/voicePrompt';
+import { VoiceInactivity } from '../utils/voiceInactivity';
 
 const OUTPUT_SAMPLE_RATE = 24000;
 
@@ -105,23 +107,6 @@ function buildVoiceConversationContext(history: TranscriptEntry[]): string {
   return context.slice(0, 2000);
 }
 
-function buildVoiceIdentityContext(userData?: LiveChatOptions['userData']): string {
-  if (!userData) return '';
-
-  const parts: string[] = [];
-  if (userData.name?.trim()) parts.push(`name="${userData.name.trim()}"`);
-  if (userData.email?.trim()) parts.push(`email="${userData.email.trim()}"`);
-  if (userData.phone?.trim()) parts.push(`phone="${userData.phone.trim()}"`);
-  if (userData.address?.trim()) parts.push(`address="${userData.address.trim()}"`);
-
-  if (parts.length === 0) return '';
-  
-  const identityStr = `User identity from pre-chat form: ${parts.join(', ')}.`;
-  const instruction = `\nIMPORTANT: The user has already provided their details in a pre-chat form. Use these details and DO NOT ask the user again for their name, phone, email, or address. Reference their details naturally in conversation when needed.`;
-  
-  return identityStr + instruction;
-}
-
 function mergeTranscriptText(existingText: string, incomingText: string): string {
   const current = existingText.trim();
   const next = incomingText.trim();
@@ -164,6 +149,7 @@ export function useLiveChat(
   const [wasInterrupted, setWasInterrupted] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [callDuration, setCallDuration] = useState(0);
+  const [endedForInactivity, setEndedForInactivity] = useState(false);
 
   // Refs for audio resources
   const wsRef = useRef<WebSocket | null>(null);
@@ -190,6 +176,12 @@ export function useLiveChat(
   const reconnectTimerRef = useRef<number | null>(null);
   const reconnectAttemptRef = useRef(0);
   const shouldAutoReconnectRef = useRef(false);
+  const inactivityRef = useRef(new VoiceInactivity());
+  const inactivityTimerRef = useRef<number | null>(null);
+  const reminderTimeoutRef = useRef<number | null>(null);
+  const assistantTurnRef = useRef(false);
+  const isMutedRef = useRef(false);
+  const playbackActiveRef = useRef(false);
 
   // Audio playback queue for streaming chunks
   const audioQueueRef = useRef<AudioBufferSourceNode[]>([]);
@@ -319,6 +311,7 @@ export function useLiveChat(
     }
     audioQueueRef.current = [];
     nextPlayTimeRef.current = 0;
+    playbackActiveRef.current = false;
     setIsAssistantSpeaking(false);
   }, []);
 
@@ -343,6 +336,7 @@ export function useLiveChat(
     source.connect(ctx.destination);
 
     setIsAssistantSpeaking(true);
+    playbackActiveRef.current = true;
 
     // Schedule gapless playback
     const now = ctx.currentTime;
@@ -354,12 +348,21 @@ export function useLiveChat(
     source.onended = () => {
       audioQueueRef.current = audioQueueRef.current.filter(s => s !== source);
       if (audioQueueRef.current.length === 0) {
+        playbackActiveRef.current = false;
         setIsAssistantSpeaking(false);
       }
     };
   }, []);
 
   const clearTimers = useCallback(() => {
+    if (inactivityTimerRef.current !== null) {
+      window.clearInterval(inactivityTimerRef.current);
+      inactivityTimerRef.current = null;
+    }
+    if (reminderTimeoutRef.current !== null) {
+      window.clearTimeout(reminderTimeoutRef.current);
+      reminderTimeoutRef.current = null;
+    }
     if (durationTimerRef.current) {
       window.clearInterval(durationTimerRef.current);
       durationTimerRef.current = null;
@@ -409,6 +412,14 @@ export function useLiveChat(
 
   const stopChat = useCallback(() => {
     shouldAutoReconnectRef.current = false;
+    if (inactivityTimerRef.current !== null) {
+      window.clearInterval(inactivityTimerRef.current);
+      inactivityTimerRef.current = null;
+    }
+    if (reminderTimeoutRef.current !== null) {
+      window.clearTimeout(reminderTimeoutRef.current);
+      reminderTimeoutRef.current = null;
+    }
     const ws = wsRef.current;
 
     // Request graceful closure first: final thank-you, then server ends call.
@@ -459,6 +470,8 @@ export function useLiveChat(
     lastPersistedTranscriptRef.current = null;
     pendingTranscriptTurnRef.current = null;
     setCallDuration(0);
+    setEndedForInactivity(false);
+    inactivityRef.current.reset();
     setConnectionState('idle');
     setIsAssistantSpeaking(false);
     setWasInterrupted(false);
@@ -467,6 +480,7 @@ export function useLiveChat(
   const toggleMute = useCallback(() => {
     setIsMuted((prev) => {
       const next = !prev;
+      isMutedRef.current = next;
       if (mediaStreamRef.current) {
         mediaStreamRef.current.getAudioTracks().forEach((track) => {
           track.enabled = !next;
@@ -474,6 +488,21 @@ export function useLiveChat(
       }
       return next;
     });
+  }, []);
+
+  const detectUserAudio = useCallback((pcm: ArrayBuffer) => {
+    if (assistantTurnRef.current || playbackActiveRef.current || isMutedRef.current) return;
+    const samples = new Int16Array(pcm);
+    if (!samples.length) return;
+    let sum = 0;
+    for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i];
+    if (Math.sqrt(sum / samples.length) / 32768 > 0.02) {
+      inactivityRef.current.userActivity();
+      if (reminderTimeoutRef.current !== null) {
+        window.clearTimeout(reminderTimeoutRef.current);
+        reminderTimeoutRef.current = null;
+      }
+    }
   }, []);
 
   /** Fallback PCM capture path for browsers where AudioWorklet stays silent */
@@ -492,6 +521,7 @@ export function useLiveChat(
       const channelData = event.inputBuffer.getChannelData(0);
       const pcmBuffer = downsampleToInt16Pcm(channelData, ctx.sampleRate);
       if (!pcmBuffer) return;
+      detectUserAudio(pcmBuffer);
 
       fallbackChunkCount++;
       const base64 = pcmToBase64(pcmBuffer);
@@ -504,7 +534,7 @@ export function useLiveChat(
 
     source.connect(processor);
     processor.connect(ctx.destination);
-  }, [downsampleToInt16Pcm, pcmToBase64]);
+  }, [downsampleToInt16Pcm, pcmToBase64, detectUserAudio]);
 
   /** Set up AudioWorklet for PCM capture (downsampled to 16kHz) and stream to WebSocket */
   const startMicCapture = useCallback(async (ws: WebSocket) => {
@@ -565,6 +595,7 @@ export function useLiveChat(
         window.clearTimeout(micStartupTimerRef.current);
         micStartupTimerRef.current = null;
       }
+      detectUserAudio(e.data.pcm);
       const base64 = pcmToBase64(e.data.pcm);
       if (chunkCount <= 5 || chunkCount % 50 === 0) {
         console.log(`[Voice] Sending audio chunk #${chunkCount} (${base64.length} base64 chars)`);
@@ -583,7 +614,7 @@ export function useLiveChat(
     source.connect(worklet);
     // Connect to destination to keep the worklet processing alive in all browsers
     worklet.connect(ctx.destination);
-  }, [pcmToBase64, isMuted, startScriptProcessorFallback]);
+  }, [pcmToBase64, isMuted, startScriptProcessorFallback, detectUserAudio]);
 
   const ensureMicCaptureStarted = useCallback((ws: WebSocket) => {
     if (micCaptureStartedRef.current) {
@@ -612,6 +643,9 @@ export function useLiveChat(
     shouldAutoReconnectRef.current = true;
 
     setError(null);
+    setEndedForInactivity(false);
+    inactivityRef.current.reset();
+    assistantTurnRef.current = false;
     setConnectionState('connecting');
     setWasInterrupted(false);
     resetCaptions();
@@ -670,10 +704,9 @@ export function useLiveChat(
               ? 'This is a continuation of an earlier conversation with this user. Reference the conversation history and continue naturally from where it left off.'
               : '';
             
-            const contextBlocks = [callFlowPolicy, identityContext, continuationNotice, conversationContext].filter(Boolean);
-            const systemInstruction = contextBlocks.length > 0
-              ? `${baseInstruction}\n\n${contextBlocks.join('\n\n')}`
-              : baseInstruction;
+            const systemInstruction = buildVoiceSystemInstruction(
+              identityContext, callFlowPolicy, baseInstruction, continuationNotice, conversationContext,
+            );
             const { data: { session } } = await supabase.auth.getSession();
             const auth = session?.access_token && options.workspaceId && options.agentId
               ? {
@@ -748,6 +781,41 @@ export function useLiveChat(
             durationTimerRef.current = window.setInterval(() => {
               setCallDuration(prev => prev + 1);
             }, 1000);
+            inactivityTimerRef.current = window.setInterval(() => {
+              const action = inactivityRef.current.tick(performance.now(), assistantTurnRef.current || playbackActiveRef.current || isMutedRef.current);
+              if (action === 'remind' && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: 'inactivity_reminder' }));
+                reminderTimeoutRef.current = window.setTimeout(() => {
+                  reminderTimeoutRef.current = null;
+                  console.error('[Voice] Inactivity reminder did not complete');
+                  setError(new Error('The inactivity reminder did not complete; the call was ended.'));
+                  shouldAutoReconnectRef.current = false;
+                  sessionReadyRef.current = false;
+                  stopMicCapture();
+                  clearAudioQueue();
+                  clearTimers();
+                  if (outputAudioContextRef.current && outputAudioContextRef.current.state !== 'closed') {
+                    void outputAudioContextRef.current.close();
+                    outputAudioContextRef.current = null;
+                  }
+                  setConnectionState('error');
+                  ws.close(1000, 'Reminder timeout');
+                }, 15000);
+              } else if (action === 'disconnect') {
+                shouldAutoReconnectRef.current = false;
+                setEndedForInactivity(true);
+                sessionReadyRef.current = false;
+                stopMicCapture();
+                clearAudioQueue();
+                clearTimers();
+                if (outputAudioContextRef.current && outputAudioContextRef.current.state !== 'closed') {
+                  void outputAudioContextRef.current.close();
+                  outputAudioContextRef.current = null;
+                }
+                setConnectionState('ended');
+                ws.close(1000, 'Inactivity timeout');
+              }
+            }, 250);
 
             // Seed transcript with expected opening line for continuity.
             const greeting = (config.welcomeMessage || `Hello, this is ${config.assistantName || 'your assistant'}, your ${UNIVERSAL_VOICE_ROLE}. How can I help you today?`).trim();
@@ -776,6 +844,8 @@ export function useLiveChat(
             }
             // Stream audio chunk to speaker
             if (msg.data) {
+              if (!assistantTurnRef.current) inactivityRef.current.assistantTurnStarted();
+              assistantTurnRef.current = true;
               void queueAudioChunk(msg.data);
             }
             break;
@@ -785,6 +855,16 @@ export function useLiveChat(
             if (typeof msg.text === 'string' && msg.text.trim()) {
               const text = msg.text.trim();
               const role = msg.role === 'user' ? 'user' : 'assistant';
+              if (role === 'user') {
+                inactivityRef.current.userActivity();
+                if (reminderTimeoutRef.current !== null) {
+                  window.clearTimeout(reminderTimeoutRef.current);
+                  reminderTimeoutRef.current = null;
+                }
+              } else if (!assistantTurnRef.current) {
+                inactivityRef.current.assistantTurnStarted();
+                assistantTurnRef.current = true;
+              }
               const isFinal = Boolean(msg.final);
               const entry: TranscriptEntry = {
                 id: `voice-${role}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -863,6 +943,9 @@ export function useLiveChat(
                 console.log('[Voice] Interrupted — clearing audio queue');
                 flushPendingTranscriptTurn();
                 clearAudioQueue();
+                assistantTurnRef.current = false;
+                inactivityRef.current.userActivity();
+                inactivityRef.current.assistantTurnEnded();
                 setWasInterrupted(true);
               }
             }
@@ -870,6 +953,12 @@ export function useLiveChat(
 
           case 'end':
             flushPendingTranscriptTurn();
+            assistantTurnRef.current = false;
+            inactivityRef.current.assistantTurnEnded();
+            if (reminderTimeoutRef.current !== null) {
+              window.clearTimeout(reminderTimeoutRef.current);
+              reminderTimeoutRef.current = null;
+            }
             if (pendingGracefulStopRef.current) {
               pendingGracefulStopRef.current = false;
               clearTimers();
@@ -940,7 +1029,7 @@ export function useLiveChat(
           if (event.code !== 1000) {
             setError(new Error(issue));
             setConnectionState('error');
-          } else {
+          } else if (event.reason !== 'Reminder timeout') {
             setConnectionState('ended');
           }
         }
@@ -1034,5 +1123,6 @@ export function useLiveChat(
     isMuted,
     toggleMute,
     callDuration,
+    endedForInactivity,
   };
 }

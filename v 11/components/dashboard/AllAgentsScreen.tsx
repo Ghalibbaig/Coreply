@@ -38,7 +38,7 @@ const AgentCard: React.FC<{ agent: Agent & { workspaceName: string }, onOpen: ()
             <div className="flex items-center gap-3">
                  <div className="relative">
                      <div className="absolute inset-0 bg-gradient-to-br from-primary-500/20 to-purple-500/20 rounded-full blur-md opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                     <img src={agent.config.avatarUrl} alt={agent.name} className="relative w-11 h-11 sm:w-12 sm:h-12 rounded-full object-cover ring-2 ring-white/10 group-hover:ring-primary-500/30 transition-all" />
+                     <img src={agent.config.avatarUrl || '/icons/icon-192.svg'} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/icons/icon-192.svg'; }} alt={agent.name} className="relative w-11 h-11 sm:w-12 sm:h-12 rounded-full object-cover ring-2 ring-white/10 group-hover:ring-primary-500/30 transition-all" />
                  </div>
                  <div>
                     <h4 className="font-bold text-sm sm:text-base text-gray-900 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">{agent.name}</h4>

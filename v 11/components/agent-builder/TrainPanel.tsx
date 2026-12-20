@@ -1,6 +1,7 @@
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { KnowledgeSource, PrebuiltVoiceName, FAQItem } from '../../types';
+import { importWebsite } from '../../lib/websiteKnowledge';
 import { GlobeIcon } from '../icons/GlobeIcon';
 import { FileIcon } from '../icons/FileIcon';
 import { TrashIcon } from '../icons/TrashIcon';
@@ -481,81 +482,22 @@ const TrainPanel: React.FC<TrainPanelProps> = ({ onSave }) => {
   }, [isPlayingVoice, config.voice, getAuthHeaders]);
 
   // ─────────────────────────────────────────────────────
-  // SCRAPING PIPELINE (Recommendation #8)
-  // Server-side scraping attempt first, client-side fallback
+  // SERVER-SIDE WEBSITE IMPORT
   // ─────────────────────────────────────────────────────
-  const fetchUrlContent = useCallback(async (targetUrl: string): Promise<string> => {
-    // Try server-side scrape first (avoids CORS, more reliable)
-    try {
-      const headers = await getAuthHeaders();
-      const res = await fetch('/api/gemini/chat', {
-        method: 'POST', headers,
-        body: JSON.stringify({
-          message: `Extract all the useful text content from this webpage: ${targetUrl}. Return only the raw text, no HTML tags, no markdown. Focus on the main body content.`,
-          conversationHistory: [],
-          sandbox: false,
-        }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.response && data.response.length > 100) return data.response;
-      }
-    } catch (err) {
-      console.warn('Server-side scrape unavailable, falling back to client-side:', err);
-    }
-
-    // Client-side fallback with CORS proxies
-    const proxies = [
-      (u: string) => `https://corsproxy.io/?${encodeURIComponent(u)}`,
-      (u: string) => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
-      (u: string) => `https://api.codetabs.com/v1/proxy/?quest=${encodeURIComponent(u)}`,
-    ];
-
-    let lastError: Error | undefined;
-    for (const proxy of proxies) {
-      try {
-        const response = await fetch(proxy(targetUrl));
-        if (!response.ok) throw new Error(`Status ${response.status}`);
-        const text = await response.text();
-        if (text && text.length > 0) return text;
-        throw new Error('Empty response');
-      } catch (e) {
-        lastError = e as Error;
-      }
-    }
-    throw lastError || new Error('All fetch methods failed.');
+  const fetchUrlContent = useCallback(async (targetUrl: string) => {
+    return importWebsite(targetUrl, await getAuthHeaders());
   }, [getAuthHeaders]);
 
   const scrapeAndAddSource = useCallback(async (targetUrl: string, sourceId: string) => {
     try {
-      const html = await fetchUrlContent(targetUrl);
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(html, 'text/html');
-
-      doc.querySelectorAll('script, style, nav, footer, header, iframe, noscript, svg, img, form, [role="alert"], .cookie-banner, .ad, [class*="popup"]').forEach(el => el.remove());
-
-      let textContent = '';
-      const walk = (node: Node) => {
-        if (node.nodeType === Node.TEXT_NODE) {
-          const txt = node.textContent?.trim();
-          if (txt && txt.length > 0) textContent += txt + ' ';
-        } else if (node.nodeType === Node.ELEMENT_NODE) {
-          const el = node as HTMLElement;
-          const isBlock = ['DIV', 'P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'BR', 'ARTICLE', 'SECTION', 'MAIN'].includes(el.tagName);
-          if (isBlock) textContent += '\n';
-          node.childNodes.forEach(walk);
-          if (isBlock) textContent += '\n';
-        }
-      };
-      walk(doc.body);
-
-      const cleanedText = textContent.replace(/\s\s+/g, ' ').replace(/\n\s*\n/g, '\n\n').trim();
-      if (cleanedText.length < 50) throw new Error('Not enough text found on this page.');
+      const page = await fetchUrlContent(targetUrl);
 
       setConfig(prev => ({
         ...prev,
         knowledgeSources: prev.knowledgeSources.map(s =>
-          s.id === sourceId ? { ...s, status: 'ready' as const, content: cleanedText } : s
+          s.id === sourceId
+            ? { ...s, name: page.title || page.url, status: 'ready' as const, content: page.content }
+            : s
         ),
       }));
     } catch (error: any) {
@@ -595,20 +537,10 @@ const TrainPanel: React.FC<TrainPanelProps> = ({ onSave }) => {
     setScannedLinks([]);
 
     try {
-      const html = await fetchUrlContent(url);
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(html, 'text/html');
-      const baseUrl = new URL(url);
-
-      const links = Array.from(doc.querySelectorAll('a'))
-        .map(a => { try { return new URL(a.getAttribute('href') || '', baseUrl.href).href; } catch { return null; } })
-        .filter((href): href is string => !!href && href.startsWith('http'))
-        .filter(href => href.includes(baseUrl.hostname))
-        .filter((value, index, self) => self.indexOf(value) === index);
-
-      if (links.length === 0) throw new Error('No internal links found on this page.');
-      setScannedLinks(links);
-      setSelectedLinks(new Set(links));
+      const page = await fetchUrlContent(url);
+      if (page.links.length === 0) throw new Error('No internal links found on this page.');
+      setScannedLinks(page.links);
+      setSelectedLinks(new Set(page.links));
       setShowScanResults(true);
     } catch (e: any) {
       setScrapeError(e.message || 'Failed to scan page.');

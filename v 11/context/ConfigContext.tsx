@@ -9,7 +9,7 @@ interface ConfigContextType {
   isDirty: boolean;
   setIsDirty: (val: boolean) => void;
   agentId: string | null;
-  resetDirty: () => void;
+  resetDirty: (savedConfig: ChatbotConfig) => void;
 }
 
 const ConfigContext = createContext<ConfigContextType | undefined>(undefined);
@@ -17,13 +17,13 @@ const ConfigContext = createContext<ConfigContextType | undefined>(undefined);
 export const ConfigProvider: React.FC<{ children: ReactNode, initialConfig: ChatbotConfig, agentId: string }> = ({ children, initialConfig, agentId }) => {
   const [config, setLocalConfig] = useState<ChatbotConfig>({ ...DEFAULT_CONFIG, ...initialConfig });
   const [isDirty, setIsDirty] = useState(false);
-  const lastSavedConfigJson = useRef<string>(JSON.stringify(initialConfig));
+  const lastSavedConfigJson = useRef<string>(JSON.stringify({ ...DEFAULT_CONFIG, ...initialConfig }));
   const currentAgentId = useRef<string>(agentId);
 
   useEffect(() => {
     if (currentAgentId.current !== agentId) {
       setLocalConfig({ ...DEFAULT_CONFIG, ...initialConfig });
-      lastSavedConfigJson.current = JSON.stringify(initialConfig);
+      lastSavedConfigJson.current = JSON.stringify({ ...DEFAULT_CONFIG, ...initialConfig });
       setIsDirty(false);
       currentAgentId.current = agentId;
     }
@@ -38,9 +38,12 @@ export const ConfigProvider: React.FC<{ children: ReactNode, initialConfig: Chat
     });
   };
 
-  const resetDirty = () => {
-    lastSavedConfigJson.current = JSON.stringify(config);
-    setIsDirty(false);
+  const resetDirty = (savedConfig: ChatbotConfig) => {
+    lastSavedConfigJson.current = JSON.stringify(savedConfig);
+    setLocalConfig(current => {
+      setIsDirty(JSON.stringify(current) !== lastSavedConfigJson.current);
+      return current;
+    });
   };
 
   return (

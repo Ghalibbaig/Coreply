@@ -11,6 +11,45 @@
 import { ChannelKeyManager } from './channelKeyManager.js';
 import { ShopifyAdapter }     from '../adapters/shopifyAdapter.js';
 import { WooCommerceAdapter } from '../adapters/woocommerceAdapter.js';
+import { z } from 'zod';
+
+const publicProducts = z.array(z.object({
+  id: z.number().int().positive(), name: z.string(), permalink: z.string().url(),
+  type: z.string(), is_in_stock: z.boolean(), is_purchasable: z.boolean(),
+  images: z.array(z.object({ src: z.string() })),
+  prices: z.object({ price: z.string(), currency_code: z.string(), currency_minor_unit: z.number() }),
+}));
+
+export async function storefrontProducts(workspace: string, query: string) {
+  const woo = await ChannelKeyManager.getChannelConfig(workspace, 'woocommerce');
+  const store = z.object({ storeUrl: z.string().url() }).safeParse(woo?.credentials);
+  if (store.success) {
+    const base = new URL(store.data.storeUrl);
+    if (base.protocol !== 'https:' || base.username || base.password) throw new Error('Invalid store URL');
+    const url = new URL(`${base.pathname.replace(/\/$/, '')}/wp-json/wc/store/v1/products`, base.origin);
+    url.searchParams.set('per_page', '9');
+    if (query) url.searchParams.set('search', query);
+    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error(`Store returned ${response.status}`);
+    return publicProducts.parse(await response.json()).filter(p => new URL(p.permalink).origin === base.origin).map(p => ({
+      name: p.name, image: p.images[0]?.src, link: p.permalink,
+      price: p.type === 'simple' && /^\d+$/.test(p.prices.price)
+        ? new Intl.NumberFormat('en', { style: 'currency', currency: p.prices.currency_code })
+          .format(Number(p.prices.price) / 10 ** p.prices.currency_minor_unit) : undefined,
+      inStock: p.is_in_stock,
+      addId: p.type === 'simple' && p.is_in_stock && p.is_purchasable ? p.id : undefined,
+    }));
+  }
+  const shop = await ChannelKeyManager.getChannelConfig(workspace, 'shopify');
+  const credentials = z.object({ shopUrl: z.string(), accessToken: z.string() }).safeParse(shop?.credentials);
+  if (!credentials.success) return null;
+  const { shopUrl, accessToken } = credentials.data;
+  const origin = new URL(`https://${shopUrl.replace(/^https?:\/\//, '')}`).origin;
+  const products = await new ShopifyAdapter(shopUrl, accessToken).getProducts(query || undefined, 9);
+  return products.filter(p => p.published && p.status === 'active' && p.handle).map(p => ({
+    name: p.title, image: p.image_url, link: `${origin}/products/${encodeURIComponent(p.handle!)}`,
+  }));
+}
 
 interface CacheEntry {
   context: string;

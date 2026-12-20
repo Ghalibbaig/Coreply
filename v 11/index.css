@@ -30,3 +30,11 @@
 /* Design tokens, animations, utilities, and responsive rules are imported
    from the styles/ folder in index.tsx — see styles/tokens.css,
    styles/animations.css, styles/utilities.css, styles/responsive.css */
+@keyframes voice-particle-wave {
+  0%, 100% { transform: translate(-50%, 0) scale(0.65); opacity: 0.4; }
+  50% { transform: translate(-50%, -6px) scale(1.25); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .voice-particle { animation: voice-particle-wave 1.1s ease-in-out infinite; }
+}

@@ -1,6 +1,7 @@
 
 import React, { useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { PASSWORD_REQUIREMENTS, validateAuthPassword } from '../lib/auth';
 import { LockIcon } from './icons/LockIcon';
 import { CheckCircleIcon } from './icons/CheckCircleIcon';
 
@@ -24,8 +25,8 @@ const UpdatePasswordScreen: React.FC<UpdatePasswordScreenProps> = ({ onUpdateSuc
             return;
         }
 
-        if (password.length < 6) {
-            setError("Password must be at least 6 characters.");
+        if (!validateAuthPassword(password)) {
+            setError(PASSWORD_REQUIREMENTS);
             return;
         }
 
@@ -101,6 +102,7 @@ const UpdatePasswordScreen: React.FC<UpdatePasswordScreenProps> = ({ onUpdateSuc
                                 className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg sm:rounded-xl p-2.5 sm:p-3 text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all" 
                                 placeholder="••••••••" 
                             />
+                            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{PASSWORD_REQUIREMENTS}</p>
                         </div>
                         <div>
                             <label htmlFor="confirm-pass" className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1 block">Confirm Password</label>

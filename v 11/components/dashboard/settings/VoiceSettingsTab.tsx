@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../../lib/supabase';
 import InputPromptDialog from '../../atoms/InputPromptDialog';
+import { PhoneIcon } from '../../icons/PhoneIcon';
 
 interface VoiceSettings {
   id: string;
@@ -236,7 +237,7 @@ const VoiceSettingsTab: React.FC<{ workspaceId?: string; showToast: (msg: string
           onClick={() => setIsModalOpen(true)}
           className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg flex items-center gap-2"
         >
-          <span>☎️</span> Configure Voice
+          <PhoneIcon className="h-4 w-4" /> Configure Voice
         </button>
       </div>
 
@@ -244,7 +245,7 @@ const VoiceSettingsTab: React.FC<{ workspaceId?: string; showToast: (msg: string
       {settings && settings.is_active ? (
         <div className="border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 rounded-lg p-6">
           <div className="flex items-start gap-4">
-            <div className="text-3xl"> ☎️</div>
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300"><PhoneIcon className="h-5 w-5" /></div>
             <div className="flex-1">
               <h3 className="font-semibold text-gray-900 dark:text-white">Voice Calling Enabled</h3>
               <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
@@ -272,7 +273,7 @@ const VoiceSettingsTab: React.FC<{ workspaceId?: string; showToast: (msg: string
         </div>
       ) : (
         <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-8 text-center">
-          <p className="text-3xl mb-2">📞</p>
+          <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-white/5"><PhoneIcon className="h-5 w-5" /></div>
           <p className="text-gray-600 dark:text-gray-400">Voice calling not configured</p>
           <p className="text-sm text-gray-500 dark:text-gray-500 mt-1">
             Set up voice calling to enable AI-powered phone conversations

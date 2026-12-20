@@ -16,6 +16,7 @@ import { syncContactToSheets } from './sheetsSync.js';
 import { classifyIntent, buildIntentContextBlock, type MessageIntent } from './intentClassifier.js';
 import { fireAutomationEvent, advanceContactStage } from './automationEngine.js';
 import { executeFlows } from './flowExecutor.js';
+import { buildAgentSystemPrompt } from './agentPrompt.js';
 
 type ProviderAlias = 'whatsapp' | 'facebook' | 'instagram' | 'twilio_sms' | 'telegram_bot' | 'tiktok' | 'email_smtp';
 type RoutedChannel = ProviderAlias | 'whatsapp_twilio' | 'whatsapp_business_api' | 'facebook_messenger' | 'instagram_messaging';
@@ -114,7 +115,10 @@ export async function routeIncomingMessage(
     }
 
     const agentConfig = resolvedAgent.config || {};
-    const systemPrompt = agentConfig.systemPrompt || 'You are a helpful assistant responding via messaging.';
+    const systemPrompt = buildAgentSystemPrompt(agentConfig, {
+      fallbackPrompt: 'You are a helpful assistant responding via messaging.',
+      query: senderMessage,
+    });
 
     // ── E-1: Classify intent before hitting the main LLM (fire parallel with contact upsert) ──
     const intentPromise = classifyIntent(workspaceId, senderMessage);

@@ -96,6 +96,10 @@ router.patch('/:id', verifyAuth, async (req: Request, res: Response) => {
       }
     }
 
+    if ('status' in updates && !['Live', 'Draft', 'Training'].includes(updates.status)) {
+      return res.status(400).json({ error: 'status must be Live, Draft or Training' });
+    }
+
     const { data, error } = await supabase
       .from('agents')
       .update(updates)

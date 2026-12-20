@@ -8,7 +8,7 @@ import { getActiveWorkspaceId } from '../lib/workspaceContext';
 
 interface BillingScreenProps {
     user: User;
-    onPlanSelected: (planId: string) => void;
+    onBack: () => void;
 }
 
 const DEFAULT_PLANS: BillingPlan[] = [
@@ -33,10 +33,10 @@ interface UsageData {
     };
 }
 
-const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) => {
+const BillingScreen: React.FC<BillingScreenProps> = ({ user, onBack }) => {
     const [isLoading, setIsLoading] = useState(false);
     const [plans, setPlans] = useState<BillingPlan[]>(DEFAULT_PLANS);
-    const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
+    const billingCycle = 'monthly';
     const [usageData, setUsageData] = useState<UsageData | null>(null);
     const [workspaceId, setWorkspaceId] = useState<string | null>(null);
     const [checkoutError, setCheckoutError] = useState<string | null>(null);
@@ -64,14 +64,23 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) =
     useEffect(() => {
         const fetchUsage = async () => {
             // Find first workspace this user is a member of
+            const activeWorkspaceId = getActiveWorkspaceId();
+            if (!activeWorkspaceId) {
+                setCheckoutError('Select a workspace before viewing its plans.');
+                return;
+            }
             const { data: membership } = await supabase
                 .from('workspace_members')
                 .select('workspace_id')
                 .eq('user_id', user.id)
+                .eq('workspace_id', activeWorkspaceId)
                 .limit(1)
                 .maybeSingle();
 
-            if (!membership?.workspace_id) return;
+            if (!membership?.workspace_id) {
+                setCheckoutError('Select a workspace before viewing its plans.');
+                return;
+            }
             setWorkspaceId(membership.workspace_id);
 
             const { data, error } = await supabase.rpc('get_workspace_usage_with_limits', {
@@ -87,7 +96,7 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) =
         setCheckoutError(null);
         try {
             const normalizedPlan = planId === 'agency' ? 'enterprise' : planId;
-            const targetWorkspaceId = workspaceId || getActiveWorkspaceId();
+            const targetWorkspaceId = workspaceId;
             if (!targetWorkspaceId) {
                 throw new Error('Workspace is required to start checkout');
             }
@@ -120,7 +129,7 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) =
                 return;
             }
 
-            onPlanSelected(planId);
+            throw new Error('Checkout did not return a payment URL. Please try again.');
         } catch (error) {
             console.error('Billing checkout failed:', error);
             setCheckoutError(error instanceof Error ? error.message : 'Unable to start checkout. Please try again.');
@@ -132,6 +141,7 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) =
     return (
         <div className="w-full h-full overflow-y-auto bg-gray-50 dark:bg-[#020617] animate-in fade-in duration-300">
             <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+                <button type="button" onClick={onBack} className="mb-6 rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 dark:border-white/10 dark:text-white">Back to dashboard</button>
                 {/* Header */}
                 <div className="text-center mb-10">
                     <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 dark:text-white mb-2">
@@ -146,25 +156,14 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) =
                         </p>
                     )}
 
-                    {/* Billing Toggle */}
-                    <div className="flex items-center justify-center gap-3 mt-6">
-                        <span className={`text-sm font-semibold ${billingCycle === 'monthly' ? 'text-gray-900 dark:text-white' : 'text-gray-400'}`}>Monthly</span>
-                        <button 
-                            onClick={() => setBillingCycle(prev => prev === 'monthly' ? 'yearly' : 'monthly')}
-                            className="relative w-14 h-7 bg-gray-200 dark:bg-white/10 rounded-full transition-colors"
-                        >
-                            <div className={`absolute top-0.5 w-6 h-6 bg-primary-600 rounded-full transition-transform shadow-lg ${billingCycle === 'yearly' ? 'translate-x-7' : 'translate-x-0.5'}`} />
-                        </button>
-                        <span className={`text-sm font-semibold ${billingCycle === 'yearly' ? 'text-gray-900 dark:text-white' : 'text-gray-400'}`}>
-                            Yearly <span className="text-green-500 text-xs font-bold">Save 20%</span>
-                        </span>
-                    </div>
+                    <p className="mt-6 text-sm font-semibold text-gray-500">Monthly billing</p>
                 </div>
                 
                 {/* Plan Cards */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
                     {plans.map((plan, idx) => {
                         const isPopular = idx === 1;
+                        const isCurrent = usageData?.plan_id ? plan.id === usageData.plan_id : plan.isCurrent;
                         return (
                             <div 
                                 key={plan.id} 
@@ -182,22 +181,7 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) =
 
                                 <div className="mb-6">
                                     <h3 className="text-xl font-extrabold text-gray-900 dark:text-white">{plan.name}</h3>
-                                    <div className="mt-3 flex items-baseline gap-1">
-                                        <span className="text-4xl sm:text-5xl font-extrabold text-gray-900 dark:text-white">
-                                            {billingCycle === 'yearly' && plan.price !== '$0' 
-                                                ? `$${Math.round(parseInt(plan.price.replace('$', '')) * 0.8)}`
-                                                : plan.price
-                                            }
-                                        </span>
-                                        {plan.price !== '$0' && (
-                                            <span className="text-sm text-gray-500 font-semibold">/mo</span>
-                                        )}
-                                    </div>
-                                    {billingCycle === 'yearly' && plan.price !== '$0' && (
-                                        <p className="text-xs text-green-500 font-bold mt-1">
-                                            Save ${Math.round(parseInt(plan.price.replace('$', '')) * 12 * 0.2)}/year
-                                        </p>
-                                    )}
+                                    <p className="mt-3 text-sm text-gray-500">Confirm pricing in secure checkout.</p>
                                 </div>
 
                                 <ul className="space-y-3 flex-grow mb-8">
@@ -211,16 +195,16 @@ const BillingScreen: React.FC<BillingScreenProps> = ({ user, onPlanSelected }) =
 
                                 <button
                                     onClick={() => handleSelectPlan(plan.id)}
-                                    disabled={isLoading || plan.isCurrent}
+                                    disabled={isLoading || isCurrent || !workspaceId}
                                     className={`w-full font-bold py-4 rounded-2xl transition-all active:scale-95 disabled:opacity-50 ${
                                         isPopular
                                             ? 'bg-primary-600 hover:bg-primary-700 text-white shadow-lg shadow-primary-500/30'
-                                            : plan.isCurrent
+                                            : isCurrent
                                                 ? 'bg-green-50 dark:bg-green-500/10 text-green-600 border-2 border-green-200 dark:border-green-500/30 cursor-default'
                                                 : 'bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 text-gray-900 dark:text-white border border-gray-200 dark:border-white/10'
                                     }`}
                                 >
-                                    {plan.isCurrent ? 'Current Plan' : plan.cta}
+                                    {isCurrent ? 'Current Plan' : plan.cta}
                                 </button>
                             </div>
                         );

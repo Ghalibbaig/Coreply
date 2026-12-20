@@ -41,6 +41,54 @@ cd "c:\Users\user\Downloads\GOOGLE APP\v 11"
 npm run diagnose:runtime
 ```
 
+The web voice widget asks whether the caller is still there after 15 seconds
+of listening without a reply, and disconnects after 20 seconds of listening
+without a reply. Assistant speech and microphone mute pause the countdown; a
+caller response resets it. Speech detection depends on microphone audio and
+transcription, so background noise or very quiet speech may affect timing.
+This behavior requires deploying both the frontend and the realtime voice server.
+
+## Agent Builder Preview
+
+The Build tab runs a test preview: it does not read or write customer inbox
+conversations, contacts, or bookings, and booking and rescheduling tool calls
+are blocked. Text responses use the agent's saved configuration; save changes
+before testing them. AI and voice requests still use the configured services
+and may consume usage. The public website widget is unaffected.
+
+Channel capsule changes are staged until the builder's Save button is used.
+The Tools tab's built-in switches and MCP entries are not connected to the
+agent runtime; existing MCP entries can be removed and saved.
+
+## Publishing an Agent
+
+New agents start as Draft. The Publish tab has an agent status card with a
+Go Live button; unsaved builder changes are saved first. Only Live agents
+answer on the website widget, public voice sessions and connected channels.
+"Take offline" returns the agent to Draft.
+
+## Agent Knowledge
+
+Knowledge sources marked ready and FAQs with both a question and an answer are
+added to the agent's prompt for website chat, the builder preview and channel
+auto-replies. There is no vector search: when the knowledge is larger than
+`AGENT_KNOWLEDGE_MAX_CHARS` (default 12,000 characters), the passages sharing
+the most words with the customer's message are used. Realtime voice calls do
+not include knowledge yet. The server caches agent settings for up to 60
+seconds, so saved changes can take a minute to appear in replies.
+
+## AI Keys and Model Fallback
+
+A workspace's own LLM key is used first. Without one, the platform key saved in
+Admin → API Keys is used, then the server's `GEMINI_API_KEY`. Run
+`supabase/secure_system_llm_configs_20261217.sql` once before saving a
+platform key.
+
+When a Gemini model is overloaded or does not answer within
+`GEMINI_REQUEST_TIMEOUT_MS` (default 20 seconds), the server answers with the
+models in `GEMINI_FALLBACK_MODELS` and skips the overloaded model for ten
+minutes.
+
 ## Build Validation
 ```bash
 cd "c:\Users\user\Downloads\GOOGLE APP\v 11"

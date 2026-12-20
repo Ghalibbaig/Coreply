@@ -92,6 +92,9 @@ export interface ChatbotConfig {
   
   // Navigation Toggles
   enableChat: boolean;
+  bookingSchedule?: import('./server/services/widgetSchedule').WidgetSchedule;
+  showSuggestedActions?: boolean;
+  showProductCards?: boolean;
   enableVoice: boolean;
   enableHistory: boolean;
 
@@ -211,6 +214,7 @@ export interface InboxMessage {
     type?: 'text' | 'note' | 'file';
     text: string;
     timestamp: string;
+    pending?: boolean;
 }
 
 export type TicketPriority = 'High' | 'Medium' | 'Low';

@@ -16,7 +16,8 @@ import {
 import { supabase, isBrowserOnline } from '../../lib/supabase';
 import { Toast } from '../Toast';
 import LoadingSpinner from '../LoadingSpinner';
-import { Agent, Workspace, User, ChatbotConfig, AgentTemplate } from '../../types';
+import { Agent, Workspace, User, ChatbotConfig, AgentTemplate, KnowledgeSource } from '../../types';
+import { importWebsite } from '../../lib/websiteKnowledge';
 import ProfileScreen from './account/ProfileScreen';
 // import SettingsScreen from './account/SettingsScreen';
 import { WorkspaceDataProvider } from '../../context/WorkspaceDataContext';
@@ -71,7 +72,7 @@ const genDemoAgentId = () => {
     return `mock-agent-${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
 };
 
-const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLogout }) => {
+const Dashboard: React.FC<{ user: User; onLogout: () => void; onOpenBilling: () => void }> = ({ user, onLogout, onOpenBilling }) => {
     const [dashboardUser, setDashboardUser] = useState<User>(user);
     const [mainView, setMainView] = useState<MainView>('workspaces');
     const [workspaceScreen, setWorkspaceScreen] = useState<'list' | 'detail' | 'builder' | 'create'>('list');
@@ -106,6 +107,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
     const [isWorkspaceInboxActive, setIsWorkspaceInboxActive] = useState(false);
     const notifiedMessageIdsRef = useRef<Set<string>>(new Set());
     const [inboxUnreadCount, setInboxUnreadCount] = useState(0);
+    const [inboxAlerts, setInboxAlerts] = useState<Array<{ id: string; workspaceId: string; title: string; message: string; channel: string }>>([]);
     const [soundEnabled, setSoundEnabled] = useState<boolean>(() => localStorage.getItem('notif_sound') !== 'false');
 
     useEffect(() => {
@@ -158,7 +160,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         setIsLoading(true);
         try {
             // DEV: when running locally, skip Supabase and seed a demo workspace so the builder can be explored without auth/backends
-            if ((import.meta as any).env?.DEV) {
+            if ((import.meta as any).env?.DEV && user.id === 'user-dev-demo') {
                 const demoAgents = (agentTemplates || []).slice(0, 8).map((t, i) => ({
                     id: genDemoAgentId(),
                     name: t.name,
@@ -227,43 +229,11 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
             }));
             setWorkspaces(formattedWorkspaces);
             
-            // Show onboarding for first-time users with no workspaces
+            // New accounts should create a real workspace instead of seeing demo data.
             if (formattedWorkspaces.length === 0) {
-                // Seed a client-side demo workspace using template seeds so the builder UI can be explored without a backend.
-                const demoAgents = (agentTemplates || []).slice(0, 8).map((t, i) => ({
-                    id: genDemoAgentId(),
-                    name: t.name,
-                    category: (t.industry || 'Demo') as any,
-                    status: 'Draft' as const,
-                    channels: (t.channels || []).map((c: any) => {
-                        const map: Record<string, string> = {
-                            web_chat: 'web',
-                            gmail: 'gmail',
-                            facebook_messenger: 'facebook',
-                            instagram_dm: 'instagram',
-                            whatsapp: 'whatsapp',
-                            sms: 'sms',
-                            voice: 'voice',
-                            telegram: 'telegram',
-                            facebook_comments: 'facebook_comments'
-                        };
-                        return (map[c] || c) as any;
-                    }),
-                    config: { ...DEFAULT_CONFIG, assistantName: t.name, systemPrompt: t.instructions || t.description, headerColor: t.color || DEFAULT_CONFIG.headerColor }
-                }));
-
-                const mockWs = {
-                    id: 'mock-ws',
-                    name: 'Demo Workspace',
-                    logo: null,
-                    color: PRESET_COLORS[0],
-                    currentPlanId: 'pro',
-                    role: 'Admin' as any,
-                    agents: demoAgents,
-                    channelsConnected: 0
-                };
-
-                setWorkspaces([mockWs]);
+                setSelectedWorkspaceId(null);
+                setSelectedAgentId(null);
+                setWorkspaceScreen('create');
                 setShowOnboarding(false);
             }
         } catch (error: any) {
@@ -338,10 +308,21 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
         const workspaceIds = workspaces.map(w => w.id);
         supabase
             .from('inbox_conversations')
-            .select('id', { count: 'exact', head: true })
+            .select('id, contact_name, channel, last_message_preview, workspace_id', { count: 'exact' })
             .in('workspace_id', workspaceIds)
             .eq('unread', true)
-            .then(({ count }) => setInboxUnreadCount(count ?? 0));
+            .order('created_at', { ascending: false })
+            .limit(8)
+            .then(({ data, count }) => {
+                setInboxUnreadCount(count ?? data?.length ?? 0);
+                setInboxAlerts((data || []).map((row: any) => ({
+                    id: row.id,
+                    workspaceId: row.workspace_id,
+                    title: row.contact_name || 'New conversation',
+                    message: row.last_message_preview || `Unread ${row.channel || 'inbox'} message`,
+                    channel: row.channel || 'inbox',
+                })));
+            });
     }, [workspaces]);
 
     useEffect(() => {
@@ -519,11 +500,10 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
     };
 
     const handleWizardComplete = async (data: AgentCreationData) => {
-        setShowAgentWizard(false);
-        if (wizardWorkspaceId) {
-            await handleCreateAgent(wizardWorkspaceId, undefined, data);
+        if (wizardWorkspaceId && !isSubmitting && await handleCreateAgent(wizardWorkspaceId, undefined, data)) {
+            setShowAgentWizard(false);
+            setWizardWorkspaceId(null);
         }
-        setWizardWorkspaceId(null);
     };
 
     const handleWizardCancel = () => {
@@ -586,6 +566,19 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                                selectedRole === 'hr' ? 'HR' : 
                                selectedRole === 'scheduler' ? 'Scheduling' : 'Custom';
                 agentChannels = [wizardData.primaryChannel];
+                const sources: KnowledgeSource[] = [];
+                for (const file of wizardData.knowledgeFiles) {
+                    if (!/\.(txt|md|csv|json)$/i.test(file.name)) throw new Error(`Unsupported file: ${file.name}`);
+                    const content = await file.text();
+                    if (!content.trim()) throw new Error(`Empty file: ${file.name}`);
+                    sources.push({ id: crypto.randomUUID(), type: 'file', status: 'ready', name: file.name, content });
+                }
+                for (const url of new Set(wizardData.websiteUrls)) {
+                    if (workspaceId === 'mock-ws') throw new Error('Website import requires a connected workspace.');
+                    const page = await importWebsite(url, await getAuthHeaders(workspaceId));
+                    sources.push({ id: crypto.randomUUID(), type: 'url', status: 'ready', name: url, content: page.content });
+                }
+                agentConfig.knowledgeSources = sources;
             }
             // Handle template (fallback)
             else if (template) {
@@ -596,6 +589,16 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                 };
                 agentName = template.name;
                 agentCategory = template.category;
+            }
+
+            if (!wizardData?.avatarUrl) {
+                const { data: gallery, error: galleryError } = await supabase
+                    .from('avatar_gallery')
+                    .select('url')
+                    .eq('is_active', true)
+                    .limit(1);
+                if (galleryError) console.error('Could not load the default agent avatar:', galleryError);
+                if (gallery?.[0]?.url) agentConfig.avatarUrl = gallery[0].url;
             }
 
             const newAgentPayload = {
@@ -624,7 +627,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                 setSelectedWorkspaceId(workspaceId);
                 setSelectedAgentId(createdAgent.id);
                 setWorkspaceScreen('builder');
-                return;
+                return true;
             }
 
             const headers = await getAuthHeaders(workspaceId);
@@ -650,6 +653,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
             setSelectedWorkspaceId(workspaceId);
             setSelectedAgentId(createdAgent.id);
             setWorkspaceScreen('builder');
+            return true;
             
         } catch(err: any) {
             console.error("Creation failed:", err);
@@ -819,7 +823,18 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                 workspaceName={workspaces.find(w => w.id === selectedWorkspaceId)?.name || ''} 
                 onBack={() => setWorkspaceScreen('detail')} 
                 showToast={showToast} 
-                onUpdateAgent={fetchDashboardData} 
+                onUpdateAgent={(savedConfig) => setWorkspaces(prev => prev.map(workspace =>
+                    workspace.id === selectedWorkspaceId
+                        ? { ...workspace, agents: workspace.agents.map(item => item.id === selectedAgentId
+                            ? { ...item, name: savedConfig.assistantName, config: savedConfig }
+                            : item) }
+                        : workspace
+                ))}
+                onAgentStatusChange={(status) => setWorkspaces(prev => prev.map(workspace =>
+                    workspace.id === selectedWorkspaceId
+                        ? { ...workspace, agents: workspace.agents.map(item => item.id === selectedAgentId ? { ...item, status } : item) }
+                        : workspace
+                ))}
                 initialChannel={builderInitialChannel}
             />;
         }
@@ -835,7 +850,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                 onUpdateWorkspace={handleWorkspaceLocalUpdate} 
                 onDeleteAgent={(id) => setAgentToDelete(id)} 
                 onRenameAgent={handleRenameAgent} 
-                onUpdateGlobalPlan={() => {}} 
+                onOpenBilling={onOpenBilling}
                 showToast={showToast}
                 onInboxTabChange={setIsWorkspaceInboxActive}
             />;
@@ -977,7 +992,13 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                      </button>
                      <div className="relative" ref={navProfileRef}>
                          <button type="button" onClick={() => setIsNavProfileOpen(p => !p)} aria-label="Open profile menu" aria-expanded={isNavProfileOpen} className="flex items-center gap-1 rounded-lg p-1.5 transition-colors hover:bg-bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-                             <img src={dashboardUser.avatar} className="w-6 h-6 rounded-full object-cover border border-white/10" alt="" />
+                             {dashboardUser.avatar && !/dicebear|ui-avatars/i.test(dashboardUser.avatar) ? (
+                                 <img src={dashboardUser.avatar} className="h-7 w-7 rounded-full object-cover ring-1 ring-border-default" alt="" />
+                             ) : (
+                                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-500 ring-1 ring-slate-200 dark:bg-white/10 dark:text-slate-300 dark:ring-white/10" aria-hidden="true">
+                                     <UserIcon className="h-4 w-4" strokeWidth={1.8} />
+                                 </span>
+                             )}
                          </button>
                          {isNavProfileOpen && (
                              <div id="profile-menu" role="group" aria-label="Profile menu" className="absolute right-0 top-full z-[200] mt-2 w-48 rounded-xl border border-border-default bg-surface p-1 shadow-xl">
@@ -1096,6 +1117,13 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
                 isOpen={isNotifOpen}
                 onClose={() => setNotifOpen(false)}
                 notifications={notifications}
+                inboxAlerts={inboxAlerts}
+                onOpenInbox={(workspaceId) => {
+                    setSelectedWorkspaceId(workspaceId);
+                    setWorkspaceScreen('detail');
+                    setMainView('workspaces');
+                    setNotifOpen(false);
+                }}
                 onMarkRead={markRead}
                 onClearAll={clearAll}
                 soundEnabled={soundEnabled}
@@ -1123,6 +1151,7 @@ const Dashboard: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLog
              {/* Agent Creation Wizard */}
              {showAgentWizard && (
                 <AgentCreationWizard
+                    saving={isSubmitting}
                     onComplete={handleWizardComplete}
                     onCancel={handleWizardCancel}
                 />

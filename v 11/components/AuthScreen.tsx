@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { User } from '../types';
 import { supabase } from '../lib/supabase';
+import { normalizeAuthEmail, PASSWORD_REQUIREMENTS, resolveAuthRedirectUrl, validateAuthPassword } from '../lib/auth';
 import { ArrowLeftIcon } from './icons/ArrowLeftIcon';
 import { CheckCircleIcon } from './icons/CheckCircleIcon';
 import { AlertTriangleIcon } from './icons/AlertTriangleIcon';
@@ -22,19 +23,6 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onLoginSuccess, onSwitchToLandi
     const [password, setPassword] = useState('');
     const [fullName, setFullName] = useState('');
 
-    const resolveAuthRedirectUrl = () => {
-        const configured = (import.meta.env.VITE_PUBLIC_SITE_URL || '').trim();
-        if (configured) return configured;
-        if (typeof window !== 'undefined') {
-            const host = window.location.hostname.toLowerCase();
-            if (host === 'localhost' || host === '127.0.0.1') {
-                return 'https://coreply.my';
-            }
-            return window.location.origin;
-        }
-        return 'https://coreply.my';
-    };
-
     const isEmailConfirmed = (user: any) => {
         return !!(user?.email_confirmed_at || user?.confirmed_at);
     };
@@ -47,8 +35,8 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onLoginSuccess, onSwitchToLandi
             if (message.includes('user already registered') || message.includes('already been registered')) {
                 return 'This email is already registered. Please login instead.';
             }
-            if (message.includes('password should be') || message.includes('password must be')) {
-                return 'Password is too weak. Use at least 6 characters.';
+            if (message.includes('password should') || message.includes('password must')) {
+                return PASSWORD_REQUIREMENTS;
             }
             if (message.includes('invalid email')) {
                 return 'Please enter a valid email address.';
@@ -81,26 +69,33 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onLoginSuccess, onSwitchToLandi
         e.preventDefault();
         setLoading(true);
         setError(null);
+        const normalizedEmail = normalizeAuthEmail(email);
         try {
             if (mode === 'signup') {
+                if (!validateAuthPassword(password)) {
+                    setError(PASSWORD_REQUIREMENTS);
+                    return;
+                }
                 const { data, error } = await supabase.auth.signUp({
-                    email,
+                    email: normalizedEmail,
                     password,
                     options: {
-                        data: { full_name: fullName },
+                        data: { full_name: fullName.trim() },
                         emailRedirectTo: resolveAuthRedirectUrl(),
                     },
                 });
                 if (error) throw error;
-                if (data.user && !data.session) setSuccessMessage(`Please confirm your email: ${email}`);
+                if (data.user && !data.session) setSuccessMessage(`Please confirm your email: ${normalizedEmail}`);
             } else if (mode === 'forgot-password') {
-                const { error } = await supabase.auth.resetPasswordForEmail(email, {
+                const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
                     redirectTo: resolveAuthRedirectUrl(),
                 });
                 if (error) throw error;
-                setSuccessMessage("Check your inbox for a reset link.");
+                setSuccessMessage(
+                    'If an account exists for this email, a reset link will arrive in your inbox. Links can only be used once; if one expires or has already been opened, request a fresh link and use the newest email.'
+                );
             } else {
-                const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+                const { data, error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
                 if (error) throw error;
                 if (!isEmailConfirmed(data?.user)) {
                     await supabase.auth.signOut();
@@ -197,7 +192,10 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onLoginSuccess, onSwitchToLandi
                                     <label htmlFor="authPassword" className="text-xs sm:text-sm font-semibold text-neutral-600 dark:text-neutral-400 uppercase tracking-wide block">Password</label>
                                     {mode === 'signin' && <button type="button" onClick={() => setMode('forgot-password')} className="text-xs sm:text-sm font-semibold text-primary-500 hover:text-primary-600 uppercase tracking-wide">Forgot?</button>}
                                 </div>
-                                <input id="authPassword" name="password" type="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} className="w-full bg-white dark:bg-white/5 border border-neutral-200 dark:border-white/10 rounded-xl p-3 sm:p-4 text-sm font-medium text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 outline-none transition-all min-h-[44px]" placeholder="••••••••" />
+                                <input id="authPassword" name="password" type="password" required autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)} className="w-full bg-white dark:bg-white/5 border border-neutral-200 dark:border-white/10 rounded-xl p-3 sm:p-4 text-sm font-medium text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 outline-none transition-all min-h-[44px]" placeholder="••••••••" />
+                                {mode === 'signup' && (
+                                    <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">{PASSWORD_REQUIREMENTS}</p>
+                                )}
                             </motion.div>
                         )}
                     </div>

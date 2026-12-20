@@ -1,5 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React from 'react';
 import { CloseIcon } from './icons/CloseIcon';
+import { BellIcon } from './icons/BellIcon';
+import { InboxIcon } from './icons/InboxIcon';
 
 export interface Notification {
   id: string;
@@ -11,10 +13,20 @@ export interface Notification {
   action?: { label: string; onClick: () => void };
 }
 
+interface InboxAlert {
+  id: string;
+  workspaceId: string;
+  title: string;
+  message: string;
+  channel: string;
+}
+
 interface NotificationCenterProps {
   isOpen: boolean;
   onClose: () => void;
   notifications: Notification[];
+  inboxAlerts?: InboxAlert[];
+  onOpenInbox?: (workspaceId: string) => void;
   onMarkRead: (id: string) => void;
   onClearAll: () => void;
   soundEnabled?: boolean;
@@ -32,6 +44,8 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({
   isOpen,
   onClose,
   notifications,
+  inboxAlerts = [],
+  onOpenInbox,
   onMarkRead,
   onClearAll,
   soundEnabled = true,
@@ -39,7 +53,7 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({
 }) => {
   if (!isOpen) return null;
 
-  const unreadCount = notifications.filter(n => !n.read).length;
+  const unreadCount = notifications.filter(n => !n.read).length + inboxAlerts.length;
 
   return (
     <div className="fixed top-0 right-0 bottom-0 w-full max-w-md z-[999] animate-in slide-in-from-right duration-300">
@@ -60,7 +74,7 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({
                 title={soundEnabled ? 'Mute notification sounds' : 'Unmute notification sounds'}
                 className={`p-2 rounded-xl transition-colors text-[16px] ${soundEnabled ? 'hover:bg-gray-100 dark:hover:bg-white/5 text-gray-500' : 'bg-gray-100 dark:bg-white/10 text-gray-400 opacity-50'}`}
               >
-                {soundEnabled ? '🔔' : '🔕'}
+                <BellIcon className={`h-4 w-4 ${soundEnabled ? '' : 'opacity-40'}`} />
               </button>
             )}
             {notifications.length > 0 && (
@@ -82,13 +96,33 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({
 
         {/* Notifications List */}
         <div className="flex-1 overflow-y-auto custom-scrollbar">
-          {notifications.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full gap-4 text-center p-8">
-              <div className="text-5xl">🔔</div>
-              <p className="text-sm font-semibold text-gray-500 dark:text-gray-400">All caught up!</p>
-              <p className="text-xs text-gray-400">No notifications to show.</p>
+          {notifications.length === 0 && inboxAlerts.length === 0 ? (
+            <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-white/5">
+                <BellIcon className="h-5 w-5" />
+              </span>
+              <p className="text-sm font-semibold text-gray-500 dark:text-gray-400">All caught up</p>
+              <p className="text-xs text-gray-400">New inbox messages will show here.</p>
             </div>
           ) : (
+            <div>
+              {inboxAlerts.map(alert => (
+                <button
+                  key={alert.id}
+                  type="button"
+                  onClick={() => onOpenInbox?.(alert.workspaceId)}
+                  className="flex w-full items-start gap-3 border-b border-gray-100 p-4 text-left hover:bg-gray-50 dark:border-white/5 dark:hover:bg-white/[0.02]"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-500/10">
+                    <InboxIcon className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold text-gray-900 dark:text-white">{alert.title}</span>
+                    <span className="mt-0.5 block line-clamp-2 text-xs text-gray-500">{alert.message}</span>
+                    <span className="mt-1 block text-[10px] font-semibold uppercase tracking-wide text-primary-600">Open inbox</span>
+                  </span>
+                </button>
+              ))}
             <div className="divide-y divide-gray-100 dark:divide-white/5">
               {notifications.map(notification => {
                 const style = TYPE_STYLES[notification.type];
@@ -128,6 +162,7 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({
                   </div>
                 );
               })}
+            </div>
             </div>
           )}
         </div>

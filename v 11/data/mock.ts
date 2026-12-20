@@ -7,7 +7,7 @@ export const DEFAULT_CONFIG: ChatbotConfig = {
   systemPrompt: 'You are a professional AI assistant. Your goal is to provide helpful and accurate information to users. Be polite and professional.',
   welcomeMessage: 'Hi! How can I help you today?',
   headerColor: '#1f2937',
-  avatarUrl: 'https://img.freepik.com/free-photo/portrait-young-businesswoman-holding-eyeglasses-hand-against-gray-background_23-2148029483.jpg?size=626&ext=jpg',
+  avatarUrl: '/icons/icon-192.svg',
   voice: PrebuiltVoiceName.KORE,
   language: 'English',
   knowledgeSources: [],

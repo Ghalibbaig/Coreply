@@ -16,6 +16,8 @@ export interface ShopifyProduct {
   price: string;        // From first variant
   image_url?: string;   // From first image
   variants_count: number;
+  handle?: string;
+  published?: boolean;
 }
 
 export interface ShopifyOrder {
@@ -51,7 +53,7 @@ export class ShopifyAdapter {
     try {
       const url = new URL(`${this.baseUrl}/products.json`);
       url.searchParams.set('limit', String(Math.min(limit, 250)));
-      url.searchParams.set('fields', 'id,title,body_html,status,variants,images');
+      url.searchParams.set('fields', 'id,title,body_html,status,variants,images,handle,published_at');
       if (search) url.searchParams.set('title', search);
 
       const res = await fetch(url.toString(), { headers: this.headers });
@@ -66,6 +68,8 @@ export class ShopifyAdapter {
         price:          p.variants?.[0]?.price || '0.00',
         image_url:      p.images?.[0]?.src,
         variants_count: (p.variants || []).length,
+        handle: p.handle,
+        published: Boolean(p.published_at),
       }));
     } catch (err: any) {
       console.error('[ShopifyAdapter] getProducts error:', err.message);

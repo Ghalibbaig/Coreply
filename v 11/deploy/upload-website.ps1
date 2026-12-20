@@ -18,6 +18,7 @@ Write-Host "Building Coreply frontend locally..."
 Push-Location $APP_DIR
 try {
     npm run build
+    if ($LASTEXITCODE -ne 0) { throw "Frontend build failed; upload aborted." }
 } finally {
     Pop-Location
 }

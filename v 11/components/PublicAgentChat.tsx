@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { ConfigProvider } from '../context/ConfigContext';
 import ChatbotPreview from './ChatbotPreview';
@@ -79,6 +79,9 @@ const PublicAgentChat: React.FC<PublicAgentChatProps> = ({ agentId }) => {
             window.parent.postMessage(visible ? 'greeting-expand' : 'greeting-collapse', '*');
         }
     };
+    const handleMinimizedCallChange = useCallback((active: boolean) => {
+        window.parent.postMessage(active ? 'call-minimize' : 'collapse', '*');
+    }, []);
 
     if (isLoading) {
         return (
@@ -109,6 +112,7 @@ const PublicAgentChat: React.FC<PublicAgentChatProps> = ({ agentId }) => {
                     isMinimized={isMinimized} 
                     onMinimize={toggleMinimize} 
                     onGreetingVisibilityChange={handleGreetingVisibilityChange}
+                    onMinimizedCallChange={handleMinimizedCallChange}
                     viewMode="mobile"
                     mode="widget"
                     channel="web"

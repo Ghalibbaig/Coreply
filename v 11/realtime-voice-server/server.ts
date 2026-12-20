@@ -164,7 +164,7 @@ type ClientAuth =
     };
 
 interface ClientMessage {
-  type: 'start' | 'audio' | 'stop' | 'tool_response';
+  type: 'start' | 'audio' | 'stop' | 'tool_response' | 'inactivity_reminder';
   data?: string;           // base64 audio for "audio" type
   functionResponses?: Array<{ id?: string; name?: string; response?: Record<string, unknown> }>;
   auth?: ClientAuth;
@@ -768,6 +768,22 @@ async function handleClientMessage(session: VoiceSession, raw: RawData): Promise
           sendToClient(session.ws, { type: 'error', message: 'Voice session lost' });
           destroySession(session.id);
         }
+      }
+      break;
+    }
+
+    case 'inactivity_reminder': {
+      if (!session.isAuthorized || !session.isActive || !session.geminiSession || session.pendingGracefulClose) {
+        sendToClient(session.ws, { type: 'error', message: 'Voice session is not ready for the inactivity reminder' });
+        return;
+      }
+      try {
+        session.geminiSession.sendRealtimeInput({
+          text: 'The caller has been quiet. In the language of the conversation, briefly ask if they are still there and whether they need help. Do not end the call.',
+        });
+      } catch (err) {
+        console.error(`[${session.id.slice(0, 8)}] Inactivity reminder failed:`, err);
+        sendToClient(session.ws, { type: 'error', message: 'Could not deliver the inactivity reminder' });
       }
       break;
     }

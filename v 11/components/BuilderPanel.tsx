@@ -777,6 +777,41 @@ const ModuleSettings: React.FC<{ channel: AgentChannel }> = ({ channel }) => {
             <AccordionSection title="Capabilities" icon={<ZapIcon className="w-4 h-4" />} defaultOpen={false}>
                 <div className="space-y-3">
                     <ToggleRow label="Chat UI" checked={config.enableChat !== false} onChange={v => setConfig(p => ({...p, enableChat: v}))} />
+                    <ToggleRow label="Suggested actions" checked={config.showSuggestedActions !== false} onChange={v => setConfig(p => ({...p, showSuggestedActions: v}))} />
+                    <ToggleRow label="Store product cards" checked={!!config.showProductCards} onChange={v => setConfig(p => ({...p, showProductCards: v}))} />
+                    <ToggleRow label="Interactive booking calendar" checked={!!config.bookingSchedule} onChange={v => setConfig(p => ({ ...p, bookingSchedule: v ? {
+                        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                        start: '09:00', end: '17:00', minutes: 30, days: [1, 2, 3, 4, 5],
+                    } : undefined }))} />
+                    {config.bookingSchedule && (
+                        <fieldset className="grid gap-3 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
+                            <legend>Booking hours</legend>
+                            <p>Use the same timezone and slot length across this workspace. One booking per slot.</p>
+                            <label>Timezone (IANA)
+                                <input className="w-full rounded border bg-transparent p-2" value={config.bookingSchedule.timezone}
+                                    onChange={e => setConfig(p => ({ ...p, bookingSchedule: { ...p.bookingSchedule!, timezone: e.target.value } }))} />
+                            </label>
+                            <div className="flex flex-wrap gap-2">
+                                {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((day, index) => (
+                                    <label key={day}><input type="checkbox" checked={config.bookingSchedule!.days.includes(index)}
+                                        onChange={e => setConfig(p => {
+                                            const s = p.bookingSchedule!;
+                                            return { ...p, bookingSchedule: { ...s, days: e.target.checked ? [...s.days, index] : s.days.filter(d => d !== index) } };
+                                        })} /> {day}</label>
+                                ))}
+                            </div>
+                            {(['start', 'end'] as const).map(field => (
+                                <label key={field} className="flex justify-between">{field === 'start' ? 'Open' : 'Close'}
+                                    <input type="time" className="bg-transparent" value={config.bookingSchedule![field]}
+                                        onChange={e => setConfig(p => ({ ...p, bookingSchedule: { ...p.bookingSchedule!, [field]: e.target.value } }))} />
+                                </label>
+                            ))}
+                            <label>Duration <select className="bg-transparent" value={config.bookingSchedule.minutes}
+                                onChange={e => setConfig(p => ({ ...p, bookingSchedule: { ...p.bookingSchedule!, minutes: Number(e.target.value) } }))}>
+                                {[15,30,60,90,120].map(n => <option key={n} value={n}>{n} minutes</option>)}
+                            </select></label>
+                        </fieldset>
+                    )}
                     <ToggleRow label="Voice UI" checked={config.enableVoice !== false} onChange={v => setConfig(p => ({...p, enableVoice: v}))} />
                     <ToggleRow label="History Tab" checked={config.enableHistory !== false} onChange={v => setConfig(p => ({...p, enableHistory: v}))} />
                 </div>

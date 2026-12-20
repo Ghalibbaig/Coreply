@@ -149,7 +149,13 @@ const Sidebar: React.FC<{
                         onClick={() => setIsProfileMenuOpen(prev => !prev)}
                         className="w-full flex items-center justify-center md:justify-start gap-2 p-1.5 md:p-2 rounded-xl md:rounded-2xl bg-white/5 hover:bg-white/10 border border-white/5 transition-all"
                     >
-                        <img src={user.avatar} className="w-7 h-7 md:w-9 md:h-9 rounded-full object-cover border border-white/10 shrink-0" alt="profile" />
+                        {user.avatar && !/dicebear|ui-avatars/i.test(user.avatar) ? (
+                            <img src={user.avatar} className="h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-white/10 md:h-9 md:w-9" alt="" />
+                        ) : (
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10 text-white md:h-9 md:w-9" aria-hidden="true">
+                                <UserIcon className="h-4 w-4" />
+                            </span>
+                        )}
                         {!isCollapsed && (
                             <div className="hidden md:flex flex-1 flex-col text-left min-w-0">
                                 <p className="text-xs font-black text-white truncate uppercase tracking-tight">{user.name}</p>

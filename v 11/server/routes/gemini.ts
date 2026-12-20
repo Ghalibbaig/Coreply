@@ -8,9 +8,10 @@ import {
   verifyAgentOwnership 
 } from '../middleware/auth.js';
 import { geminiLimiter, checkPlanLimits, checkUsageQuota } from '../middleware/rateLimiter.js';
-import { UniversalLLMAdapter, chatWithRetry } from '../adapters/llmAdapter.js';
+import { UniversalLLMAdapter, chatWithRetry, isOverloadError } from '../adapters/llmAdapter.js';
 import { LLMKeyManager } from '../services/llmKeyManager.js';
 import { AgentService } from '../services/AgentService.js';
+import { buildAgentSystemPrompt, buildKnowledgeQuery, widgetInstructions } from '../services/agentPrompt.js';
 
 const router = Router();
 
@@ -199,7 +200,9 @@ router.post(
       }
 
       const agentConfig = agent.config || {};
-      const baseSystemPrompt = agentConfig.systemPrompt || 'You are a helpful assistant.';
+      const baseSystemPrompt = buildAgentSystemPrompt(agentConfig, {
+        query: buildKnowledgeQuery(message, conversationHistory),
+      });
       const identityParts: string[] = [];
       if (typeof userData?.name === 'string' && userData.name.trim()) identityParts.push(`name="${userData.name.trim()}"`);
       if (typeof userData?.email === 'string' && userData.email.trim()) identityParts.push(`email="${userData.email.trim()}"`);
@@ -213,7 +216,7 @@ router.post(
       const toolInstruction = (tools && tools.length > 0)
         ? '\n\nTOOL CALLING RULES: You have access to functions. For booking, first collect name/date/time/location and get explicit user confirmation (e.g. "yes confirm" / "book it") before calling book_appointment. Do NOT claim booking success unless the tool result is SUCCESS.'
         : '';
-      const systemPrompt = baseSystemPrompt + identityInstruction + toolInstruction;
+      const systemPrompt = baseSystemPrompt + identityInstruction + widgetInstructions(tools, toolInstruction);
 
       // Call user's configured LLM with retry (handles transient 429 / 5xx)
       const aiResponse = await chatWithRetry(
@@ -307,17 +310,23 @@ router.post(
         providerMessage.includes('no longer available')
       );
 
-      res.status(providerSuspended || modelUnavailable ? 503 : 500).json({
+      const providerBusy = !providerSuspended && !modelUnavailable && isOverloadError(error);
+
+      res.status(providerSuspended || modelUnavailable || providerBusy ? 503 : 500).json({
         error: providerSuspended
           ? 'AI provider is unavailable. Update the configured Gemini API key.'
           : modelUnavailable
             ? 'The configured AI model is no longer available. Choose a supported model.'
-            : 'Failed to process message',
+            : providerBusy
+              ? 'AI provider is over capacity. Please try again in a moment.'
+              : 'Failed to process message',
         code: providerSuspended
           ? 'AI_PROVIDER_SUSPENDED'
           : modelUnavailable
             ? 'AI_MODEL_UNAVAILABLE'
-            : 'AI_REQUEST_FAILED',
+            : providerBusy
+              ? 'AI_PROVIDER_BUSY'
+              : 'AI_REQUEST_FAILED',
       });
     }
   }
@@ -351,7 +360,9 @@ router.post(
         return res.status(404).json({ error: 'Agent not found' });
       }
 
-      const systemPrompt = agent.config?.systemPrompt || 'You are a helpful assistant.';
+      const systemPrompt = buildAgentSystemPrompt(agent.config, {
+        query: buildKnowledgeQuery(message, conversationHistory),
+      });
 
       const aiResponse = await chatWithRetry(
         req.workspace_id!,

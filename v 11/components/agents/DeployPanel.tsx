@@ -1,5 +1,5 @@
 import React from 'react';
-import { AgentChannel } from '../../types';
+import { Agent, AgentChannel } from '../../types';
 
 const channelDisplay = (channel: AgentChannel) => {
     switch (channel) {
@@ -35,10 +35,14 @@ interface DeployPanelProps {
     agentId: string;
     channel: AgentChannel;
     workspaceId?: string;
+    status: Agent['status'];
+    isChangingStatus: boolean;
+    onStatusChange: (status: Agent['status']) => void;
     showToast: (message: string) => void;
 }
 
-const DeployPanel: React.FC<DeployPanelProps> = ({ agentId, channel, showToast }) => {
+const DeployPanel: React.FC<DeployPanelProps> = ({ agentId, channel, status, isChangingStatus, onStatusChange, showToast }) => {
+    const isLive = status === 'Live';
     const isWebsiteWidget = channel === 'web';
     const origin = typeof window === 'undefined' ? '' : window.location.origin;
     const snippet = `<script async src="${origin}/widget.js" data-agent-id="${agentId}"></script>`;
@@ -56,6 +60,35 @@ const DeployPanel: React.FC<DeployPanelProps> = ({ agentId, channel, showToast }
 
     return (
         <div className="p-6 bg-white dark:bg-[#0B0C10] rounded-2xl border border-gray-100 dark:border-white/10 shadow-sm">
+            <div className="mb-6 flex flex-col gap-4 rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-white/10 dark:bg-white/5 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <div className="flex items-center gap-2">
+                        <h3 className="text-lg font-black">Agent status</h3>
+                        <span
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${isLive
+                                ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
+                                : 'bg-gray-200 text-gray-700 dark:bg-white/10 dark:text-gray-300'}`}
+                        >
+                            {status}
+                        </span>
+                    </div>
+                    <p className="mt-1 text-sm text-gray-500">
+                        {isLive
+                            ? 'This agent answers on the website widget, voice and connected channels.'
+                            : 'Only the builder preview works until the agent is live. The website widget, voice and connected channels stay off.'}
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    onClick={() => onStatusChange(isLive ? 'Draft' : 'Live')}
+                    disabled={isChangingStatus}
+                    className={`shrink-0 rounded-lg px-4 py-2 font-bold disabled:opacity-50 ${isLive
+                        ? 'bg-gray-200 text-gray-800 dark:bg-white/10 dark:text-gray-100'
+                        : 'bg-green-600 text-white'}`}
+                >
+                    {isChangingStatus ? 'Updating…' : isLive ? 'Take offline' : 'Go Live'}
+                </button>
+            </div>
             <h3 className="text-lg font-black mb-2">Deploy: {channelDisplay(channel)}</h3>
             {isWebsiteWidget ? (
                 <>

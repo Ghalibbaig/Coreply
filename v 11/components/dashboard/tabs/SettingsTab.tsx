@@ -4,13 +4,28 @@ import { TeamMember } from '../../../types';
 import { PlusIcon } from '../../icons/PlusIcon';
 import { TrashIcon } from '../../icons/TrashIcon';
 import { CloseIcon } from '../../icons/CloseIcon';
+import { UsersIcon } from '../../icons/UsersIcon';
+import { MessageSquareIcon } from '../../icons/MessageSquareIcon';
+import { BotIcon } from '../../icons/BotIcon';
+import { PhoneIcon } from '../../icons/PhoneIcon';
+import { SettingsIcon } from '../../icons/SettingsIcon';
+import { UserIcon } from '../../icons/UserIcon';
+import { CopyIcon } from '../../icons/CopyIcon';
 import { supabase } from '../../../lib/supabase';
 import ChannelsConfigTab from '../settings/ChannelsConfigTab';
 import LLMConfigTab from '../settings/LLMConfigTab';
 import VoiceSettingsTab from '../settings/VoiceSettingsTab';
 import ConfirmDialog from '../../atoms/ConfirmDialog';
 
-type SettingsView = 'team' | 'channels' | 'llm' | 'voice';
+type SettingsView = 'general' | 'team' | 'channels' | 'llm' | 'voice';
+
+const isUploadedPhoto = (src?: string) => Boolean(src) && !/ui-avatars\.com|dicebear|api\.dicebear/i.test(src || '');
+
+const BlankAvatar: React.FC<{ className?: string }> = ({ className = 'h-10 w-10' }) => (
+    <span className={`inline-flex shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-400 ring-1 ring-slate-200 dark:bg-white/[0.06] dark:text-slate-300 dark:ring-white/10 ${className}`} aria-hidden="true">
+        <UserIcon className="h-[52%] w-[52%]" strokeWidth={1.75} />
+    </span>
+);
 
 const getRoleColor = (role: 'Admin' | 'Editor' | 'Viewer' | 'Pending') => {
     switch (role) {
@@ -25,11 +40,12 @@ const getRoleColor = (role: 'Admin' | 'Editor' | 'Viewer' | 'Pending') => {
 interface SettingsTabProps {
     showToast: (message: string) => void;
     workspaceId?: string;
-    initialView?: 'team' | 'channels' | 'llm' | 'voice';
+    initialView?: SettingsView;
     onViewChange?: (view: SettingsView) => void;
+    onOpenBilling?: () => void;
 }
 
-const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initialView = 'team', onViewChange }) => {
+const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initialView = 'team', onViewChange, onOpenBilling }) => {
     const [isLoading, setIsLoading] = useState(true);
     const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
     const [activeView, setActiveView] = useState<SettingsView>(initialView as SettingsView);
@@ -43,6 +59,10 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
 
     // Edit Role State
     const [editingMember, setEditingMember] = useState<TeamMember | null>(null);
+    const [workspaceName, setWorkspaceName] = useState('');
+    const [savedWorkspaceName, setSavedWorkspaceName] = useState('');
+    const [workspacePlan, setWorkspacePlan] = useState('');
+    const [isSavingGeneral, setIsSavingGeneral] = useState(false);
 
     const fetchData = async () => {
         if (!workspaceId) return;
@@ -69,7 +89,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                     id: m.user_id,
                     name: m.profiles?.full_name || 'Unknown User',
                     email: m.profiles?.email || '',
-                    avatar: m.profiles?.avatar_url || `https://ui-avatars.com/api/?name=${m.profiles?.full_name || 'User'}`,
+                    avatar: m.profiles?.avatar_url || '',
                     role: m.role
                 }));
                 setTeamMembers(formattedMembers);
@@ -88,6 +108,17 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                     email: inv.email,
                     role: inv.role
                 })));
+            }
+
+            const { data: workspaceRow } = await supabase
+                .from('workspaces')
+                .select('name, plan_id')
+                .eq('id', workspaceId)
+                .single();
+            if (workspaceRow) {
+                setWorkspaceName(workspaceRow.name || '');
+                setSavedWorkspaceName(workspaceRow.name || '');
+                setWorkspacePlan(workspaceRow.plan_id || 'starter');
             }
 
         } catch (error) {
@@ -200,6 +231,24 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
         }
     };
 
+    const handleSaveGeneral = async () => {
+        if (!workspaceId) return;
+        const name = workspaceName.trim();
+        if (!name) {
+            showToast('Workspace name is required.');
+            return;
+        }
+        setIsSavingGeneral(true);
+        const { error } = await supabase.from('workspaces').update({ name }).eq('id', workspaceId);
+        setIsSavingGeneral(false);
+        if (error) {
+            showToast('Could not save workspace settings.');
+            return;
+        }
+        setSavedWorkspaceName(name);
+        showToast('Workspace settings saved.');
+    };
+
     if (isLoading) {
         return (
              <div className="p-4 sm:p-6 lg:p-8 animate-pulse max-w-4xl mx-auto bg-bg-subtle">
@@ -223,51 +272,66 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
             {/* Settings Navigation Tabs */}
             <div className="mb-8">
                 <div className="flex flex-wrap gap-2 mb-6 border-b border-border-default">
+                    {([
+                        { id: 'general', label: 'General', Icon: SettingsIcon },
+                        { id: 'team', label: 'Team', Icon: UsersIcon },
+                        { id: 'channels', label: 'Messaging', Icon: MessageSquareIcon },
+                        { id: 'llm', label: 'LLM Models', Icon: BotIcon },
+                        { id: 'voice', label: 'Voice', Icon: PhoneIcon },
+                    ] as const).map(({ id, label, Icon }) => (
                     <button
-                        onClick={() => handleViewChange('team')}
-                        className={`px-4 py-3 font-medium text-sm whitespace-nowrap border-b-2 transition ${
-                            activeView === 'team'
+                        key={id}
+                        onClick={() => handleViewChange(id)}
+                        className={`inline-flex items-center gap-2 px-3 py-3 text-sm font-medium whitespace-nowrap border-b-2 transition ${
+                            activeView === id
                                 ? 'border-primary-600 text-primary-600 dark:text-primary-400'
                                 : 'border-transparent text-fg-secondary hover:text-fg-primary'
                         }`}
                     >
-                        👥 Team
+                        <Icon className="h-4 w-4" />
+                        {label}
                     </button>
-                    <button
-                        onClick={() => handleViewChange('channels')}
-                        className={`px-4 py-3 font-medium text-sm whitespace-nowrap border-b-2 transition ${
-                            activeView === 'channels'
-                                ? 'border-primary-600 text-primary-600 dark:text-primary-400'
-                                : 'border-transparent text-fg-secondary hover:text-fg-primary'
-                        }`}
-                    >
-                        💬 Messaging
-                    </button>
-                    <button
-                        onClick={() => handleViewChange('llm')}
-                        className={`px-4 py-3 font-medium text-sm whitespace-nowrap border-b-2 transition ${
-                            activeView === 'llm'
-                                ? 'border-primary-600 text-primary-600 dark:text-primary-400'
-                                : 'border-transparent text-fg-secondary hover:text-fg-primary'
-                        }`}
-                    >
-                        🧠 LLM Models
-                    </button>
-                    <button
-                        onClick={() => handleViewChange('voice')}
-                        className={`px-4 py-3 font-medium text-sm whitespace-nowrap border-b-2 transition ${
-                            activeView === 'voice'
-                                ? 'border-primary-600 text-primary-600 dark:text-primary-400'
-                                : 'border-transparent text-fg-secondary hover:text-fg-primary'
-                        }`}
-                    >
-                        ☎️ Voice
-                    </button>
+                    ))}
                 </div>
             </div>
 
             {/* Settings Content */}
             <div className="max-w-4xl mx-auto">
+                {activeView === 'general' && (
+                    <div className="space-y-6">
+                        <div>
+                            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-primary-600 dark:text-primary-300">Workspace configuration</p>
+                            <h2 className="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">General</h2>
+                            <p className="text-sm text-gray-500 dark:text-gray-400">Name, plan, and the ID support uses for this workspace.</p>
+                        </div>
+                        <div className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
+                            <label className="mb-1.5 block text-xs font-semibold text-gray-500" htmlFor="workspaceName">Workspace name</label>
+                            <input id="workspaceName" value={workspaceName} onChange={(e) => setWorkspaceName(e.target.value)} className="h-10 w-full rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm outline-none focus:border-primary-400 dark:border-white/10 dark:bg-white/5 dark:text-white" />
+                            <div className="mt-4 flex items-center justify-between gap-3">
+                                <div>
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">Plan</p>
+                                    <p className="text-sm font-semibold capitalize text-gray-800 dark:text-gray-100">{workspacePlan || 'Starter'}</p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                {onOpenBilling && <button type="button" onClick={onOpenBilling} className="rounded-lg border border-primary-200 px-4 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50 dark:text-primary-300">View plans</button>}
+                                <button type="button" onClick={() => void handleSaveGeneral()} disabled={isSavingGeneral || workspaceName.trim() === savedWorkspaceName} className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
+                                    {isSavingGeneral ? 'Saving…' : 'Save'}
+                                </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
+                            <div className="min-w-0">
+                                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">Workspace ID</p>
+                                <p className="truncate font-mono text-xs text-gray-600 dark:text-gray-300">{workspaceId}</p>
+                            </div>
+                            <button type="button" onClick={() => { void navigator.clipboard.writeText(workspaceId || ''); showToast('Workspace ID copied'); }} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gray-200 text-gray-500 dark:border-white/10" aria-label="Copy workspace ID">
+                                <CopyIcon className="h-4 w-4" />
+                            </button>
+                        </div>
+                    </div>
+                )}
+
                 {/* Team Management Tab */}
                 {activeView === 'team' && (
                     <div className="space-y-12">
@@ -290,7 +354,11 @@ const SettingsTab: React.FC<SettingsTabProps> = ({ showToast, workspaceId, initi
                             {teamMembers.map(member => (
                                 <li key={member.id} className="p-4 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
                                     <div className="flex items-center gap-4">
-                                        <img src={member.avatar} alt={member.name} className="w-10 h-10 rounded-full object-cover" />
+                                        {isUploadedPhoto(member.avatar) ? (
+                                            <img src={member.avatar} alt="" className="h-10 w-10 rounded-full object-cover ring-1 ring-slate-200 dark:ring-white/10" />
+                                        ) : (
+                                            <BlankAvatar />
+                                        )}
                                         <div>
                                             <p className="font-semibold text-gray-800 dark:text-gray-100">{member.name}</p>
                                             <p className="text-sm text-gray-500 dark:text-gray-400">{member.email}</p>

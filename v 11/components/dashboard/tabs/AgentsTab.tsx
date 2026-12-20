@@ -46,7 +46,7 @@ const AgentCard: React.FC<{ agent: Agent, onOpen: () => void, onEdit: () => void
         <article className="group relative flex flex-col rounded-xl border border-border-default bg-surface p-4 transition-colors hover:border-border-strong">
             <div className="mb-4 flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
-                     <img src={agent.config.avatarUrl} alt="" className="h-10 w-10 rounded-full border border-border-default object-cover" />
+                     <img src={agent.config.avatarUrl || '/icons/icon-192.svg'} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/icons/icon-192.svg'; }} alt="" className="h-10 w-10 rounded-full border border-border-default object-cover" />
                      <div>
                         <h3 className="truncate text-sm font-semibold text-fg-primary">{agent.name}</h3>
                         <p className="mt-0.5 text-xs text-fg-muted">{agent.category}</p>

@@ -47,10 +47,11 @@
             'overflow:visible',
             'background:transparent',
             'pointer-events:none',          // ← safe default; turned on per state
-            'transition:width 0.35s cubic-bezier(.4,0,.2,1), height 0.35s cubic-bezier(.4,0,.2,1)',
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'transition:none' : 'transition:width 200ms ease-out,height 200ms ease-out',
         ].join(';');
 
         const iframe = document.createElement('iframe');
+        iframe.title = 'Customer support chat';
         iframe.src = `${baseUrl}/?chat=${agentId}&embed=true`;
         iframe.style.cssText = [
             'width:100%',
@@ -108,12 +109,23 @@
             iframe.style.pointerEvents = 'auto';
         };
 
+        const setMinimizedCall = () => {
+            container.style.width = '380px';
+            container.style.height = '110px';
+            container.style.maxWidth = 'calc(100vw - 24px)';
+            container.style.maxHeight = 'calc(100vh - 24px)';
+            container.style.minHeight = '';
+            container.style.pointerEvents = 'none';
+            iframe.style.pointerEvents = 'auto';
+        };
+
         // ── Message bridge (iframe → parent) ──────────────────────────────────
         window.addEventListener('message', function(event) {
             // Accept only from our iframe origin
             if (event.source !== iframe.contentWindow) return;
             switch (event.data) {
                 case 'expand':           setExpanded();  break;
+                case 'call-minimize':    setMinimizedCall(); break;
                 case 'greeting-expand':  setGreeting();  break;
                 case 'greeting-collapse':
                 case 'collapse':         setCollapsed(); break;

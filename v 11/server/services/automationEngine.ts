@@ -151,12 +151,23 @@ async function runAction(
       case 'send_email':
       case 'send_sms': {
         const url = String(action.config.webhook_url || action.config.url || '');
-        if (!url) break;
-        await fetch(url, {
+        if (!url) throw new Error('No delivery webhook configured');
+        const confirmation = action.type === 'send_email' && payload._trigger === 'booking_created' && payload.email
+          ? {
+              to: payload.email,
+              subject: `Booking confirmation: ${payload.appointment_id}`,
+              text: [
+                `Hello ${payload.contact_name},`, `Your booking for ${payload.title} is confirmed.`,
+                `${payload.date} at ${payload.time} ${payload.timezone || ''}`.trim(),
+                payload.location, `Reference: ${payload.appointment_id}`,
+              ].filter(Boolean).join('\n'),
+            } : {};
+        const delivery = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: action.type, ...payload }),
-        }).catch(err => console.error(`[AutomEng] ${action.type} delivery failed:`, err.message));
+          body: JSON.stringify({ action: action.type, ...payload, ...confirmation }),
+        });
+        if (!delivery.ok) throw new Error(`Delivery webhook returned ${delivery.status}`);
         break;
       }
 
@@ -172,6 +183,7 @@ async function runAction(
       case 'sync_google_sheet': {
         const sheetTarget = String(action.config.target || 'contact');
         if (sheetTarget === 'booking') {
+          if (payload._trigger === 'booking_created' && payload.direct_sheet_sync) break;
           await syncBookingToSheets(workspaceId, {
             appointment_id: String(payload.appointment_id || ''),
             contact_name:   String(payload.contact_name || payload.name || ''),

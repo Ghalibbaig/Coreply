@@ -92,20 +92,28 @@ const BrandingTab: React.FC<BrandingTabProps> = ({ workspace, showToast, onUpdat
         try {
             const ext       = file.name.split('.').pop();
             const path      = `${workspace.id}/logo-${Date.now()}.${ext}`;
+            const storagePath = `workspace-logos/${path}`;
             const { error } = await supabase.storage
-                .from('workspace-logos')
-                .upload(path, file, { upsert: true });
+                .from('avatars')
+                .upload(storagePath, file, { upsert: true, contentType: file.type });
 
             if (error) throw error;
 
             const { data: { publicUrl } } = supabase.storage
-                .from('workspace-logos')
-                .getPublicUrl(path);
+                .from('avatars')
+                .getPublicUrl(storagePath);
 
-            update('logo_url', publicUrl);
-            showToast('Logo uploaded ✓');
+            const { error: saveError } = await supabase
+                .from('workspaces')
+                .update({ logo_url: publicUrl })
+                .eq('id', workspace.id);
+            if (saveError) throw saveError;
+
+            setForm(prev => ({ ...prev, logo_url: publicUrl }));
+            onUpdateWorkspace({ logo_url: publicUrl });
+            showToast('Logo saved');
         } catch {
-            showToast('Upload failed — ensure the "workspace-logos" bucket exists in Supabase Storage.');
+            showToast('Upload failed. Use a PNG, SVG, or WebP under 2 MB, or paste a public image URL.');
         } finally {
             setIsUploading(false);
         }
@@ -119,6 +127,7 @@ const BrandingTab: React.FC<BrandingTabProps> = ({ workspace, showToast, onUpdat
             .update({
                 logo_url:       form.logo_url       || null,
                 accent_color:   form.accent_color,
+                brand_color:    form.accent_color,
                 custom_domain:  form.custom_domain  || null,
                 widget_theme:   form.widget_theme,
                 chatbot_header: form.chatbot_header || null,
@@ -267,7 +276,7 @@ const BrandingTab: React.FC<BrandingTabProps> = ({ workspace, showToast, onUpdat
                         <div className="text-sm font-black" style={{ color: accent }}>{workspace.name}</div>
                         <div className="text-xs text-gray-500">Live preview of accent color</div>
                     </div>
-                    <button className="ml-auto px-4 py-2 rounded-xl text-xs font-black text-white no-min" style={{ backgroundColor: accent }}>Send →</button>
+                    <span className="ml-auto rounded-xl px-4 py-2 text-xs font-semibold text-white" style={{ backgroundColor: accent }} aria-hidden="true">Preview</span>
                 </div>
             </section>
 
@@ -340,6 +349,17 @@ const BrandingTab: React.FC<BrandingTabProps> = ({ workspace, showToast, onUpdat
                         onChange={e => update('custom_domain', e.target.value)}
                         className="flex-1 min-w-[200px] bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl px-4 py-3 text-sm font-mono text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-primary-500/30 transition-all"
                     />
+                    <button
+                        type="button"
+                        disabled={!form.custom_domain}
+                        onClick={() => {
+                            void navigator.clipboard.writeText(`${form.custom_domain} CNAME widget.coreply.ai`);
+                            showToast('DNS record copied');
+                        }}
+                        className="rounded-xl border border-gray-200 px-4 py-3 text-xs font-semibold text-gray-700 disabled:opacity-40 dark:border-white/10 dark:text-gray-200"
+                    >
+                        Copy DNS
+                    </button>
                 </div>
                 {form.custom_domain && !form.domain_verified && (
                     <div className="p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 rounded-xl text-sm text-amber-700 dark:text-amber-400">

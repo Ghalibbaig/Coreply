@@ -14,8 +14,7 @@ import { UploadIcon } from './icons/UploadIcon';
 import { supabase } from '../lib/supabase';
 
 const FALLBACK_AVATARS = [
-    '/icons/icon-192x192.png',
-    '/icons/icon-512x512.png',
+    '/icons/icon-192.svg',
 ];
 
 const FAVORITE_VOICES_STORAGE_KEY = 'agent_wizard_favorite_voices';
@@ -86,11 +85,12 @@ export interface AgentCreationData {
 }
 
 interface AgentCreationWizardProps {
+    saving?: boolean;
     onComplete: (data: AgentCreationData) => void;
     onCancel: () => void;
 }
 
-const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, onCancel }) => {
+const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, onCancel, saving }) => {
     const [step, setStep] = useState(1);
     const [name, setName] = useState('');
     const [nameError, setNameError] = useState('');
@@ -124,9 +124,7 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
                 : data.map((row: any) => row.url).filter(Boolean);
 
             setAvatarOptions(urls);
-            if (!avatarUrl) {
-                setAvatarUrl(urls[0] || '');
-            }
+            setAvatarUrl(current => current || urls[0] || FALLBACK_AVATARS[0]);
             setIsLoadingAvatars(false);
         };
 
@@ -455,11 +453,11 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
                             <div>
                                 <label className="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 block">Upload Files</label>
                                 <div className="border-2 border-dashed border-gray-300 dark:border-white/20 rounded-2xl p-4 sm:p-8 text-center hover:border-primary-400 transition-colors">
-                                    <input type="file" id="file-upload" multiple onChange={handleFileUpload} className="hidden" accept=".pdf,.doc,.docx,.txt,.csv" />
+                                    <input type="file" id="file-upload" multiple onChange={handleFileUpload} className="hidden" accept=".txt,.md,.csv,.json" />
                                     <label htmlFor="file-upload" className="cursor-pointer">
                                         <UploadIcon className="w-8 h-8 sm:w-12 sm:h-12 text-gray-400 mx-auto mb-2 sm:mb-3" />
                                         <p className="text-xs sm:text-sm font-bold text-gray-600 dark:text-gray-300 mb-1">Drag & drop or click to upload</p>
-                                        <p className="text-xs text-gray-400">PDF, DOC, TXT, CSV supported</p>
+                                        <p className="text-xs text-gray-400">TXT, Markdown, CSV and JSON</p>
                                     </label>
                                 </div>
                                 {knowledgeFiles.length > 0 && (
@@ -652,10 +650,11 @@ const AgentCreationWizard: React.FC<AgentCreationWizardProps> = ({ onComplete, o
                     ) : (
                         <button 
                             onClick={handleFinish}
-                            className="px-8 py-3 bg-gradient-to-r from-primary-600 to-purple-600 hover:from-primary-700 hover:to-purple-700 text-white font-bold rounded-xl transition-all shadow-lg shadow-primary-500/30 flex items-center gap-2"
+                            disabled={saving}
+                            className="px-8 py-3 bg-primary-500 hover:bg-primary-600 text-white font-semibold rounded-xl motion-safe:transition-colors duration-150 flex items-center gap-2 disabled:opacity-60"
                         >
                             <CheckCircleIcon className="w-5 h-5" />
-                            Create Agent
+                            {saving ? 'Creating agent…' : 'Create Agent'}
                         </button>
                     )}
                 </div>

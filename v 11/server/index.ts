@@ -25,6 +25,8 @@ import agentsRouter from './routes/agents.js';
 import bookingsRouter from './routes/bookings.js';
 import formsRouter from './routes/forms.js';
 import publicChatRouter from './routes/publicChat.js';
+import adminRouter from './routes/admin.js';
+import scrapeRouter from './routes/scrape.js';
 import { startScheduler } from './services/scheduledTriggers.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
 import { errorHandler } from './middleware/validation.js';
@@ -92,8 +94,8 @@ app.use(cors({
     }
   },
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-workspace-id']
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-workspace-id', 'x-agent-id']
 }));
 
 // Stripe requires raw body for webhook signature verification
@@ -141,6 +143,8 @@ app.use('/api/agents', apiLimiter, agentsRouter);
 app.use('/api/bookings', apiLimiter, bookingsRouter);
 app.use('/api/forms', apiLimiter, formsRouter);
 app.use('/api/public', apiLimiter, publicChatRouter);
+app.use('/api/admin', apiLimiter, adminRouter);
+app.use('/api/scrape', apiLimiter, scrapeRouter);
 
 // Webhook routes (no rate limiting for callbacks)
 app.use('/api/webhooks', webhooksRouter);

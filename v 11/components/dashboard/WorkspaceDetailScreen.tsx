@@ -8,7 +8,6 @@ import {
     Inbox as InboxIcon,
     ListChecks as ListCheckIcon,
     Palette as PaletteIcon,
-    Phone as PhoneIcon,
     Settings2 as SettingsIcon,
     UsersRound as UsersIcon,
     Workflow as ZapIcon,
@@ -27,11 +26,10 @@ import ContactsTab from './tabs/ContactsTab';
 import AutomationsTab from './tabs/AutomationsTab';
 import AnalyticsTab from './tabs/AnalyticsTab';
 import BrandingTab from './tabs/BrandingTab';
-import CallsTab from './tabs/CallsTab';
 import { DesktopWorkspaceLayout, MobileWorkspaceLayout, useLayout } from '../layouts';
 
-type TabName = 'agents' | 'inbox' | 'calls' | 'settings' | 'calendar' | 'forms' | 'tasks' | 'contacts' | 'automations' | 'analytics' | 'branding';
-type SettingsViewType = 'team' | 'channels' | 'llm' | 'voice';
+type TabName = 'agents' | 'inbox' | 'settings' | 'calendar' | 'forms' | 'tasks' | 'contacts' | 'automations' | 'analytics' | 'branding';
+type SettingsViewType = 'general' | 'team' | 'channels' | 'llm' | 'voice';
 
 interface WorkspaceDetailScreenProps {
     workspace: Workspace;
@@ -41,7 +39,7 @@ interface WorkspaceDetailScreenProps {
     onUpdateWorkspace: (updates: Partial<Workspace>) => void;
     onDeleteAgent: (agentId: string) => void;
     onRenameAgent: (agentId: string, newName: string) => void;
-    onUpdateGlobalPlan: (planId: string) => void;
+    onOpenBilling: () => void;
     showToast: (message: string) => void;
     onInboxTabChange?: (active: boolean) => void;
 }
@@ -57,7 +55,7 @@ type ModuleCard = {
 };
 
 const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({ 
-    workspace, onOpenAgent, onNewAgent, onBack, onUpdateWorkspace, onDeleteAgent, onRenameAgent, showToast, onInboxTabChange 
+    workspace, onOpenAgent, onNewAgent, onBack, onUpdateWorkspace, onDeleteAgent, onRenameAgent, onOpenBilling, showToast, onInboxTabChange
 }) => {
     const { isDesktop } = useLayout();
     const [activeTab, setActiveTab] = useState<TabName | null>(null);
@@ -78,17 +76,12 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
 
         let didNavigate = false;
 
-        if (tabParam && ['agents', 'inbox', 'calls', 'settings', 'calendar', 'forms', 'tasks', 'contacts', 'automations', 'analytics', 'branding'].includes(tabParam)) {
+        if (tabParam && ['agents', 'inbox', 'settings', 'calendar', 'forms', 'tasks', 'contacts', 'automations', 'analytics', 'branding'].includes(tabParam)) {
             setActiveTab(tabParam);
             didNavigate = true;
         }
 
-        if (viewParam === 'voice') {
-            setActiveTab('calls');
-            didNavigate = true;
-        }
-
-        if (viewParam && ['team', 'channels', 'llm', 'voice'].includes(viewParam)) {
+        if (viewParam && ['general', 'team', 'channels', 'llm', 'voice'].includes(viewParam)) {
             setSettingsView(viewParam as SettingsViewType);
             setActiveTab('settings');
             didNavigate = true;
@@ -105,7 +98,6 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
     const navItems: ModuleCard[] = [
         { id: 'agents', label: 'Agents', icon: BotIcon, desc: 'Build, train, and publish AI agents for every workflow.', eyebrow: 'Agent Studio', accentClass: 'text-primary-600 dark:text-primary-300 bg-primary-50 dark:bg-primary-500/10', glowClass: 'from-primary-500/20 to-cyan-500/5' },
         { id: 'inbox', label: 'Inbox', icon: InboxIcon, desc: 'Review live conversations across channels in one feed.', eyebrow: 'Customer Ops', accentClass: 'text-sky-600 dark:text-sky-300 bg-sky-50 dark:bg-sky-500/10', glowClass: 'from-sky-500/20 to-blue-500/5' },
-        { id: 'calls', label: 'Calls', icon: PhoneIcon, desc: 'Manage voice agents, campaigns, and call infrastructure.', eyebrow: 'Voice Hub', accentClass: 'text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10', glowClass: 'from-amber-500/20 to-orange-500/5' },
         { id: 'contacts', label: 'CRM', icon: UsersIcon, desc: 'Track contacts, leads, and relationship history.', eyebrow: 'Customer Data', accentClass: 'text-emerald-600 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10', glowClass: 'from-emerald-500/20 to-teal-500/5' },
         { id: 'calendar', label: 'Calendar', icon: CalendarIcon, desc: 'See bookings, appointments, and daily schedule flow.', eyebrow: 'Scheduling', accentClass: 'text-violet-600 dark:text-violet-300 bg-violet-50 dark:bg-violet-500/10', glowClass: 'from-violet-500/20 to-fuchsia-500/5' },
         { id: 'forms', label: 'Forms', icon: ClipboardCheckIcon, desc: 'Create embedded forms and capture submissions fast.', eyebrow: 'Lead Capture', accentClass: 'text-rose-600 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/10', glowClass: 'from-rose-500/20 to-pink-500/5' },
@@ -149,7 +141,6 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
         switch (activeTab) {
             case 'agents': return <AgentsTab workspace={workspace} onOpenAgent={onOpenAgent} onNewAgent={onNewAgent} onUpdateWorkspace={onUpdateWorkspace} onDeleteAgent={onDeleteAgent} onRenameAgent={onRenameAgent} />;
             case 'inbox': return <InboxTab workspace={workspace} onBookingClick={handleNavigateToCalendar} initialConversationId={preSelectedConversationId} onConversationIdReset={() => setPreSelectedConversationId(null)} />;
-            case 'calls': return <CallsTab workspace={workspace} showToast={showToast} />;
             case 'contacts': return <ContactsTab showToast={showToast} onOpenConversationInInbox={handleOpenConversationInInbox} />;
             case 'automations': return <AutomationsTab />;
             case 'calendar': return <CalendarTab initialDate={preSelectedDate || undefined} onDateReset={() => setPreSelectedDate(null)} />;
@@ -157,7 +148,7 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
             case 'tasks': return <TasksTab />;
             case 'analytics': return <AnalyticsTab workspaceId={workspace.id} />;
             case 'branding': return <BrandingTab workspace={workspace} showToast={showToast} onUpdateWorkspace={onUpdateWorkspace} />;
-            case 'settings': return <SettingsTab showToast={showToast} workspaceId={workspace.id} initialView={settingsView} onViewChange={setSettingsView} />;
+            case 'settings': return <SettingsTab showToast={showToast} workspaceId={workspace.id} initialView={settingsView} onViewChange={setSettingsView} onOpenBilling={onOpenBilling} />;
             default: return null;
         }
     }

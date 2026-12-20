@@ -16,6 +16,7 @@ export interface SplitPanelLayoutProps {
   right?: PaneSection;
   className?: string;
   leftWidthClassName?: string;
+  leftVisibilityClassName?: string;
   rightWidthClassName?: string;
   leftWidthStyle?: React.CSSProperties;
   rightWidthStyle?: React.CSSProperties;
@@ -33,13 +34,13 @@ const PaneContainer: React.FC<{
   content: React.ReactNode;
   className?: string;
 }> = ({ header, content, className }) => (
-  <section className={cn('flex min-h-0 flex-1 flex-col overflow-hidden bg-surface', className)}>
+  <section className={cn('flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface', className)}>
     {header && (
       <div className={cn('sticky top-0 shrink-0 border-b border-border-default bg-surface px-4 py-3', Z_INDEX_SCALE.sticky)}>
         {header}
       </div>
     )}
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{content}</div>
+    <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">{content}</div>
   </section>
 );
 
@@ -49,6 +50,7 @@ const SplitPanelLayout: React.FC<SplitPanelLayoutProps> = ({
   right,
   className,
   leftWidthClassName = SPLIT_PANEL_WIDTHS.left,
+  leftVisibilityClassName = 'xl:flex',
   rightWidthClassName = SPLIT_PANEL_WIDTHS.right,
   leftWidthStyle,
   rightWidthStyle,
@@ -87,15 +89,15 @@ const SplitPanelLayout: React.FC<SplitPanelLayoutProps> = ({
   );
 
   return (
-    <div className={cn('relative flex h-full min-h-0 overflow-hidden rounded-xl border border-border-default', className)}>
-      {isDesktopLayout && <div className="hidden h-full min-h-0 flex-1 overflow-hidden lg:flex">
+    <div className={cn('relative flex h-full min-h-0 min-w-0 overflow-hidden rounded-xl border border-border-default', className)}>
+      {isDesktopLayout && <div className="hidden h-full min-h-0 min-w-0 flex-1 overflow-hidden lg:flex">
         {showLeftPane && (
-          <div className={cn('hidden min-h-0 shrink-0 border-r border-border-default xl:flex', leftWidthClassName)} style={leftWidthStyle}>
+          <div className={cn('hidden min-h-0 shrink-0 border-r border-border-default', leftVisibilityClassName, leftWidthClassName)} style={leftWidthStyle}>
             <PaneContainer header={left.header} content={left.content} className={left.className} />
           </div>
         )}
 
-        <div className={cn('min-h-0 min-w-0 flex-1', showRightPane && right ? 'border-r border-border-default xl:border-r' : '')}>
+        <div className={cn('flex h-full min-h-0 min-w-0 flex-1', showRightPane && right ? 'border-r border-border-default xl:border-r' : '')}>
           <PaneContainer header={center.header} content={center.content} className={center.className} />
         </div>
 
@@ -120,7 +122,7 @@ const SplitPanelLayout: React.FC<SplitPanelLayoutProps> = ({
         </aside>
       )}
 
-      {!isDesktopLayout && <div className="flex h-full min-h-0 flex-1 flex-col lg:hidden">
+      {!isDesktopLayout && <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col lg:hidden">
         {showMobilePaneSwitcher && (
           <div className={cn('sticky top-0 shrink-0 border-b border-border-default bg-surface p-2', Z_INDEX_SCALE.pageHeader)}>
             <div className="grid grid-cols-3 gap-2">
@@ -159,7 +161,7 @@ const SplitPanelLayout: React.FC<SplitPanelLayoutProps> = ({
           </div>
         )}
 
-        <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
           {currentMobilePane === 'left' && <PaneContainer header={left.header} content={left.content} className={left.className} />}
           {currentMobilePane === 'center' && <PaneContainer header={center.header} content={center.content} className={center.className} />}
           {currentMobilePane === 'right' && right && (

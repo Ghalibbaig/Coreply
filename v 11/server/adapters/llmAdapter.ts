@@ -137,8 +137,69 @@ function isQuotaError(err: any): boolean {
 }
 
 /**
- * Retry wrapper — calls UniversalLLMAdapter.chat() up to 3 attempts
- * with exponential backoff (1 s → 2 s) on transient errors.
+ * True when the provider reports that the requested model is overloaded
+ * (HTTP 503 / "high demand") or does not answer within the request timeout,
+ * as opposed to a quota or configuration error.
+ */
+export function isOverloadError(err: any): boolean {
+  const message = String(err?.message || '').toLowerCase();
+  return (
+    err?.status === 503 ||
+    /\b503\b/.test(message) ||
+    message.includes('service unavailable') ||
+    message.includes('high demand') ||
+    message.includes('overloaded') ||
+    message.includes('aborted') ||
+    message.includes('timed out')
+  );
+}
+
+function geminiRequestTimeoutMs(): number {
+  const parsed = Number.parseInt(process.env.GEMINI_REQUEST_TIMEOUT_MS || '', 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 20000;
+}
+
+// A Gemini model that was just overloaded is skipped for a while so that
+// customers are not kept waiting on it for every message.
+const OVERLOAD_COOLDOWN_MS = 10 * 60 * 1000;
+const overloadedUntil = new Map<string, number>();
+
+async function tryGeminiFallbacks(
+  config: LLMConfig,
+  messages: LLMMessage[],
+  systemPrompt?: string,
+  tools?: LLMTool[]
+): Promise<LLMResponse | null> {
+  for (const modelName of getGeminiFallbackModels(config.modelName)) {
+    try {
+      const result = await UniversalLLMAdapter.chatWithConfig({ ...config, modelName }, messages, systemPrompt, tools);
+      console.warn(`[LLM Fallback] "${config.modelName}" is overloaded; answered with "${modelName}"`);
+      return result;
+    } catch (fallbackErr: any) {
+      console.warn(`[LLM Fallback] "${modelName}" failed: ${String(fallbackErr?.message || fallbackErr).slice(0, 160)}`);
+    }
+  }
+  return null;
+}
+
+const DEFAULT_GEMINI_FALLBACK_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite';
+
+/**
+ * Gemini models to try, in order, when the configured model is overloaded.
+ * Override with GEMINI_FALLBACK_MODELS (comma-separated; empty disables fallback).
+ */
+export function getGeminiFallbackModels(currentModel: string): string[] {
+  const raw = process.env.GEMINI_FALLBACK_MODELS ?? DEFAULT_GEMINI_FALLBACK_MODELS;
+  return Array.from(new Set(
+    raw.split(',').map((model) => model.trim()).filter((model) => model && model !== currentModel)
+  ));
+}
+
+/**
+ * Retry wrapper — calls the workspace's active LLM up to 3 attempts
+ * with exponential backoff (1 s → 2 s) on transient errors. When a Gemini
+ * model is overloaded, it switches to the Gemini fallback models instead of
+ * retrying the same one.
  *
  * If fallbackChain is provided (ordered list of model IDs), quota/429 errors
  * cause automatic switching to the next model instead of retrying the same one.
@@ -190,15 +251,31 @@ export async function chatWithRetry(
   }
 
   // ── Default mode: retry same provider up to 3×  ──────────────────────────
+  const config = await LLMKeyManager.getActiveProvider(workspaceId);
+  if (!config) {
+    throw new Error('No LLM configured for this workspace. Please add your API key in Settings.');
+  }
+
+  if (config.provider === 'google' && (overloadedUntil.get(config.modelName) ?? 0) > Date.now()) {
+    const fallbackResult = await tryGeminiFallbacks(config, messages, systemPrompt, tools);
+    if (fallbackResult) return fallbackResult;
+  }
+
   const maxAttempts = 3;
   let lastErr: Error = new Error('LLM unavailable');
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      return await UniversalLLMAdapter.chat(workspaceId, messages, systemPrompt, tools);
+      return await UniversalLLMAdapter.chatWithConfig(config, messages, systemPrompt, tools);
     } catch (err: any) {
       lastErr = err;
       // Don't retry on clear config errors
       if (err.message?.includes('No LLM configured') || err.message?.includes('Invalid') || err.message?.includes('Unauthorized')) {
+        throw err;
+      }
+      if (config.provider === 'google' && isOverloadError(err)) {
+        overloadedUntil.set(config.modelName, Date.now() + OVERLOAD_COOLDOWN_MS);
+        const fallbackResult = await tryGeminiFallbacks(config, messages, systemPrompt, tools);
+        if (fallbackResult) return fallbackResult;
         throw err;
       }
       if (attempt < maxAttempts) {
@@ -390,7 +467,7 @@ export class UniversalLLMAdapter {
           })),
         }],
       } : {}),
-    });
+    }, { timeout: geminiRequestTimeoutMs() });
     
     // Build Gemini-compatible history.
     // Rules enforced by the SDK:

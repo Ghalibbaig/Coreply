@@ -2,10 +2,13 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
     Activity,
+    Ban,
     BarChart3,
+    CheckCircle2,
     ClipboardList,
     CreditCard,
     Image,
+    Mail,
     LayoutGrid,
     LifeBuoy,
     LogOut,
@@ -16,12 +19,10 @@ import {
 } from 'lucide-react';
 import { User, UserRole, BillingPlan, AgentTemplate, Announcement, AuditLog, SupportTicket, TemplateIcon } from '../../types';
 import { UsersIcon } from '../icons/UsersIcon';
-import { CreditCardIcon } from '../icons/CreditCardIcon';
 import { BotIcon } from '../icons/BotIcon';
 import { SearchIcon } from '../icons/SearchIcon';
 import { BarChartIcon } from '../icons/BarChartIcon';
 import { SettingsIcon } from '../icons/SettingsIcon';
-import { DollarSignIcon } from '../icons/DollarSignIcon';
 import { EditIcon } from '../icons/EditIcon';
 import { TrashIcon } from '../icons/TrashIcon';
 import { LockIcon } from '../icons/LockIcon';
@@ -38,14 +39,43 @@ import { MessageSquareIcon } from '../icons/MessageSquareIcon';
 import { FileIcon } from '../icons/FileIcon';
 import { MobileNavigation, SidebarNavItem, type MobileNavigationItem } from '../layouts';
 import { supabase } from '../../lib/supabase';
+import { resolveAuthRedirectUrl } from '../../lib/auth';
 
-type AdminView = 'dashboard' | 'users' | 'plans' | 'settings' | 'templates' | 'announcements' | 'logs' | 'support' | 'gallery' | 'usage';
+type AdminView = 'dashboard' | 'users' | 'plans' | 'settings' | 'templates' | 'announcements' | 'logs' | 'support' | 'gallery' | 'usage' | 'api-keys';
 
 interface AdminDashboardProps {
     user: User;
     onLogout: () => void;
     onLoginAs: (user: User) => void;
     showToast: (message: string) => void;
+}
+
+interface AdminUser extends User {
+    lastSignInAt: string | null;
+    bannedUntil: string | null;
+}
+
+async function adminApiFetch(path: string, init?: RequestInit): Promise<Response> {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    if (!data.session) throw new Error('Your session expired. Please sign in again.');
+
+    const headers = new Headers(init?.headers);
+    headers.set('Authorization', `Bearer ${data.session.access_token}`);
+    const response = await fetch(path, { ...init, headers });
+    if (!response.ok) {
+        const payload = await response.json() as { error?: string };
+        throw new Error(payload.error || 'Admin request failed');
+    }
+    return response;
+}
+
+function formatLastSignIn(lastSignInAt: string | null): string {
+    if (!lastSignInAt) return 'Never signed in';
+    const days = Math.floor(Math.max(0, Date.now() - new Date(lastSignInAt).getTime()) / 86_400_000);
+    if (days === 0) return 'Today';
+    if (days === 1) return '1 day ago';
+    return `${days} days ago`;
 }
 
 // --- Reusable UI Components for Admin ---
@@ -351,9 +381,9 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
     // Stats State
     const [stats, setStats] = useState({
         totalUsers: 0,
-        activeAgents: 0,
-        totalRevenue: 0,
-        mrr: 0
+        totalAgents: 0,
+        inactiveUsers: 0,
+        blockedUsers: 0
     });
 
     // Gallery State
@@ -366,9 +396,10 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
     const adminAvatarRef = React.useRef<HTMLInputElement>(null);
     
     // Users State
-    const [users, setUsers] = useState<User[]>([]);
+    const [users, setUsers] = useState<AdminUser[]>([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [roleFilter, setRoleFilter] = useState<'all' | UserRole>('all');
+    const [processingUserId, setProcessingUserId] = useState<string | null>(null);
     const [editingUser, setEditingUser] = useState<User | null>(null);
     const [isEditUserModalOpen, setIsEditUserModalOpen] = useState(false);
     const [modalMode, setModalMode] = useState<'edit' | 'create'>('edit');
@@ -402,64 +433,67 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
         platformName: 'Coreply AI',
     });
 
+    // API Keys State
+    const [systemApiKeys, setSystemApiKeys] = useState<Array<{
+        provider: string;
+        modelName: string;
+        isActive: boolean;
+        createdAt: string;
+        updatedAt: string;
+    }>>([]);
+    const [apiKeyLoading, setApiKeyLoading] = useState(false);
+    const [apiKeySaving, setApiKeySaving] = useState(false);
+    const [addingApiKey, setAddingApiKey] = useState(false);
+    const [newApiKeyProvider, setNewApiKeyProvider] = useState<'openai' | 'google' | 'anthropic' | 'mistral' | 'groq' | 'openrouter'>('google');
+    const [newApiKeyModel, setNewApiKeyModel] = useState('');
+    const [newApiKeyValue, setNewApiKeyValue] = useState('');
+
     // --- Data Fetching ---
     const fetchData = async () => {
         setIsLoading(true);
         try {
             // Plans
-            const { data: plansData } = await supabase.from('billing_plans').select('*');
-            if (plansData) {
+            const { data: plansData, error: plansError } = await supabase.from('billing_plans').select('*');
+            if (plansError) {
+                console.error("Error fetching plans:", plansError);
+                showToast("Failed to fetch subscription plans.");
+            } else if (plansData) {
                 setPlans(plansData.map(p => ({
                     id: p.id,
                     name: p.name,
-                    price: p.price,
+                    price: String(p.price ?? ''),
                     features: p.features || [],
                     isCurrent: false,
                     cta: p.cta
                 })));
             }
 
-            // Users
-            const { data: usersData, error: usersError } = await supabase.from('profiles').select('*');
-            if (usersError) {
-                console.error("Error fetching users:", JSON.stringify(usersError));
-                showToast("Failed to fetch users.");
-            }
-            
-            if (usersData) {
-                const mappedUsers = usersData.map(u => ({
-                    id: u.id,
-                    name: u.full_name || 'Unknown',
-                    email: u.email || 'No Email',
-                    avatar: u.avatar_url,
-                    role: u.role as UserRole,
-                    planId: u.plan_id,
-                    joinDate: u.created_at || u.updated_at || new Date().toISOString()
-                }));
+            // Auth Admin API provides last sign-in and ban state unavailable in profiles.
+            const usersResponse = await adminApiFetch('/api/admin/users');
+            const { users: mappedUsers } = await usersResponse.json() as { users: AdminUser[] };
                 
-                // Client-side sort: Newest first
-                mappedUsers.sort((a, b) => new Date(b.joinDate).getTime() - new Date(a.joinDate).getTime());
-                setUsers(mappedUsers);
+            mappedUsers.sort((a, b) => new Date(b.joinDate).getTime() - new Date(a.joinDate).getTime());
+            setUsers(mappedUsers);
 
-                // Calculate Real Stats
-                const { count: agentCount } = await supabase.from('agents').select('*', { count: 'exact', head: true });
-                
-                let revenue = 0;
-                mappedUsers.forEach(u => {
-                    const plan = plansData?.find(p => p.id === u.planId);
-                    if (plan) {
-                        const price = parseFloat(plan.price.replace(/[^0-9.]/g, '')) || 0;
-                        revenue += price;
-                    }
-                });
-
-                setStats({
-                    totalUsers: mappedUsers.length,
-                    activeAgents: agentCount || 0,
-                    totalRevenue: revenue * 12, // Estimate annual for "Total Revenue" label
-                    mrr: revenue
-                });
+            const { count: agentCount, error: agentCountError } = await supabase
+                .from('agents')
+                .select('*', { count: 'exact', head: true });
+            if (agentCountError) {
+                console.error('Error fetching agent count:', agentCountError);
+                showToast('Failed to fetch active agent count.');
             }
+
+            const inactiveCutoff = Date.now() - 30 * 86_400_000;
+            setStats({
+                totalUsers: mappedUsers.length,
+                totalAgents: agentCount || 0,
+                inactiveUsers: mappedUsers.filter(account =>
+                    !account.lastSignInAt || new Date(account.lastSignInAt).getTime() < inactiveCutoff
+                ).length,
+                blockedUsers: mappedUsers.filter(account =>
+                    account.bannedUntil && new Date(account.bannedUntil).getTime() > Date.now()
+                ).length
+            });
 
             // Templates
             const { data: templatesData } = await supabase.from('agent_templates').select('*');
@@ -534,6 +568,81 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
         fetchData();
     }, []);
 
+    const loadSystemApiKeys = async () => {
+        setApiKeyLoading(true);
+        try {
+            const response = await adminApiFetch('/api/admin/system/llm-keys');
+            const payload = await response.json() as { keys?: typeof systemApiKeys };
+            setSystemApiKeys(payload.keys || []);
+        } catch (error) {
+            showToast(error instanceof Error ? error.message : 'Failed to load system API keys.');
+        } finally {
+            setApiKeyLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        if (activeView === 'api-keys') void loadSystemApiKeys();
+    }, [activeView]);
+
+    const handleDeleteSystemApiKey = async (provider: string) => {
+        if (!window.confirm(`Delete system API key for ${provider}?`)) return;
+        try {
+            await adminApiFetch(`/api/admin/system/llm-keys/${encodeURIComponent(provider)}`, { method: 'DELETE' });
+            showToast('System API key deleted.');
+            await loadSystemApiKeys();
+        } catch (error) {
+            showToast(error instanceof Error ? error.message : 'Failed to delete key.');
+        }
+    };
+
+    const handleAddSystemApiKey = async () => {
+        if (!newApiKeyModel.trim() || !newApiKeyValue.trim()) {
+            showToast('Model name and API key are required.');
+            return;
+        }
+        setApiKeySaving(true);
+        try {
+            await adminApiFetch('/api/admin/system/llm-keys', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    provider: newApiKeyProvider,
+                    modelName: newApiKeyModel.trim(),
+                    apiKey: newApiKeyValue.trim(),
+                }),
+            });
+            setAddingApiKey(false);
+            setNewApiKeyModel('');
+            setNewApiKeyValue('');
+            showToast('System API key saved.');
+            await loadSystemApiKeys();
+        } catch (error) {
+            showToast(error instanceof Error ? error.message : 'Failed to add key.');
+        } finally {
+            setApiKeySaving(false);
+        }
+    };
+
+    const userSignupChart = useMemo(() => {
+        const now = new Date();
+        const months = Array.from({ length: 12 }, (_, index) => {
+            const month = new Date(now.getFullYear(), now.getMonth() - 11 + index, 1);
+            return {
+                label: month.toLocaleString(undefined, { month: 'short' }),
+                year: month.getFullYear(),
+                month: month.getMonth(),
+                count: 0,
+            };
+        });
+        users.forEach(account => {
+            const created = new Date(account.joinDate);
+            const bucket = months.find(item => item.year === created.getFullYear() && item.month === created.getMonth());
+            if (bucket) bucket.count += 1;
+        });
+        return { labels: months.map(item => item.label), data: months.map(item => item.count) };
+    }, [users]);
+
     const filteredUsers = useMemo(() => {
         return users
             .filter(u => u.name.toLowerCase().includes(searchTerm.toLowerCase()) || u.email.toLowerCase().includes(searchTerm.toLowerCase()))
@@ -574,57 +683,125 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                     }).eq('id', editingUser.id);
 
                     if (error) throw error;
-                    setUsers(prev => prev.map(u => u.id === editingUser.id ? editingUser : u));
+                    setUsers(prev => prev.map(u => u.id === editingUser.id ? { ...u, ...editingUser } : u));
                     showToast(`User "${editingUser.name}" updated!`);
                 } else {
-                    // Create new user simulation (since real auth creation requires admin api)
-                    const newId = `user-${Date.now()}`;
-                    const newUser = { ...editingUser, id: newId };
-                    
-                    const { error } = await supabase.from('profiles').insert({
-                        id: newId,
-                        full_name: newUser.name,
-                        email: newUser.email,
-                        role: newUser.role,
-                        plan_id: newUser.planId,
-                        avatar_url: newUser.avatar,
-                        updated_at: new Date().toISOString()
+                    const response = await adminApiFetch('/api/admin/users/invite', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            name: editingUser.name,
+                            email: editingUser.email,
+                            role: editingUser.role,
+                            planId: editingUser.planId,
+                        }),
                     });
-                    
-                    if (error) throw error;
-                    setUsers(prev => [newUser, ...prev]);
-                    showToast(`User "${newUser.name}" added (Profile only).`);
+                    const result = await response.json() as { user: AdminUser };
+                    setUsers(prev => [result.user, ...prev]);
+                    setStats(prev => ({
+                        ...prev,
+                        totalUsers: prev.totalUsers + 1,
+                        inactiveUsers: prev.inactiveUsers + 1,
+                    }));
+                    showToast(`Invitation sent to ${result.user.email}.`);
                 }
 
                 setIsEditUserModalOpen(false);
-            } catch (err: any) {
-                console.error(err);
-                showToast(`Failed: ${err.message}`);
+            } catch (error) {
+                console.error('Failed to save user:', error);
+                showToast(`Failed: ${error instanceof Error ? error.message : 'Unexpected error'}`);
             }
         }
     };
     
-    const handleSuspendUser = async (userToDelete: User) => {
-        if (userToDelete.id === user.id) {
-            showToast("You cannot delete your own admin account.");
+    const handleResetPassword = async (target: AdminUser) => {
+        if (!target.email || target.email === 'No Email') {
+            showToast('This account does not have an email address.');
             return;
         }
-        if(window.confirm(`Are you sure you want to delete/suspend ${userToDelete.name}?`)) {
-             const { error } = await supabase.from('profiles').delete().eq('id', userToDelete.id);
-             if(!error) {
-                 setUsers(prev => prev.filter(u => u.id !== userToDelete.id));
-                 showToast("User deleted.");
-             } else {
-                 showToast("Failed to delete user.");
-             }
+        if (!window.confirm(`Send a password reset link to ${target.email}?`)) return;
+
+        setProcessingUserId(target.id);
+        try {
+            const { error } = await supabase.auth.resetPasswordForEmail(target.email, {
+                redirectTo: resolveAuthRedirectUrl(),
+            });
+            if (error) throw error;
+            showToast(`Password reset link sent to ${target.email}.`);
+        } catch (error) {
+            console.error('Failed to send password reset email:', error);
+            showToast(error instanceof Error ? error.message : 'Failed to send password reset email.');
+        } finally {
+            setProcessingUserId(null);
+        }
+    };
+
+    const handleBlockUser = async (target: AdminUser) => {
+        const currentlyBlocked = Boolean(target.bannedUntil && new Date(target.bannedUntil).getTime() > Date.now());
+        const blocked = !currentlyBlocked;
+        const action = blocked ? 'block' : 'unblock';
+        if (!window.confirm(`Are you sure you want to ${action} ${target.name}?`)) return;
+
+        setProcessingUserId(target.id);
+        try {
+            const response = await adminApiFetch(`/api/admin/users/${encodeURIComponent(target.id)}/block`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ blocked }),
+            });
+            const result = await response.json() as { blocked: boolean; bannedUntil: string | null };
+            setUsers(previous => previous.map(account => account.id === target.id
+                ? { ...account, bannedUntil: result.bannedUntil }
+                : account));
+            setStats(previous => ({
+                ...previous,
+                blockedUsers: Math.max(0, previous.blockedUsers + (result.blocked ? 1 : -1)),
+            }));
+            showToast(result.blocked ? 'User blocked.' : 'User unblocked.');
+        } catch (error) {
+            console.error(`Failed to ${action} user:`, error);
+            showToast(error instanceof Error ? error.message : `Failed to ${action} user.`);
+        } finally {
+            setProcessingUserId(null);
+        }
+    };
+
+    const handleDeleteUser = async (target: AdminUser) => {
+        if (target.id === user.id || target.role === 'admin') {
+            showToast('Administrator accounts cannot be deleted here.');
+            return;
+        }
+        if (!window.confirm(`Permanently delete ${target.name} (${target.email})? This removes their account and may remove linked data.`)) return;
+
+        setProcessingUserId(target.id);
+        try {
+            await adminApiFetch(`/api/admin/users/${encodeURIComponent(target.id)}`, { method: 'DELETE' });
+            setUsers(previous => previous.filter(account => account.id !== target.id));
+            setStats(previous => ({
+                ...previous,
+                totalUsers: Math.max(0, previous.totalUsers - 1),
+                inactiveUsers: target.lastSignInAt &&
+                    new Date(target.lastSignInAt).getTime() >= Date.now() - 30 * 86_400_000
+                    ? previous.inactiveUsers
+                    : Math.max(0, previous.inactiveUsers - 1),
+                blockedUsers: target.bannedUntil && new Date(target.bannedUntil).getTime() > Date.now()
+                    ? Math.max(0, previous.blockedUsers - 1)
+                    : previous.blockedUsers,
+            }));
+            showToast('User account permanently deleted.');
+        } catch (error) {
+            console.error('Failed to delete user account:', error);
+            showToast(error instanceof Error ? error.message : 'Failed to delete user account.');
+        } finally {
+            setProcessingUserId(null);
         }
     };
     
     const handleExportUsers = () => {
-        const headers = ['ID', 'Name', 'Email', 'Role', 'Plan', 'Join Date'];
+        const headers = ['ID', 'Name', 'Email', 'Role', 'Plan', 'Join Date', 'Last Sign In', 'Blocked'];
         const csvContent = [
             headers.join(','),
-            ...users.map(u => [u.id, `"${u.name}"`, u.email, u.role, u.planId, u.joinDate].join(','))
+            ...users.map(u => [u.id, `"${u.name}"`, u.email, u.role, u.planId, u.joinDate, u.lastSignInAt || 'Never', Boolean(u.bannedUntil)].join(','))
         ].join('\n');
         
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -752,12 +929,12 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
             case 'users':
                 return (
                     <div className="space-y-6 animate-in fade-in duration-300">
-                        {users.length === 1 && (
+                        {users.length === 0 && (
                             <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 p-4 rounded-xl flex items-center gap-3">
                                 <AlertTriangleIcon className="w-5 h-5 text-yellow-600 dark:text-yellow-400" />
                                 <div>
-                                    <h4 className="font-bold text-yellow-800 dark:text-yellow-200 text-sm">Missing Users?</h4>
-                                    <p className="text-xs text-yellow-700 dark:text-yellow-300">You are likely blocked by Row Level Security (RLS) policies. Run the <code>fix_missing_users_rls.sql</code> script in your Supabase SQL Editor.</p>
+                                    <h4 className="font-bold text-yellow-800 dark:text-yellow-200 text-sm">No users found</h4>
+                                    <p className="text-xs text-yellow-700 dark:text-yellow-300">Refresh the list or verify that administrator profile access is configured.</p>
                                 </div>
                             </div>
                         )}
@@ -781,11 +958,14 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                 ))}
                             </div>
                             <div className="flex gap-2">
+                                <button onClick={() => void fetchData()} disabled={isLoading} className="bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors disabled:opacity-50">
+                                    Refresh
+                                </button>
                                 <button onClick={handleExportUsers} className="bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center gap-2">
                                     <DownloadIcon className="w-4 h-4" /> Export
                                 </button>
                                 <button onClick={handleAddUserClick} className="bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-primary-700 transition-colors flex items-center gap-2">
-                                    <PlusIcon className="w-4 h-4" /> Add User
+                                    <PlusIcon className="w-4 h-4" /> Invite User
                                 </button>
                             </div>
                         </div>
@@ -798,12 +978,16 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                             <th scope="col" className="px-6 py-3">User</th>
                                             <th scope="col" className="px-6 py-3">Role</th>
                                             <th scope="col" className="px-6 py-3">Plan</th>
+                                            <th scope="col" className="px-6 py-3">Last Sign In</th>
+                                            <th scope="col" className="px-6 py-3">Account Status</th>
                                             <th scope="col" className="px-6 py-3">Join Date</th>
                                             <th scope="col" className="px-6 py-3 text-right">Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                                        {filteredUsers.map(u => (
+                                        {filteredUsers.length === 0 ? (
+                                            <tr><td colSpan={7} className="px-6 py-10 text-center text-gray-500 dark:text-gray-400">No users match this search or role filter.</td></tr>
+                                        ) : filteredUsers.map(u => (
                                             <tr key={u.id} className="bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors group">
                                                 <td className="px-6 py-4 font-medium text-gray-900 dark:text-white whitespace-nowrap">
                                                     <div className="flex items-center gap-3">
@@ -815,17 +999,52 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                                     </div>
                                                 </td>
                                                 <td className="px-6 py-4"><Badge color={getRoleColor(u.role)} text={u.role} /></td>
-                                                <td className="px-6 py-4"><Badge color={getPlanColor(u.planId)} text={u.planId || 'None'} /></td>
+                                                <td className="px-6 py-4"><Badge color={getPlanColor(u.planId)} text={plans.find(plan => plan.id === u.planId)?.name || u.planId || 'No plan'} /></td>
+                                                <td className="px-6 py-4 whitespace-nowrap">
+                                                    <div>{formatLastSignIn(u.lastSignInAt)}</div>
+                                                    {u.lastSignInAt && <div className="text-xs text-gray-400">{new Date(u.lastSignInAt).toLocaleString()}</div>}
+                                                </td>
+                                                <td className="px-6 py-4">
+                                                    <Badge
+                                                        color={u.bannedUntil && new Date(u.bannedUntil).getTime() > Date.now()
+                                                            ? 'bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300'
+                                                            : 'bg-green-100 text-green-700 dark:bg-green-900/50 dark:text-green-300'}
+                                                        text={u.bannedUntil && new Date(u.bannedUntil).getTime() > Date.now() ? 'Blocked' : 'Active'}
+                                                    />
+                                                </td>
                                                 <td className="px-6 py-4">{new Date(u.joinDate).toLocaleDateString()}</td>
                                                 <td className="px-6 py-4 text-right">
-                                                    <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                                                         <button onClick={() => onLoginAs(u)} className="p-2 text-gray-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/30 rounded-lg transition-colors" title="Login as User">
                                                             <LockIcon className="w-4 h-4" />
                                                         </button>
                                                         <button onClick={() => handleEditUser(u)} className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors" title="Edit User">
                                                             <EditIcon className="w-4 h-4" />
                                                         </button>
-                                                        <button onClick={() => handleSuspendUser(u)} className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors" title="Suspend User">
+                                                        <button
+                                                            onClick={() => void handleResetPassword(u)}
+                                                            disabled={processingUserId === u.id}
+                                                            className="p-2 text-gray-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/30 rounded-lg transition-colors disabled:opacity-50"
+                                                            title="Send password reset link"
+                                                        >
+                                                            <Mail className="w-4 h-4" />
+                                                        </button>
+                                                        <button
+                                                            onClick={() => void handleBlockUser(u)}
+                                                            disabled={processingUserId === u.id || u.role === 'admin'}
+                                                            className="p-2 text-gray-400 hover:text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/30 rounded-lg transition-colors disabled:opacity-50"
+                                                            title={u.bannedUntil && new Date(u.bannedUntil).getTime() > Date.now() ? 'Unblock User' : 'Block User'}
+                                                        >
+                                                            {u.bannedUntil && new Date(u.bannedUntil).getTime() > Date.now()
+                                                                ? <CheckCircle2 className="w-4 h-4" />
+                                                                : <Ban className="w-4 h-4" />}
+                                                        </button>
+                                                        <button
+                                                            onClick={() => void handleDeleteUser(u)}
+                                                            disabled={processingUserId === u.id || u.role === 'admin'}
+                                                            className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors disabled:opacity-50"
+                                                            title="Permanently delete user"
+                                                        >
                                                             <TrashIcon className="w-4 h-4" />
                                                         </button>
                                                     </div>
@@ -837,8 +1056,8 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                             </div>
                         </div>
                         
-                        {/* Edit/Create User Modal */}
-                         <Modal isOpen={isEditUserModalOpen} onClose={() => setIsEditUserModalOpen(false)} title={modalMode === 'create' ? 'Create User' : 'Edit User'}>
+                        {/* User editor and invitation form */}
+                         <Modal isOpen={isEditUserModalOpen} onClose={() => setIsEditUserModalOpen(false)} title={modalMode === 'create' ? 'Invite User' : 'Edit User'}>
                             <form onSubmit={handleSaveUser} className="space-y-4">
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Name</label>
@@ -867,23 +1086,21 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                                             <option value="user">User</option>
                                             <option value="agency">Agency</option>
                                             <option value="influencer">Influencer</option>
-                                            <option value="admin">Admin</option>
+                                            {modalMode === 'edit' && <option value="admin">Admin</option>}
                                         </select>
                                         {editingUser?.id === user.id && <p className="text-[10px] text-red-500 mt-1">You cannot change your own role.</p>}
                                     </div>
                                      <div>
                                         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Plan</label>
                                         <select value={editingUser?.planId || ''} onChange={e => setEditingUser(prev => prev ? {...prev, planId: e.target.value || null} : null)} className="w-full p-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-sm">
-                                            <option value="">None</option>
-                                            <option value="starter">Starter</option>
-                                            <option value="pro">Pro</option>
-                                            <option value="agency">Agency</option>
+                                            <option value="">No plan</option>
+                                            {plans.map(plan => <option key={plan.id} value={plan.id}>{plan.name} ({plan.price})</option>)}
                                         </select>
                                     </div>
                                 </div>
                                 <div className="pt-4 flex justify-end gap-2">
                                     <button type="button" onClick={() => setIsEditUserModalOpen(false)} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">Cancel</button>
-                                    <button type="submit" className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700">{modalMode === 'create' ? 'Create User' : 'Save Changes'}</button>
+                                    <button type="submit" className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700">{modalMode === 'create' ? 'Send Invitation' : 'Save Changes'}</button>
                                 </div>
                             </form>
                         </Modal>
@@ -1324,6 +1541,135 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                 );
             case 'usage':
                 return <WorkspaceUsageView showToast={showToast} />;
+            case 'api-keys':
+                return (
+                    <div className="space-y-6 animate-in fade-in duration-300">
+                        <div className="flex justify-between items-center">
+                            <div>
+                                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">System API Keys</h2>
+                                <p className="text-gray-500 dark:text-gray-400 text-sm">Configure default LLM API keys that all workspaces can use when they haven't set their own.</p>
+                            </div>
+                            <button
+                                onClick={() => { setAddingApiKey(true); }}
+                                className="bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-primary-700 transition-colors flex items-center gap-2"
+                            >
+                                <PlusIcon className="w-4 h-4" /> Add System Key
+                            </button>
+                        </div>
+
+                        {apiKeyLoading && (
+                            <div className="flex justify-center py-8">
+                                <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary-600"></div>
+                            </div>
+                        )}
+
+                        {!apiKeyLoading && systemApiKeys.length === 0 && (
+                            <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-8 text-center border border-gray-200 dark:border-gray-700">
+                                <div className="text-gray-400 text-lg mb-2">No system API keys configured</div>
+                                <p className="text-sm text-gray-500 dark:text-gray-400">Add a system API key so all workspaces can use AI features without configuring their own key.</p>
+                            </div>
+                        )}
+
+                        {!apiKeyLoading && systemApiKeys.length > 0 && (
+                            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+                                <table className="w-full text-sm text-left">
+                                    <thead className="text-xs text-gray-500 uppercase bg-gray-50 dark:bg-gray-700/50">
+                                        <tr>
+                                            <th className="px-6 py-3">Provider</th>
+                                            <th className="px-6 py-3">Model</th>
+                                            <th className="px-6 py-3">Status</th>
+                                            <th className="px-6 py-3">Created</th>
+                                            <th className="px-6 py-3 text-right">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                                        {systemApiKeys.map(key => (
+                                            <tr key={`${key.provider}-${key.modelName}`} className="bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
+                                                <td className="px-6 py-4 font-medium text-gray-900 dark:text-white capitalize">{key.provider}</td>
+                                                <td className="px-6 py-4 text-gray-600 dark:text-gray-300">{key.modelName}</td>
+                                                <td className="px-6 py-4">
+                                                    <Badge
+                                                        color={key.isActive ? 'bg-green-100 text-green-700 dark:bg-green-900/50 dark:text-green-300' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}
+                                                        text={key.isActive ? 'Active' : 'Inactive'}
+                                                    />
+                                                </td>
+                                                <td className="px-6 py-4 text-gray-600 dark:text-gray-300 text-xs">{new Date(key.createdAt).toLocaleDateString()}</td>
+                                                <td className="px-6 py-4 text-right">
+                                                    <button
+                                                        onClick={() => void handleDeleteSystemApiKey(key.provider)}
+                                                        className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
+                                                        title="Delete key"
+                                                    >
+                                                        <TrashIcon className="w-4 h-4" />
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+
+                        {addingApiKey && (
+                            <div className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 space-y-4">
+                                <h3 className="font-bold text-gray-900 dark:text-white">Add System API Key</h3>
+                                <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">This key will be used as the default for all workspaces that don't configure their own.</p>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Provider</label>
+                                        <select
+                                            value={newApiKeyProvider}
+                                            onChange={e => setNewApiKeyProvider(e.target.value as any)}
+                                            className="w-full p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-sm"
+                                        >
+                                            <option value="google">Google Gemini</option>
+                                            <option value="openai">OpenAI</option>
+                                            <option value="anthropic">Anthropic Claude</option>
+                                            <option value="mistral">Mistral</option>
+                                            <option value="groq">Groq</option>
+                                            <option value="openrouter">OpenRouter</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Model Name</label>
+                                        <input
+                                            type="text"
+                                            value={newApiKeyModel}
+                                            onChange={e => setNewApiKeyModel(e.target.value)}
+                                            placeholder="e.g., gemini-3.5-flash-lite"
+                                            className="w-full p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-sm"
+                                        />
+                                    </div>
+                                    <div className="md:col-span-2">
+                                        <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">API Key</label>
+                                        <input
+                                            type="password"
+                                            value={newApiKeyValue}
+                                            onChange={e => setNewApiKeyValue(e.target.value)}
+                                            placeholder="sk-... or AIza..."
+                                            className="w-full p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-sm font-mono"
+                                        />
+                                    </div>
+                                </div>
+                                <div className="pt-4 flex justify-end gap-2">
+                                    <button
+                                        onClick={() => setAddingApiKey(false)}
+                                        className="px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        onClick={() => void handleAddSystemApiKey()}
+                                        disabled={apiKeySaving}
+                                        className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50"
+                                    >
+                                        {apiKeySaving ? 'Checking key…' : 'Add Key'}
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                );
             case 'settings':
                 return (
                     <div className="space-y-6 animate-in fade-in duration-300">
@@ -1420,59 +1766,29 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
                 return (
                     <div className="space-y-8 animate-in fade-in duration-300">
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                            <StatCard 
-                                title="Total Revenue" 
-                                value={`$${stats.totalRevenue.toLocaleString()}`} 
-                                icon={DollarSignIcon} 
-                                trend="12%" 
-                                trendUp={true} 
-                                chartData={[10, 15, 13, 18, 20, 25, 22, 28, 30, 32]} 
-                            />
-                            <StatCard 
-                                title="Total Users" 
-                                value={stats.totalUsers.toString()} 
-                                icon={UsersIcon} 
-                                trend="5%" 
-                                trendUp={true} 
-                                chartData={[5, 8, 12, 15, 18, 22, 28, 35, 40, 45]} 
-                            />
-                            <StatCard 
-                                title="Active Agents" 
-                                value={stats.activeAgents.toString()} 
-                                icon={BotIcon} 
-                            />
-                            <StatCard 
-                                title="MRR" 
-                                value={`$${stats.mrr.toLocaleString()}`} 
-                                icon={CreditCardIcon} 
-                                trend="2%" 
-                                trendUp={true} 
-                                chartData={[20, 22, 21, 20, 19, 21, 20, 19, 18, 17]} 
-                            />
+                            <StatCard title="Total Users" value={stats.totalUsers.toString()} icon={UsersIcon} />
+                            <StatCard title="Total Agents" value={stats.totalAgents.toString()} icon={BotIcon} />
+                            <StatCard title="Inactive 30+ Days" value={stats.inactiveUsers.toString()} icon={Activity} />
+                            <StatCard title="Blocked Users" value={stats.blockedUsers.toString()} icon={Ban} />
                         </div>
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                             <div className="lg:col-span-2 bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700">
                                 <div className="flex justify-between items-center mb-6">
-                                    <h3 className="font-bold text-lg">User Growth & Revenue</h3>
-                                    <select className="text-xs bg-gray-100 dark:bg-gray-700 border-none rounded-md p-1">
-                                        <option>Last 30 Days</option>
-                                        <option>Last 3 Months</option>
-                                        <option>Last Year</option>
-                                    </select>
+                                    <h3 className="font-bold text-lg">User Signups (Last 12 Months)</h3>
                                 </div>
                                 <div className="h-64 w-full">
                                     <SimpleBarChart 
-                                        data={[120, 150, 180, 220, 260, 310, 350, 320, 380, 410, 450, 490]} 
-                                        labels={['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']}
+                                        data={userSignupChart.data}
+                                        labels={userSignupChart.labels}
                                     />
                                 </div>
                             </div>
                              <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 flex flex-col">
                                 <h3 className="font-bold mb-4 text-lg">Recent Activity</h3>
                                 <ul className="space-y-4 flex-1 overflow-y-auto pr-2">
-                                    {users.slice(0, 5).map((u, i) => (
+                                    {users.slice(0, 5).map(u => (
                                         <li key={u.id} className="flex items-center gap-3 p-2 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg transition-colors">
-                                            <div className={`w-2 h-2 rounded-full shrink-0 ${i % 2 === 0 ? 'bg-green-500' : 'bg-blue-500'}`} />
+                                            <div className="w-2 h-2 rounded-full shrink-0 bg-blue-500" />
                                             <img src={u.avatar} alt={u.name} className="w-8 h-8 rounded-full object-cover" />
                                             <div className="flex-1 min-w-0">
                                                 <p className="text-sm font-medium text-gray-800 dark:text-gray-200 truncate">
@@ -1501,6 +1817,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onLogin
         { id: 'announcements', label: 'Announcements', icon: Megaphone },
         { id: 'logs', label: 'Audit Logs', icon: ClipboardList },
         { id: 'support', label: 'Support Tickets', icon: LifeBuoy },
+        { id: 'api-keys', label: 'API Keys', icon: Settings2 },
         { id: 'settings', label: 'Settings', icon: Settings2 },
     ];
     const primaryAdminNavItems = adminNavItems.filter(({ id }) =>

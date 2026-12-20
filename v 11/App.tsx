@@ -64,7 +64,7 @@ const AppInner: React.FC = () => {
                     id: 'user-dev-demo',
                     name: 'Demo User',
                     email: 'demo@local',
-                    avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=dev-demo`,
+                    avatar: '',
                     role: 'user',
                     planId: 'pro',
                     joinDate: new Date().toISOString(),
@@ -308,7 +308,7 @@ const AppInner: React.FC = () => {
                 id: userId,
                 name: data?.full_name || email.split('@')[0],
                 email: email,
-                avatar: data?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${userId}`,
+                avatar: data?.avatar_url && !/dicebear|ui-avatars/i.test(data.avatar_url) ? data.avatar_url : '',
                 role: data?.role || 'user', 
                 planId: data?.plan_id || 'pro',
                 joinDate: data?.created_at || new Date().toISOString(),
@@ -401,10 +401,10 @@ const AppInner: React.FC = () => {
             if (currentUser.role === 'admin') {
                 return <AdminDashboard user={currentUser} onLogout={handleLogout} onLoginAs={handleLoginAs} showToast={showToast} />;
             }
-            return <Dashboard user={currentUser} onLogout={handleLogout} />;
+            return <Dashboard user={currentUser} onLogout={handleLogout} onOpenBilling={() => setAppState('billing')} />;
         }
         if (appState === 'billing' && currentUser) {
-            return <BillingScreen user={currentUser} onPlanSelected={(id) => { setCurrentUser({...currentUser, planId: id}); setAppState('dashboard'); }} />;
+            return <BillingScreen user={currentUser} onBack={() => setAppState('dashboard')} />;
         }
         if (appState === 'auth') {
             return <AuthScreen onLoginSuccess={(user) => { setCurrentUser(user); setAppState('dashboard'); }} onSwitchToLanding={() => setAppState('landing')} />;

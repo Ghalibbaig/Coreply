@@ -18,6 +18,8 @@ function getEncryptionKey(): string {
 
 export type LLMProvider = 'openai' | 'google' | 'anthropic' | 'mistral' | 'groq' | 'openrouter';
 
+const PROVIDER_PREFERENCE: LLMProvider[] = ['google', 'openai', 'anthropic', 'groq', 'mistral', 'openrouter'];
+
 export interface LLMConfig {
   provider: LLMProvider;
   modelName: string;
@@ -138,17 +140,21 @@ export class LLMKeyManager {
   
   /**
    * Get active LLM provider for workspace (auto-detect)
-   * Falls back to system-wide GEMINI_API_KEY if no workspace key is configured.
+   * Falls back to the platform key saved by an administrator, then to the
+   * GEMINI_API_KEY environment variable, when the workspace has no key.
    */
   static async getActiveProvider(workspaceId: string): Promise<LLMConfig | null> {
     // Try providers in order of preference
-    const providers: LLMProvider[] = ['google', 'openai', 'anthropic', 'groq', 'mistral', 'openrouter'];
-    
-    for (const provider of providers) {
+    for (const provider of PROVIDER_PREFERENCE) {
       const config = await this.getAPIKey(workspaceId, provider);
       if (config) {
         return config;
       }
+    }
+
+    const systemConfig = await this.getSystemProvider();
+    if (systemConfig) {
+      return systemConfig;
     }
 
     // Fallback: use system-wide Gemini API key from environment
@@ -164,6 +170,67 @@ export class LLMKeyManager {
     return null;
   }
   
+  /**
+   * Save a platform-wide LLM key (encrypted at rest). Used for workspaces
+   * that have not configured their own key.
+   */
+  static async saveSystemAPIKey(
+    provider: LLMProvider,
+    modelName: string,
+    apiKey: string
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      const { error } = await getSupabase()
+        .from('system_llm_configs')
+        .upsert([
+          {
+            provider,
+            model_name: modelName,
+            api_key_encrypted: this.encrypt(apiKey),
+            is_active: true,
+            updated_at: new Date().toISOString(),
+          },
+        ], { onConflict: 'provider' });
+
+      if (error) {
+        console.error('Failed to save system API key:', error);
+        return { success: false, error: error.message };
+      }
+      return { success: true };
+    } catch (error: any) {
+      console.error('System key encryption error:', error?.message || error);
+      return { success: false, error: error?.message || 'Could not encrypt the API key' };
+    }
+  }
+
+  /**
+   * Platform-wide LLM key, or null when none is stored or it cannot be decrypted.
+   */
+  static async getSystemProvider(): Promise<LLMConfig | null> {
+    try {
+      const { data, error } = await getSupabase()
+        .from('system_llm_configs')
+        .select('provider, model_name, api_key_encrypted')
+        .eq('is_active', true);
+
+      if (error || !data) return null;
+
+      for (const provider of PROVIDER_PREFERENCE) {
+        const row = data.find((entry) => entry.provider === provider && entry.api_key_encrypted);
+        if (!row) continue;
+        try {
+          return { provider, modelName: row.model_name, apiKey: this.decrypt(row.api_key_encrypted) };
+        } catch {
+          console.error(`System LLM key for "${provider}" could not be decrypted; skipping it.`);
+        }
+      }
+      return null;
+    } catch (error: any) {
+      console.error('System LLM key lookup failed:', error?.message || error);
+      return null;
+    }
+  }
+
   /**
    * List all configured LLM providers for workspace
    */
