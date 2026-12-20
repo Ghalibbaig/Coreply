@@ -2368,46 +2368,55 @@ const ChatbotPreview: React.FC<any> = ({ channel = 'web', viewMode = 'mobile', a
                                     </div>
                                 </div>
                             ) : connectionState === 'connecting' ? (
-                                <div className="flex-1 flex flex-col items-center justify-center px-6 text-center">
-                                    <div className={`${voiceCardClass} text-center`}>
-                                        <div className="relative mx-auto mb-6 h-36 w-36 rounded-full overflow-hidden border-4 border-white shadow-2xl">
-                                            <img src={config.avatarUrl} className="w-full h-full object-cover" alt="avatar" />
-                                            <div className={`absolute inset-0 flex items-center justify-center ${isJotformTheme ? 'bg-[#7b3416]/10' : 'bg-primary-600/10'}`}>
-                                                <div className={`w-10 h-10 border-4 border-t-transparent rounded-full animate-spin ${isJotformTheme ? 'border-[#7b3416]' : 'border-primary-600'}`}></div>
-                                            </div>
+                                <div className="flex-1 flex flex-col items-center justify-center px-5 py-4 text-center">
+                                    <div className={`${voiceCardClass} relative overflow-hidden text-center`}>
+                                        <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-primary-500/10 to-transparent pointer-events-none"></div>
+                                        <div className="relative mx-auto mb-5 h-28 w-28">
+                                            <div className="absolute inset-0 rounded-full border border-primary-300/60 animate-ping"></div>
+                                            <div className="absolute inset-2 rounded-full border-2 border-primary-400/30 animate-pulse"></div>
+                                            <div className="absolute inset-4 overflow-hidden rounded-full border-4 border-white shadow-xl"><img src={config.avatarUrl} className="h-full w-full object-cover" alt="avatar" /></div>
                                         </div>
-                                        <div className="mb-3"><span className={`text-2xl font-mono font-black tracking-widest ${isJotformTheme ? 'text-[#7b3416]' : 'text-primary-600'}`}>{formatDuration(callDuration)}</span></div>
-                                        <h3 className={`text-3xl font-black mb-2 ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-900 dark:text-white uppercase'}`}>Starting call</h3>
-                                        <p className={`mx-auto max-w-xs text-xs font-bold leading-relaxed ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-400 uppercase tracking-wide'}`}>
-                                        Preparing your voice session. The microphone will start streaming as soon as the AI is ready.
+                                        <div className={`mb-2 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.18em] ${isJotformTheme ? 'bg-[#f6ece5] text-[#7b3416]' : 'bg-primary-50 text-primary-600 dark:bg-primary-500/10'}`}>
+                                            <span className="h-1.5 w-1.5 rounded-full bg-current animate-pulse"></span>
+                                            Connecting
+                                        </div>
+                                        <h3 className={`text-2xl font-black ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-900 dark:text-white'}`}>Starting your call</h3>
+                                        <p className={`mx-auto mt-2 max-w-[240px] text-xs leading-relaxed ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-400'}`}>
+                                            Preparing the microphone and connecting to {config.assistantName}.
                                         </p>
-                                        <button onClick={stopChat} className="mt-8 min-w-[64px] min-h-[64px] w-16 h-16 bg-red-500 text-white rounded-full flex items-center justify-center shadow-2xl border-4 border-white/20 active:scale-95"><PhoneOffIcon className="w-6 h-6" /></button>
+                                        <button aria-label="Cancel call" onClick={stopChat} className="mx-auto mt-6 min-w-[56px] min-h-[56px] w-14 h-14 bg-red-500 text-white rounded-full flex items-center justify-center shadow-lg shadow-red-500/20 border-4 border-white/30 active:scale-95"><PhoneOffIcon className="w-5 h-5" /></button>
                                     </div>
                                 </div>
                             ) : connectionState === 'ended' ? (
-                                <div className="flex-1 flex flex-col items-center justify-center px-6 text-center">
+                                <div className="flex-1 flex flex-col items-center justify-center px-5 py-4 text-center">
                                     <div className={`${voiceCardClass} text-center`}>
-                                        <div className="mx-auto mb-6 h-32 w-32 overflow-hidden rounded-full border-4 border-white shadow-2xl">
-                                            <img src={config.avatarUrl} className="h-full w-full object-cover" alt="avatar" />
+                                        <div className="mx-auto mb-4 h-24 w-24 overflow-hidden rounded-full border-4 border-white shadow-lg"><img src={config.avatarUrl} className="h-full w-full object-cover" alt="avatar" /></div>
+                                        <h3 className={`text-2xl font-black ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-900 dark:text-white'}`}>{config.assistantName}</h3>
+                                        <p className={`mt-1 text-xs font-bold uppercase tracking-[0.16em] ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-400'}`}>{universalVoiceRole}</p>
+                                        <div className={`mt-5 rounded-2xl px-4 py-3 ${isJotformTheme ? 'bg-[#f6ece5]' : 'bg-gray-50 dark:bg-white/5'}`}>
+                                            <div className="flex items-center justify-center gap-2 text-sm font-bold text-gray-600 dark:text-gray-300"><PhoneOffIcon className="w-4 h-4" /> Call ended</div>
+                                            <div className={`mt-1 font-mono text-xl font-black ${isJotformTheme ? 'text-[#7b3416]' : 'text-primary-600'}`}>{formatDuration(callDuration)}</div>
                                         </div>
-                                        <h3 className={`text-3xl font-black ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-900 dark:text-white uppercase'}`}>{config.assistantName}</h3>
-                                        <p className={`mt-2 text-sm font-medium ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-400 uppercase tracking-wide'}`}>{universalVoiceRole}</p>
-                                        <div className={`mt-8 flex items-center justify-center gap-3 text-lg font-semibold ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-700 dark:text-gray-100'}`}><PhoneOffIcon className="w-5 h-5" /> Call ended <span className={`font-mono text-xl font-black ${isJotformTheme ? 'text-[#7b3416]' : 'text-primary-600'}`}>{formatDuration(callDuration)}</span></div>
-                                        {endedForInactivity && <p className="mt-3 text-sm text-gray-500" role="status">The call ended because no reply was received.</p>}
-                                        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
-                                            <button onClick={restartVoiceChat} className={`rounded-full border px-6 py-3 text-sm font-black shadow-sm transition-all ${isJotformTheme ? 'border-[#dfc6b8] text-[#7b3416] hover:bg-[#f6ece5]' : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5'}`}>Call Again</button>
-                                            <button onClick={() => { resetConnection(); setActiveTab('chat'); }} className={`rounded-full border px-6 py-3 text-sm font-black shadow-sm transition-all ${isJotformTheme ? 'border-[#dfc6b8] text-[#7b3416] hover:bg-[#f6ece5]' : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5'}`}>Back to Chat</button>
+                                        {endedForInactivity && <p className="mt-3 text-xs text-gray-500" role="status">Ended because no reply was received.</p>}
+                                        <div className="mt-5 grid grid-cols-2 gap-2">
+                                            <button onClick={restartVoiceChat} className={`min-h-[48px] rounded-xl border px-3 text-xs font-black shadow-sm transition-all ${isJotformTheme ? 'border-[#dfc6b8] text-[#7b3416] hover:bg-[#f6ece5]' : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5'}`}>Call Again</button>
+                                            <button onClick={() => { resetConnection(); setActiveTab('chat'); }} className={`min-h-[48px] rounded-xl border px-3 text-xs font-black shadow-sm transition-all ${isJotformTheme ? 'border-[#dfc6b8] text-[#7b3416] hover:bg-[#f6ece5]' : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5'}`}>Back to Chat</button>
                                         </div>
                                     </div>
                                 </div>
                             ) : (
-                                <div className="flex-1 flex flex-col items-center justify-center">
+                                <div className="flex-1 flex flex-col items-center justify-center px-5 py-4">
                                     <div className={`${voiceCardClass} text-center`}>
-                                        <div className="mx-auto mb-6 h-36 w-36 overflow-hidden rounded-full border-4 border-white shadow-2xl"><img src={config.avatarUrl} className="h-full w-full object-cover" alt="avatar" /></div>
-                                        <h3 className={`text-4xl font-black tracking-tight ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-900 dark:text-white uppercase'}`}>{config.assistantName}</h3>
-                                        <p className={`mt-2 text-sm font-medium ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-500 dark:text-gray-400 uppercase tracking-wide'}`}>{universalVoiceRole}</p>
+                                        <div className="relative mx-auto mb-5 h-28 w-28">
+                                            <div className="absolute inset-0 rounded-full bg-primary-400/15 animate-pulse"></div>
+                                            <div className="absolute inset-2 rounded-full border border-primary-300/50"></div>
+                                            <div className="absolute inset-4 overflow-hidden rounded-full border-4 border-white shadow-xl"><img src={config.avatarUrl} className="h-full w-full object-cover" alt="avatar" /></div>
+                                        </div>
+                                        <h3 className={`text-2xl font-black tracking-tight ${isJotformTheme ? 'text-[#7b3416]' : 'text-gray-900 dark:text-white'}`}>{config.assistantName}</h3>
+                                        <p className={`mt-1 text-xs font-bold uppercase tracking-[0.16em] ${isJotformTheme ? 'text-[#8b5938]' : 'text-gray-400'}`}>{universalVoiceRole}</p>
                                         {connectionState === 'error' && voiceError && <p role="alert" className="mt-3 text-sm text-red-600">{voiceError.message}</p>}
-                                        <button onClick={() => { void startChat(); }} className={`mt-8 inline-flex items-center justify-center gap-3 rounded-full px-10 py-4 text-lg font-black text-white shadow-2xl active:scale-95 ${isJotformTheme ? 'shadow-[0_20px_45px_rgba(123,52,22,0.22)]' : ''}`} style={{ backgroundColor: config.headerColor }}><MicIcon className="w-6 h-6" /> Talk to {config.assistantName}</button>
+                                        <div className={`mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.14em] ${isJotformTheme ? 'bg-[#f6ece5] text-[#7b3416]' : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300'}`}><span className="h-1.5 w-1.5 rounded-full bg-current"></span> Ready to listen</div>
+                                        <button onClick={() => { void startChat(); }} className={`mt-5 inline-flex min-h-[52px] w-full items-center justify-center gap-3 rounded-2xl px-6 py-3 text-sm font-black text-white shadow-lg shadow-primary-500/20 active:scale-[0.98]`} style={{ backgroundColor: config.headerColor }}><MicIcon className="w-5 h-5" /> Talk to {config.assistantName}</button>
                                     </div>
                                 </div>
                             )}

@@ -153,15 +153,25 @@ export function buildAgentSystemPrompt(
     (typeof config?.systemPrompt === 'string' && config.systemPrompt.trim()) ||
     options.fallbackPrompt ||
     'You are a helpful assistant.';
+  const responseStyle =
+  'RESPONSE STYLE\n' +
+  'Use the same clear structure for every answer, regardless of topic.\n' +
+  '- Start with one short, direct heading when the answer has multiple points.\n' +
+  '- Use short paragraphs and concise bullets for explanations.\n' +
+  '- Use numbered steps only for an actual process or sequence.\n' +
+  '- Bold important labels and service names sparingly.\n' +
+  '- Keep answers readable in a mobile chat bubble; avoid large blocks and repetitive text.\n' +
+  '- End with one useful next-step question or action when appropriate.';
 
   const terms = queryTerms(options.query || '');
   const faqBlock = buildFaqBlock(config?.faqs, terms);
   const knowledgeBlock = buildKnowledgeBlock(config?.knowledgeSources, terms);
+  const styledPrompt = `${basePrompt}\n\n${responseStyle}`;
 
-  if (!faqBlock && !knowledgeBlock) return basePrompt;
+  if (!faqBlock && !knowledgeBlock) return styledPrompt;
 
   const parts = [
-    basePrompt,
+    styledPrompt,
     'BUSINESS KNOWLEDGE\nUse the information below to answer questions about the business. If the answer is not covered here, say you are not sure instead of guessing.',
   ];
   if (faqBlock) parts.push(`FREQUENTLY ASKED QUESTIONS\n${faqBlock}`);

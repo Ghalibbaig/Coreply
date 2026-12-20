@@ -28,11 +28,11 @@
 .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
 
 /* ── Thin scrollbar ── */
-.scrollbar-thin::-webkit-scrollbar { width: 4px; height: 4px; }
+.scrollbar-thin::-webkit-scrollbar { width: 5px; height: 5px; }
 .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: rgba(99, 102, 241, 0.3);
-  border-radius: 2px;
+  background: rgba(147, 197, 253, 0.78);
+  border-radius: 999px;
 }
 
 /* ── Skip to main content (keyboard nav) ── */
