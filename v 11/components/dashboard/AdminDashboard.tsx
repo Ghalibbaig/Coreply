@@ -40,6 +40,7 @@ import { FileIcon } from '../icons/FileIcon';
 import { MobileNavigation, SidebarNavItem, type MobileNavigationItem } from '../layouts';
 import { supabase } from '../../lib/supabase';
 import { resolveAuthRedirectUrl } from '../../lib/auth';
+import { Card } from '../atoms/Card';
 
 type AdminView = 'dashboard' | 'users' | 'plans' | 'settings' | 'templates' | 'announcements' | 'logs' | 'support' | 'gallery' | 'usage' | 'api-keys';
 
@@ -164,7 +165,7 @@ const SimpleBarChart: React.FC<{ data: number[]; labels: string[] }> = ({ data, 
 // --- Main Admin Components ---
 
 const StatCard: React.FC<{ title: string; value: string; icon: React.FC<any>; trend?: string; trendUp?: boolean; chartData?: number[] }> = ({ title, value, icon: Icon, trend, trendUp, chartData }) => (
-    <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 flex flex-col justify-between h-full hover:shadow-md transition-shadow">
+    <Card variant="default" padding="lg" hoverable className="flex h-full flex-col justify-between">
         <div className="flex justify-between items-start mb-4">
             <div>
                 <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{title}</p>
@@ -184,7 +185,7 @@ const StatCard: React.FC<{ title: string; value: string; icon: React.FC<any>; tr
                 {trendUp ? '↑' : '↓'} {trend} <span className="text-gray-400 font-normal">vs last month</span>
             </div>
         )}
-    </div>
+    </Card>
 );
 
 const getRoleColor = (role: UserRole) => {

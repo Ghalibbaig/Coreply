@@ -42,6 +42,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import MobileDrawerHeader from './common/MobileDrawerHeader';
 import { AsyncStateFrame, SplitPanelLayout } from '../layouts';
+import { ChatMessage } from '../atoms/ChatMessage';
 
 const isUploadedContactPhoto = (src?: string) => Boolean(src && !src.includes('dicebear.com'));
 
@@ -169,7 +170,7 @@ const InboxChatMessage: React.FC<{
             )}
             
             <div className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} max-w-[88%] sm:max-w-[75%] relative ${showCheckbox ? (isUser ? 'mr-6' : 'ml-6') : ''}`}>
-                <div className={`px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm leading-relaxed shadow-sm font-medium relative transition-all ${isUser ? 'bg-gradient-to-br from-primary-600 to-primary-700 text-white rounded-[20px] rounded-tr-sm shadow-primary-500/20' : 'bg-white dark:bg-gradient-to-br dark:from-[#1A1D23] dark:to-[#1F2229] text-gray-900 dark:text-gray-100 border border-gray-100 dark:border-white/10 rounded-[20px] rounded-tl-sm'}`}>
+                <ChatMessage role={isUser ? 'user' : 'assistant'} accentColor="#006ed5" className="mb-0">
                     {message.type === 'file' && /^https?:\/\//.test(message.text) ? (
                         /\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i.test(message.text) ? (
                             <img src={message.text} alt="attachment" className="max-w-[220px] rounded-xl object-cover shadow-sm" />
@@ -190,7 +191,7 @@ const InboxChatMessage: React.FC<{
                     >
                         <TrashIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                     </button>
-                </div>
+                </ChatMessage>
                 <div className={`text-[9px] sm:text-[10px] font-bold text-gray-400 mt-1 px-1 uppercase tracking-wider opacity-60 flex items-center gap-1 truncate line-clamp-1 max-w-[80px] ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
                     title={new Date(message.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}>
                     {new Date(message.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}

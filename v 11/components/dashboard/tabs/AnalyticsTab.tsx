@@ -1,5 +1,8 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { supabase } from '../../../lib/supabase';
+import { Button } from '../../atoms/Button';
+import { Card } from '../../atoms/Card';
+import { Tabs } from '../../atoms/Tabs';
 
 interface AnalyticsTabProps {
   workspaceId?: string;
@@ -183,16 +186,17 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ workspaceId }) => {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <button onClick={fetchKpi} disabled={isLoadingKpi} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-bold text-gray-600 transition hover:border-primary-300 hover:text-primary-700 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-gray-300">
+          <Button onClick={fetchKpi} disabled={isLoadingKpi} variant="outline" size="sm">
             {isLoadingKpi ? 'Refreshing…' : 'Refresh'}
-          </button>
-          <div className="flex bg-gray-100 dark:bg-white/5 rounded-xl p-1 border border-gray-200 dark:border-white/10">
-            {(['overview','cost','activity'] as AnalyticsView[]).map(v => (
-              <button key={v} onClick={() => setView(v)}
-                className={`px-4 py-2 text-xs font-bold rounded-lg transition-all capitalize ${view === v ? 'bg-white dark:bg-white/10 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}`}
-              >{v}</button>
-            ))}
-          </div>
+          </Button>
+          <Tabs
+            variant="segment"
+            size="sm"
+            ariaLabel="Analytics view"
+            tabs={(['overview','cost','activity'] as AnalyticsView[]).map((v) => ({ id: v, label: v.charAt(0).toUpperCase() + v.slice(1) }))}
+            activeTab={view}
+            onChange={(id) => setView(id as AnalyticsView)}
+          />
           {view !== 'activity' && (
             <div className="flex bg-gray-100 dark:bg-white/5 rounded-xl p-1 border border-gray-200 dark:border-white/10">
               {(['7d','30d','90d'] as TimeRange[]).map(r => (
@@ -216,10 +220,10 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ workspaceId }) => {
               { label: 'Resolution',    value: `${kpi.resolutionRate}%` },
               { label: 'Active Agents', value: kpi.activeAgents.toString() },
             ].map((k, i) => (
-              <div key={i} className="bg-surface border border-border-default rounded-xl p-5 hover:border-primary-500/30 transition-all">
+              <Card key={i} variant="default" padding="md" hoverable>
                 <p className="text-xs font-medium uppercase tracking-wider text-fg-secondary mb-2">{k.label}</p>
                 <p className={`text-2xl sm:text-3xl font-semibold tracking-tight text-fg-primary ${isLoadingKpi ? 'blur-sm' : ''}`}>{k.value}</p>
-              </div>
+              </Card>
             ))}
           </div>
 
