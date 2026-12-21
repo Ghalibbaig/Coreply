@@ -1,7 +1,13 @@
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss" source(none);
+@source "./components";
+@source "./hooks";
+@source "./context";
+@source "./utils";
+@source "./lib";
+@source "./data";
+@source "./*.tsx";
+@config "./tailwind.config.cjs";
 
 /* ── Base HTML/Body ── */
 @layer base {
