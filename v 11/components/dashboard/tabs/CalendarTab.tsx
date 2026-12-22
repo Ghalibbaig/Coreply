@@ -189,14 +189,22 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
             .sort((a, b) => a.time.localeCompare(b.time));
 
         return (
-        <div className="flex min-h-0 flex-1 flex-col gap-3">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white animate-in fade-in duration-300 dark:border-white/5 dark:bg-[#0F1115]">
-            <div className="grid grid-cols-7 border-b border-gray-100 bg-gray-50 dark:border-white/5 dark:bg-white/[0.02]">
-                {days.map(day => <div key={day} className="py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-gray-400 sm:py-3">{isMobile ? day.slice(0, 1) : day}</div>)}
-            </div>
-            <div className="relative grid min-h-0 flex-1 grid-cols-7 overflow-y-auto custom-scrollbar">
-                {isLoading && <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/20 backdrop-blur-[1px] dark:bg-black/20"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary-600 border-t-transparent"></div></div>}
-                {calendarGrid.map((date, index) => {
+            <div className="flex min-h-0 flex-1 flex-col gap-3">
+                <Card variant="default" padding="none" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl animate-in fade-in duration-300">
+                    <div className="grid grid-cols-7 border-b border-border-default bg-lavender/35 dark:border-white/5 dark:bg-white/[0.02]">
+                        {days.map(day => (
+                            <div key={day} className="py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-fg-muted sm:py-3">
+                                {isMobile ? day.slice(0, 1) : day}
+                            </div>
+                        ))}
+                    </div>
+                    <div className="relative grid min-h-0 flex-1 grid-cols-7 overflow-y-auto custom-scrollbar">
+                        {isLoading && (
+                            <div className="absolute inset-0 z-10 flex items-center justify-center bg-surface/40 backdrop-blur-[1px]">
+                                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary-600 border-t-transparent" />
+                            </div>
+                        )}
+                        {calendarGrid.map((date, index) => {
                     const dayEvents = events.filter(e => isSameDayString(date, e.dateString)).sort((a, b) => a.time.localeCompare(b.time));
                     const isToday = isSameDayString(date, formatLocalDate(new Date()));
                     const isSelected = isSameDayString(date, formatLocalDate(currentDate));
@@ -205,13 +213,13 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                     return (
                         <div 
                             key={index} 
-                            className={`flex min-h-[52px] cursor-pointer flex-col border-b border-r border-gray-100 p-1 transition-colors dark:border-white/5 sm:min-h-[100px] sm:p-3 ${!isCurrentMonth ? 'bg-gray-50/70 opacity-40 dark:bg-black/20' : 'hover:bg-gray-50 dark:hover:bg-white/[0.02]'} ${isSelected ? 'bg-primary-50/70 dark:bg-primary-500/10' : ''}`} 
+                            className={`flex min-h-[52px] cursor-pointer flex-col border-b border-r border-border-default p-1 transition-colors dark:border-white/5 sm:min-h-[100px] sm:p-3 ${!isCurrentMonth ? 'bg-bg-subtle opacity-40' : 'hover:bg-lavender/20'} ${isSelected ? 'bg-lavender/50' : ''}`}
                             onClick={() => {
                                 setCurrentDate(date);
                                 if (!isMobile) setViewMode('Day');
                             }}
                         >
-                            <span className={`mb-1 flex h-6 w-6 items-center justify-center self-center rounded-full text-[11px] font-semibold sm:mb-2 sm:self-start ${isToday ? 'bg-primary-600 text-white' : isSelected ? 'text-primary-700 dark:text-primary-300' : 'text-gray-500'}`}>{date.getDate()}</span>
+                            <span className={`mb-1 flex h-6 w-6 items-center justify-center self-center rounded-full text-[11px] font-semibold sm:mb-2 sm:self-start ${isToday ? 'bg-ink text-ink-foreground' : isSelected ? 'bg-lavender text-violet' : 'text-fg-muted'}`}>{date.getDate()}</span>
                             <div className="flex flex-col gap-1 overflow-hidden">
                                 {isMobile ? (
                                     dayEvents.length > 0 && <span className="mx-auto h-1.5 w-1.5 rounded-full bg-primary-500" />
@@ -219,7 +227,7 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                                     <div 
                                         key={event.id} 
                                         onClick={(e) => { e.stopPropagation(); handleEditEvent(event); }} 
-                                        className={`group relative flex items-center justify-between truncate rounded-lg border-l-2 p-1.5 text-[9px] font-semibold uppercase tracking-tight ${event.color} transition-opacity hover:opacity-80`}
+                                        className={`group relative flex items-center justify-between truncate rounded-full px-2 py-1.5 text-[9px] font-semibold uppercase tracking-tight ${event.color || 'bg-lavender text-violet'} transition-all hover:-translate-y-0.5 hover:shadow-sm`}
                                     >
                                         <div className="truncate">
                                             <span className="mr-1 opacity-50">{event.time}</span>{event.title}
@@ -238,8 +246,8 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                         </div>
                     );
                 })}
-            </div>
-        </div>
+                    </div>
+                </Card>
         {isMobile && (
             <div className="shrink-0 rounded-2xl border border-gray-100 bg-white p-3 dark:border-white/5 dark:bg-[#0F1115]">
                 <div className="mb-2 flex items-center justify-between">
@@ -273,8 +281,8 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
         });
 
         return (
-            <div className="flex-1 flex flex-col bg-white dark:bg-[#0F1115] rounded-[28px] border border-gray-100 dark:border-white/5 overflow-hidden min-h-0 animate-in fade-in duration-500">
-                <div className="grid grid-cols-7 border-b border-gray-100 dark:border-white/5 bg-gray-50 dark:bg-white/[0.02]">
+            <Card variant="default" padding="none" className="flex-1 flex flex-col overflow-hidden min-h-0 animate-in fade-in duration-500 rounded-2xl">
+                <div className="grid grid-cols-7 border-b border-border-default bg-lavender/35 dark:border-white/5 dark:bg-white/[0.02]">
                     {weekDays.map((date, i) => {
                         const isToday = isSameDayString(date, formatLocalDate(new Date()));
                         return (
@@ -311,7 +319,7 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                         );
                     })}
                 </div>
-            </div>
+            </Card>
         );
     };
 
@@ -319,7 +327,7 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
         const dayEvents = events.filter(e => isSameDayString(currentDate, e.dateString)).sort((a, b) => a.time.localeCompare(b.time));
         return (
             <div className="flex-1 flex flex-col animate-in slide-up duration-500">
-                <div className="bg-white dark:bg-[#0F1115] rounded-[32px] border border-gray-100 dark:border-white/5 p-8 flex flex-col h-full shadow-sm">
+                <Card variant="default" padding="lg" className="flex h-full flex-col rounded-2xl">
                     <div className="text-center mb-8 border-b border-gray-100 dark:border-white/5 pb-8 shrink-0">
                          <h3 className="text-4xl font-black text-gray-900 dark:text-white uppercase tracking-tighter mb-2">{days[currentDate.getDay()]}</h3>
                          <p className="text-xs font-black text-gray-400 uppercase tracking-[0.3em]">{currentDate.toLocaleDateString('default', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
@@ -361,7 +369,7 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                             )}
                         </div>
                     </div>
-                </div>
+                </Card>
             </div>
         );
     };
