@@ -119,10 +119,10 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
     const trainingAgents = (workspace.agents || []).filter((agent) => agent.status === 'Training').length;
     const draftAgents = (workspace.agents || []).filter((agent) => agent.status === 'Draft').length;
     const operationsCards = [
-        { id: 'live-agents', label: 'Live Agents', value: String(liveAgents), tone: 'text-state-success' },
-        { id: 'training-agents', label: 'In Training', value: String(trainingAgents), tone: 'text-state-warning' },
-        { id: 'draft-agents', label: 'Draft Agents', value: String(draftAgents), tone: 'text-fg-secondary' },
-        { id: 'channels', label: 'Connected Channels', value: String(workspace.channelsConnected || 0), tone: 'text-primary-700 dark:text-primary-300' },
+        { id: 'live-agents', label: 'Live Agents', value: String(liveAgents), tone: 'text-state-success', cardClass: 'bg-mint' },
+        { id: 'training-agents', label: 'In Training', value: String(trainingAgents), tone: 'text-state-warning', cardClass: 'bg-blush' },
+        { id: 'draft-agents', label: 'Draft Agents', value: String(draftAgents), tone: 'text-fg-secondary', cardClass: 'bg-bg-subtle' },
+        { id: 'channels', label: 'Connected Channels', value: String(workspace.channelsConnected || 0), tone: 'text-violet', cardClass: 'bg-sky' },
     ];
 
     const agentStatusRows = (workspace.agents || []).slice(0, 5);
@@ -177,7 +177,7 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
                                     Monitor agent readiness and connected channels from one workspace control center.
                                 </p>
                                 <div className="mt-5 flex flex-wrap gap-2">
-                                    <Button onClick={onNewAgent} size="sm">
+                                    <Button onClick={onNewAgent} size="pill" variant="ink">
                                         Create agent
                                     </Button>
                                     <Button variant="outline" size="sm" onClick={() => setActiveTab('inbox')}>
@@ -203,7 +203,7 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
                         className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4"
                     >
                         {operationsCards.map((card) => (
-                            <Card key={card.id} variant="default" padding="md">
+                            <Card key={card.id} variant="default" padding="md" className={`border-0 shadow-card ${card.cardClass}`}>
                                 <p className="mb-1 text-xs font-medium text-fg-muted">{card.label}</p>
                                 <p className={`text-lg font-semibold ${card.tone}`}>{card.value}</p>
                             </Card>
