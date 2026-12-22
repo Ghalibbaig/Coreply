@@ -689,6 +689,15 @@ const ContactsTab: React.FC<ContactsTabProps> = ({ showToast, onOpenConversation
 
                         {/* Actions */}
                         <div className="pt-4 border-t border-gray-100 dark:border-white/5 flex flex-col gap-2">
+                            {selectedContact.phone && (
+                                <button
+                                    type="button"
+                                    onClick={() => window.open(`https://wa.me/${selectedContact.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hello ${selectedContact.name}, this is regarding your booking.`)}`, '_blank', 'noopener,noreferrer')}
+                                    className="w-full text-sm font-semibold bg-emerald-600 text-white px-4 py-2.5 rounded-xl hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2"
+                                >
+                                    <WhatsAppIcon className="w-4 h-4" /> Share on WhatsApp
+                                </button>
+                            )}
                             <button onClick={() => openEditModal(selectedContact)} className="w-full text-sm font-semibold bg-primary-600 text-white px-4 py-2.5 rounded-xl hover:bg-primary-700 transition-colors flex items-center justify-center gap-2">
                                 <EditIcon className="w-4 h-4" /> Edit Contact
                             </button>

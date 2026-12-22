@@ -14,6 +14,13 @@ export interface CalendarEvent {
     description?: string;
     color: string;
     location?: string;
+    customerPhone?: string;
+    customerEmail?: string;
+    address?: string;
+    jobStatus?: string;
+    quotedAmount?: number;
+    depositAmount?: number;
+    assignedStaffIds?: string[];
     conversation_id?: string;
 }
 
@@ -147,6 +154,13 @@ export const WorkspaceDataProvider: React.FC<{ children: ReactNode; workspaceId:
                         description: e.notes || e.description,
                         color: e.color,
                         location: e.location,
+                        customerPhone: e.customer_phone,
+                        customerEmail: e.customer_email,
+                        address: e.address,
+                        jobStatus: e.job_status,
+                        quotedAmount: e.quoted_amount,
+                        depositAmount: e.deposit_amount,
+                        assignedStaffIds: e.assigned_staff_ids || [],
                         conversation_id: e.conversation_id
                     };
                 }));
@@ -259,7 +273,14 @@ export const WorkspaceDataProvider: React.FC<{ children: ReactNode; workspaceId:
             notes: e.description,
             description: e.description,
             color: e.color,
-            location: e.location
+            location: e.location,
+            address: e.address,
+            customer_phone: e.customerPhone,
+            customer_email: e.customerEmail,
+            job_status: e.jobStatus,
+            quoted_amount: e.quotedAmount,
+            deposit_amount: e.depositAmount,
+            assigned_staff_ids: e.assignedStaffIds
         }]);
         await fetchData();
     };
@@ -275,6 +296,13 @@ export const WorkspaceDataProvider: React.FC<{ children: ReactNode; workspaceId:
             contact_name: e.customerName,
             customer_name: e.customerName,
             location: e.location,
+            address: e.address,
+            customer_phone: e.customerPhone,
+            customer_email: e.customerEmail,
+            job_status: e.jobStatus,
+            quoted_amount: e.quotedAmount,
+            deposit_amount: e.depositAmount,
+            assigned_staff_ids: e.assignedStaffIds,
             notes: e.description,
             description: e.description
         }).eq('id', e.id);

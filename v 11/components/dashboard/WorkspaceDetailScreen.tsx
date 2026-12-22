@@ -17,6 +17,7 @@ import {
     Send as SendIcon,
     ArrowUpRight as ArrowUpRightIcon,
     MoreHorizontal as MoreHorizontalIcon,
+    CircleDollarSign as OperationsIcon,
     type LucideIcon,
 } from 'lucide-react';
 import { Workspace } from '../../types';
@@ -33,9 +34,10 @@ import ContactsTab from './tabs/ContactsTab';
 import AutomationsTab from './tabs/AutomationsTab';
 import AnalyticsTab from './tabs/AnalyticsTab';
 import BrandingTab from './tabs/BrandingTab';
+import OperationsTab from './tabs/OperationsTab';
 import { DesktopWorkspaceLayout, MobileWorkspaceLayout, useLayout } from '../layouts';
 
-type TabName = 'agents' | 'inbox' | 'settings' | 'calendar' | 'forms' | 'tasks' | 'contacts' | 'automations' | 'analytics' | 'branding';
+type TabName = 'agents' | 'inbox' | 'settings' | 'calendar' | 'forms' | 'tasks' | 'contacts' | 'operations' | 'automations' | 'analytics' | 'branding';
 type SettingsViewType = 'general' | 'team' | 'channels' | 'llm' | 'voice';
 
 interface WorkspaceDetailScreenProps {
@@ -83,7 +85,7 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
 
         let didNavigate = false;
 
-        if (tabParam && ['agents', 'inbox', 'settings', 'calendar', 'forms', 'tasks', 'contacts', 'automations', 'analytics', 'branding'].includes(tabParam)) {
+        if (tabParam && ['agents', 'inbox', 'settings', 'calendar', 'forms', 'tasks', 'contacts', 'operations', 'automations', 'analytics', 'branding'].includes(tabParam)) {
             setActiveTab(tabParam);
             didNavigate = true;
         }
@@ -109,6 +111,7 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
         { id: 'calendar', label: 'Calendar', icon: CalendarIcon, desc: 'See bookings, appointments, and daily schedule flow.', eyebrow: 'Scheduling', accentClass: 'text-violet-600 dark:text-violet-300 bg-violet-50 dark:bg-violet-500/10', glowClass: 'from-violet-500/20 to-fuchsia-500/5' },
         { id: 'forms', label: 'Forms', icon: ClipboardCheckIcon, desc: 'Create embedded forms and capture submissions fast.', eyebrow: 'Lead Capture', accentClass: 'text-rose-600 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/10', glowClass: 'from-rose-500/20 to-pink-500/5' },
         { id: 'tasks', label: 'Pipeline', icon: ListCheckIcon, desc: 'Move deals across stages and monitor follow-ups.', eyebrow: 'Sales Flow', accentClass: 'text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/10', glowClass: 'from-indigo-500/20 to-primary-500/5' },
+        { id: 'operations', label: 'Operations', icon: OperationsIcon, desc: 'Manage staff, job assignments, invoices, payments and expenses.', eyebrow: 'Business Finance', accentClass: 'text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10', glowClass: 'from-amber-500/20 to-orange-500/5' },
         { id: 'automations', label: 'Flows', icon: ZapIcon, desc: 'Launch automations and visual workflow sequences.', eyebrow: 'Automation', accentClass: 'text-fuchsia-600 dark:text-fuchsia-300 bg-fuchsia-50 dark:bg-fuchsia-500/10', glowClass: 'from-fuchsia-500/20 to-violet-500/5' },
         { id: 'analytics', label: 'Analytics', icon: BarChartIcon, desc: 'Inspect activity, costs, and operational performance.', eyebrow: 'Insights', accentClass: 'text-cyan-600 dark:text-cyan-300 bg-cyan-50 dark:bg-cyan-500/10', glowClass: 'from-cyan-500/20 to-sky-500/5' },
         { id: 'branding', label: 'Branding', icon: PaletteIcon, desc: 'Customize widget look, theme, and customer-facing identity.', eyebrow: 'Brand Layer', accentClass: 'text-orange-600 dark:text-orange-300 bg-orange-50 dark:bg-orange-500/10', glowClass: 'from-orange-500/20 to-amber-500/5' },
@@ -152,6 +155,7 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
             case 'calendar': return <CalendarTab initialDate={preSelectedDate || undefined} onDateReset={() => setPreSelectedDate(null)} />;
             case 'forms': return <FormsTab />;
             case 'tasks': return <TasksTab />;
+            case 'operations': return <OperationsTab />;
             case 'analytics': return <AnalyticsTab workspaceId={workspace.id} />;
             case 'branding': return <BrandingTab workspace={workspace} showToast={showToast} onUpdateWorkspace={onUpdateWorkspace} />;
             case 'settings': return <SettingsTab showToast={showToast} workspaceId={workspace.id} initialView={settingsView} onViewChange={setSettingsView} onOpenBilling={onOpenBilling} />;

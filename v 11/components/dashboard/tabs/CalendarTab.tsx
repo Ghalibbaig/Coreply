@@ -12,6 +12,7 @@ import { AlertTriangleIcon } from '../../icons/AlertTriangleIcon';
 import { useWorkspaceData, CalendarEvent } from '../../../context/WorkspaceDataContext';
 import { Badge, Button, Card, Input, Modal, Tabs } from '../../atoms';
 import ConfirmDialog from '../../atoms/ConfirmDialog';
+import { supabase } from '../../../lib/supabase';
 
 // Helper for formatting date
 const formatLocalDate = (date: Date) => {
@@ -24,7 +25,7 @@ const formatLocalDate = (date: Date) => {
 type ViewMode = 'Month' | 'Week' | 'Day';
 
 const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = ({ initialDate, onDateReset }) => {
-    const { events, addEvent, updateEvent, deleteEvent, contacts, refreshData, isLoading } = useWorkspaceData();
+    const { events, addEvent, updateEvent, deleteEvent, contacts, refreshData, isLoading, workspaceId } = useWorkspaceData();
     const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
     const [viewMode, setViewMode] = useState<ViewMode>(() => window.innerWidth < 768 ? 'Day' : 'Month');
     const [currentDate, setCurrentDate] = useState(new Date());
@@ -41,6 +42,16 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
     const [eventTime, setEventTime] = useState('');
     const [eventDateInput, setEventDateInput] = useState('');
     const [eventDesc, setEventDesc] = useState('');
+    const [eventPhone, setEventPhone] = useState('');
+    const [eventEmail, setEventEmail] = useState('');
+    const [eventAddress, setEventAddress] = useState('');
+    const [eventStatus, setEventStatus] = useState('confirmed');
+    const [eventAmount, setEventAmount] = useState('0');
+    const [eventDeposit, setEventDeposit] = useState('0');
+    const [staffMembers, setStaffMembers] = useState<Array<{ id: string; name: string; labour_rate: number }>>([]);
+    const [assignedStaffIds, setAssignedStaffIds] = useState<string[]>([]);
+    const [serviceCatalog, setServiceCatalog] = useState<Array<{ id: string; name: string; base_price: number; duration_minutes: number }>>([]);
+    const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
 
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -48,6 +59,14 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
     useEffect(() => {
         refreshData();
     }, [refreshData]);
+
+    useEffect(() => {
+        if (!workspaceId) return;
+        supabase.from('staff').select('id,name,labour_rate').eq('workspace_id', workspaceId).eq('active', true).order('name')
+            .then(({ data }) => setStaffMembers(data || []));
+        supabase.from('services').select('id,name,base_price,duration_minutes').eq('workspace_id', workspaceId).eq('active', true).order('name')
+            .then(({ data }) => setServiceCatalog(data || []));
+    }, [workspaceId]);
 
     useEffect(() => {
         if (initialDate) {
@@ -113,7 +132,18 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
         setEventTime(event.time);
         setEventDateInput(event.dateString);
         setEventDesc(event.description || '');
+        setEventPhone(event.customerPhone || '');
+        setEventEmail(event.customerEmail || '');
+        setEventAddress(event.address || event.location || '');
+        setEventStatus(event.jobStatus || 'confirmed');
+        setEventAmount(String(event.quotedAmount || 0));
+        setEventDeposit(String(event.depositAmount || 0));
+        setAssignedStaffIds(event.assignedStaffIds || []);
         setIsModalOpen(true);
+        if (workspaceId) {
+            supabase.from('booking_services').select('service_id').eq('booking_id', event.id)
+                .then(({ data }) => setSelectedServiceIds((data || []).map(row => row.service_id).filter(Boolean) as string[]));
+        }
     };
 
     const handleNewEvent = (preSelectedDate?: Date) => {
@@ -127,6 +157,14 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
         const day = String(d.getDate()).padStart(2, '0');
         setEventDateInput(`${y}-${m}-${day}`);
         setEventDesc('');
+        setEventPhone('');
+        setEventEmail('');
+        setEventAddress('');
+        setEventStatus('confirmed');
+        setEventAmount('0');
+        setEventDeposit('0');
+        setAssignedStaffIds([]);
+        setSelectedServiceIds([]);
         setIsModalOpen(true);
     };
 
@@ -135,22 +173,83 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
         if (!eventTitle || !eventDateInput) return;
         const [year, month, day] = eventDateInput.split('-').map(Number);
         const newDate = new Date(year, month - 1, day);
+        const appointmentId = editingEvent?.appointmentId || `APT-${Math.floor(1000 + Math.random() * 9000)}`;
 
         if (editingEvent) {
-            await updateEvent({ ...editingEvent, title: eventTitle, customerName: eventCustomer || 'Unknown', time: eventTime, date: newDate, dateString: eventDateInput, description: eventDesc });
-        } else {
-            const newEvent: CalendarEvent = {
-                id: '', 
-                appointmentId: `APT-${Math.floor(1000 + Math.random() * 9000)}`,
+            await updateEvent({
+                ...editingEvent,
                 title: eventTitle,
                 customerName: eventCustomer || 'Unknown',
                 time: eventTime,
                 date: newDate,
                 dateString: eventDateInput,
                 description: eventDesc,
+                customerPhone: eventPhone,
+                customerEmail: eventEmail,
+                address: eventAddress,
+                location: eventAddress,
+                jobStatus: eventStatus,
+                quotedAmount: Number(eventAmount) || 0,
+                depositAmount: Number(eventDeposit) || 0,
+                assignedStaffIds,
+            });
+        } else {
+            const newEvent: CalendarEvent = {
+                id: '', 
+                appointmentId,
+                title: eventTitle,
+                customerName: eventCustomer || 'Unknown',
+                time: eventTime,
+                date: newDate,
+                dateString: eventDateInput,
+                description: eventDesc,
+                customerPhone: eventPhone,
+                customerEmail: eventEmail,
+                address: eventAddress,
+                location: eventAddress,
+                jobStatus: eventStatus,
+                quotedAmount: Number(eventAmount) || 0,
+                depositAmount: Number(eventDeposit) || 0,
+                assignedStaffIds,
                 color: 'bg-primary-100 text-primary-700 dark:bg-primary-900/50 dark:text-primary-300'
             };
             await addEvent(newEvent);
+        }
+        if (workspaceId) {
+            let bookingId = editingEvent?.id || '';
+            if (!bookingId) {
+                const { data } = await supabase.from('calendar_events').select('id').eq('appointment_id', appointmentId).maybeSingle();
+                bookingId = data?.id || '';
+            }
+            if (bookingId) {
+                await supabase.from('booking_services').delete().eq('booking_id', bookingId);
+                if (selectedServiceIds.length > 0) {
+                    const selected = serviceCatalog.filter(service => selectedServiceIds.includes(service.id));
+                    await supabase.from('booking_services').insert(selected.map(service => ({
+                        workspace_id: workspaceId,
+                        booking_id: bookingId,
+                        service_id: service.id,
+                        name: service.name,
+                        quantity: 1,
+                        unit_price: service.base_price,
+                        duration_minutes: service.duration_minutes,
+                        line_total: service.base_price,
+                    })));
+                }
+                await supabase.from('booking_assignments').delete().eq('booking_id', bookingId);
+                if (assignedStaffIds.length > 0) {
+                    await supabase.from('booking_assignments').insert(assignedStaffIds.map(staffId => {
+                        const member = staffMembers.find(staff => staff.id === staffId);
+                        return {
+                            workspace_id: workspaceId,
+                            booking_id: bookingId,
+                            staff_id: staffId,
+                            labour_rate: member?.labour_rate || 0,
+                            status: eventStatus,
+                        };
+                    }));
+                }
+            }
         }
         setIsModalOpen(false);
     };
@@ -448,9 +547,37 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                                 <datalist id="contacts-list">{contacts.map(c => <option key={c.id} value={c.name} />)}</datalist>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
+                                <Input label="Phone" type="tel" value={eventPhone} onChange={e => setEventPhone(e.target.value)} placeholder="+92..." />
+                                <Input label="Email" type="email" value={eventEmail} onChange={e => setEventEmail(e.target.value)} placeholder="customer@example.com" />
+                            </div>
+                            <Input label="Service Address" type="text" value={eventAddress} onChange={e => setEventAddress(e.target.value)} placeholder="Street, area, city" />
+                            <label className="space-y-1 text-xs font-medium text-fg-secondary">
+                                <span>Services</span>
+                                <select
+                                    multiple
+                                    value={selectedServiceIds}
+                                    onChange={e => setSelectedServiceIds(Array.from(e.target.selectedOptions, option => option.value))}
+                                    className="mt-1 min-h-24 w-full rounded-lg border border-border-default bg-surface px-3 py-2 text-sm"
+                                >
+                                    {serviceCatalog.map(service => (
+                                        <option key={service.id} value={service.id}>{service.name} · {Number(service.base_price).toFixed(2)} · {service.duration_minutes} min</option>
+                                    ))}
+                                </select>
+                                {serviceCatalog.length === 0 && <span className="block pt-1 text-[11px] text-fg-muted">Add services in Operations → Services.</span>}
+                            </label>
+                            <div className="grid grid-cols-2 gap-4">
                                 <Input label="Date" type="date" value={eventDateInput} onChange={e => setEventDateInput(e.target.value)} required />
                                 <Input label="Time" type="time" value={eventTime} onChange={e => setEventTime(e.target.value)} required />
                             </div>
+                            <div className="grid grid-cols-2 gap-4">
+                                <Input label="Quoted Amount" type="number" min="0" step="0.01" value={eventAmount} onChange={e => setEventAmount(e.target.value)} />
+                                <Input label="Deposit Received" type="number" min="0" step="0.01" value={eventDeposit} onChange={e => setEventDeposit(e.target.value)} />
+                            </div>
+                            <div className="grid grid-cols-2 gap-4">
+                                <label className="space-y-1 text-xs font-medium text-fg-secondary"><span>Job Status</span><select value={eventStatus} onChange={e => setEventStatus(e.target.value)} className="mt-1 w-full rounded-lg border border-border-default bg-surface px-3 py-2 text-sm"><option value="confirmed">Confirmed</option><option value="assigned">Assigned</option><option value="in_progress">In Progress</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option><option value="no_show">No Show</option></select></label>
+                                <label className="space-y-1 text-xs font-medium text-fg-secondary"><span>Assigned Staff</span><select multiple value={assignedStaffIds} onChange={e => setAssignedStaffIds(Array.from(e.target.selectedOptions, option => option.value))} className="mt-1 min-h-20 w-full rounded-lg border border-border-default bg-surface px-3 py-2 text-sm">{staffMembers.map(member => <option key={member.id} value={member.id}>{member.name} · {Number(member.labour_rate).toFixed(2)}/hr</option>)}</select></label>
+                            </div>
+                            <Input label="Booking Notes" type="text" value={eventDesc} onChange={e => setEventDesc(e.target.value)} placeholder="Access notes, requirements, etc." />
                         </form>
             </Modal>
 
