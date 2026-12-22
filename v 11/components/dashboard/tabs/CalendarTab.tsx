@@ -80,6 +80,10 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
         setCurrentDate(newDate);
     };
 
+    const handleToday = () => {
+        setCurrentDate(new Date());
+    };
+
     const getStartOfWeek = (date: Date) => {
         const d = new Date(date);
         const day = d.getDay();
@@ -190,8 +194,9 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
 
         return (
             <div className="flex min-h-0 flex-1 flex-col gap-3">
+                <div className="flex min-h-0 flex-1 gap-3">
                 <Card variant="default" padding="none" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl animate-in fade-in duration-300">
-                    <div className="grid grid-cols-7 border-b border-border-default bg-lavender/35 dark:border-white/5 dark:bg-white/[0.02]">
+                    <div className="grid grid-cols-7 border-b border-border-default bg-lavender/25 dark:border-white/5 dark:bg-white/[0.02]">
                         {days.map(day => (
                             <div key={day} className="py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-fg-muted sm:py-3">
                                 {isMobile ? day.slice(0, 1) : day}
@@ -205,21 +210,17 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                             </div>
                         )}
                         {calendarGrid.map((date, index) => {
-                    const dayEvents = events.filter(e => isSameDayString(date, e.dateString)).sort((a, b) => a.time.localeCompare(b.time));
-                    const isToday = isSameDayString(date, formatLocalDate(new Date()));
-                    const isSelected = isSameDayString(date, formatLocalDate(currentDate));
-                    const isCurrentMonth = date.getMonth() === currentDate.getMonth();
-                    
-                    return (
-                        <div 
-                            key={index} 
-                            className={`flex min-h-[52px] cursor-pointer flex-col border-b border-r border-border-default p-1 transition-colors dark:border-white/5 sm:min-h-[100px] sm:p-3 ${!isCurrentMonth ? 'bg-bg-subtle opacity-40' : 'hover:bg-lavender/20'} ${isSelected ? 'bg-lavender/50' : ''}`}
-                            onClick={() => {
-                                setCurrentDate(date);
-                                if (!isMobile) setViewMode('Day');
-                            }}
-                        >
-                            <span className={`mb-1 flex h-6 w-6 items-center justify-center self-center rounded-full text-[11px] font-semibold sm:mb-2 sm:self-start ${isToday ? 'bg-ink text-ink-foreground' : isSelected ? 'bg-lavender text-violet' : 'text-fg-muted'}`}>{date.getDate()}</span>
+                            const dayEvents = events.filter(e => isSameDayString(date, e.dateString)).sort((a, b) => a.time.localeCompare(b.time));
+                            const isToday = isSameDayString(date, formatLocalDate(new Date()));
+                            const isSelected = isSameDayString(date, formatLocalDate(currentDate));
+                            const isCurrentMonth = date.getMonth() === currentDate.getMonth();
+                            return (
+                                <div
+                                    key={index}
+                                    className={`flex min-h-[52px] cursor-pointer flex-col border-b border-r border-border-default p-1 transition-colors sm:min-h-[92px] sm:p-2 ${!isCurrentMonth ? 'bg-bg-subtle/70 opacity-40' : 'hover:bg-lavender/15'} ${isSelected ? 'bg-lavender/40' : ''}`}
+                                    onClick={() => setCurrentDate(date)}
+                                >
+                            <span className={`mb-1 flex h-7 w-7 items-center justify-center self-center rounded-full text-[11px] font-semibold sm:mb-2 sm:self-start ${isToday ? 'bg-ink text-ink-foreground' : isSelected ? 'bg-lavender-strong text-ink' : 'text-fg-muted'}`}>{date.getDate()}</span>
                             <div className="flex flex-col gap-1 overflow-hidden">
                                 {isMobile ? (
                                     dayEvents.length > 0 && <span className="mx-auto h-1.5 w-1.5 rounded-full bg-primary-500" />
@@ -227,7 +228,7 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                                     <div 
                                         key={event.id} 
                                         onClick={(e) => { e.stopPropagation(); handleEditEvent(event); }} 
-                                        className={`group relative flex items-center justify-between truncate rounded-full px-2 py-1.5 text-[9px] font-semibold uppercase tracking-tight ${event.color || 'bg-lavender text-violet'} transition-all hover:-translate-y-0.5 hover:shadow-sm`}
+                                        className={`group relative flex items-center justify-between truncate rounded-lg px-2 py-1 text-[9px] font-semibold uppercase tracking-tight ${event.color || 'bg-lavender text-violet'} transition-all hover:-translate-y-0.5 hover:shadow-sm`}
                                     >
                                         <div className="truncate">
                                             <span className="mr-1 opacity-50">{event.time}</span>{event.title}
@@ -248,8 +249,29 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                 })}
                     </div>
                 </Card>
+                {!isMobile && (
+                    <Card variant="default" padding="md" className="hidden w-[280px] shrink-0 flex-col overflow-hidden rounded-2xl xl:flex">
+                        <h3 className="text-sm font-semibold text-fg-primary">Schedule</h3>
+                        <p className="mt-1 text-xs text-fg-muted">{currentDate.toLocaleDateString('default', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
+                        <div className="mt-4 flex-1 space-y-2 overflow-y-auto custom-scrollbar">
+                            {selectedDayEvents.length === 0 ? (
+                                <div className="rounded-2xl bg-bg-subtle px-4 py-10 text-center">
+                                    <p className="text-xs font-medium text-fg-muted">No events scheduled</p>
+                                    <p className="mt-1 text-[11px] text-fg-muted">{currentDate.toLocaleDateString('default', { weekday: 'long', month: 'short', day: 'numeric' })}</p>
+                                </div>
+                            ) : selectedDayEvents.map(event => (
+                                <button key={event.id} type="button" onClick={() => handleEditEvent(event)} className="w-full rounded-2xl border border-border-default bg-surface p-3 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-lavender-strong">
+                                    <p className="text-xs font-semibold text-fg-primary">{event.title}</p>
+                                    <p className="mt-1 text-[11px] text-fg-muted">{event.time}</p>
+                                </button>
+                            ))}
+                        </div>
+                        <Button variant="outline" size="sm" onClick={() => handleNewEvent(currentDate)} leftIcon={<PlusIcon className="h-4 w-4" />} className="mt-4 w-full">Add booking</Button>
+                    </Card>
+                )}
+                </div>
         {isMobile && (
-            <div className="shrink-0 rounded-2xl border border-gray-100 bg-white p-3 dark:border-white/5 dark:bg-[#0F1115]">
+            <div className="shrink-0 rounded-2xl border border-border-default bg-surface p-3">
                 <div className="mb-2 flex items-center justify-between">
                     <p className="text-sm font-semibold">{currentDate.toLocaleDateString('default', { weekday: 'short', month: 'short', day: 'numeric' })}</p>
                     <button type="button" onClick={() => setViewMode('Day')} className="text-xs font-semibold text-primary-600">Open agenda</button>
@@ -286,9 +308,9 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                     {weekDays.map((date, i) => {
                         const isToday = isSameDayString(date, formatLocalDate(new Date()));
                         return (
-                            <div key={i} className={`py-4 text-center border-r border-gray-100 dark:border-white/5 last:border-none ${isToday ? 'bg-primary-50/50 dark:bg-primary-500/10' : ''}`}>
-                                <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{days[date.getDay()]}</div>
-                                <div className={`text-sm font-black mt-1 ${isToday ? 'text-primary-600' : 'text-gray-900 dark:text-white'}`}>{date.getDate()}</div>
+                            <div key={i} className={`py-4 text-center border-r border-border-default last:border-none ${isToday ? 'bg-lavender/50' : 'bg-lavender/20'}`}>
+                                <div className="text-[10px] font-black text-fg-muted uppercase tracking-widest">{days[date.getDay()]}</div>
+                                <div className={`mt-1 text-sm font-black ${isToday ? 'text-violet' : 'text-fg-primary'}`}>{date.getDate()}</div>
                             </div>
                         );
                     })}
@@ -297,7 +319,7 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                     {weekDays.map((date, i) => {
                         const dayEvents = events.filter(e => isSameDayString(date, e.dateString)).sort((a, b) => a.time.localeCompare(b.time));
                         return (
-                            <div key={i} className="p-3 space-y-3 min-h-full group relative hover:bg-gray-50 dark:hover:bg-white/[0.01] transition-colors" onClick={() => handleNewEvent(date)}>
+                            <div key={i} className="p-3 space-y-3 min-h-full group relative hover:bg-lavender/10 transition-colors" onClick={() => handleNewEvent(date)}>
                                 {dayEvents.map(event => (
                                     <div key={event.id} onClick={(e) => { e.stopPropagation(); handleEditEvent(event); }} className={`p-3 rounded-2xl text-[10px] border-l-4 font-black uppercase tracking-tight shadow-sm cursor-pointer hover:-translate-y-0.5 transition-all ${event.color} group`}>
                                         <div className="flex justify-between items-start">
@@ -328,7 +350,7 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
         return (
             <div className="flex-1 flex flex-col animate-in slide-up duration-500">
                 <Card variant="default" padding="lg" className="flex h-full flex-col rounded-2xl">
-                    <div className="text-center mb-8 border-b border-gray-100 dark:border-white/5 pb-8 shrink-0">
+                    <div className="text-center mb-8 border-b border-border-default pb-8 shrink-0">
                          <h3 className="text-4xl font-black text-gray-900 dark:text-white uppercase tracking-tighter mb-2">{days[currentDate.getDay()]}</h3>
                          <p className="text-xs font-black text-gray-400 uppercase tracking-[0.3em]">{currentDate.toLocaleDateString('default', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
                     </div>
@@ -382,6 +404,9 @@ const CalendarTab: React.FC<{ initialDate?: Date, onDateReset?: () => void }> = 
                     <p className="text-sm text-fg-secondary">Schedule overview and appointments</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-4 w-full lg:w-auto">
+                    <Button type="button" variant="outline" size="sm" onClick={handleToday}>
+                        Today
+                    </Button>
                     <Tabs
                         tabs={(['Month', 'Week', 'Day'] as ViewMode[]).map(mode => ({ id: mode, label: mode === 'Day' && isMobile ? 'Agenda' : mode }))}
                         activeTab={viewMode}
