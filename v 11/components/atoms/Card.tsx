@@ -14,7 +14,7 @@ export interface CardProps extends React.HTMLAttributes<HTMLElement> {
 }
 
 const variantClasses: Record<CardVariant, string> = {
-  default: 'bg-surface border border-border-default shadow-elev-1',
+  default: 'bg-surface shadow-card',
   raised:  'bg-surface-raised border border-border-default shadow-elev-2',
   outline: 'bg-transparent border border-border-strong',
   ghost:   'bg-transparent',

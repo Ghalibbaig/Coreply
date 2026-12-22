@@ -26,15 +26,15 @@ const SidebarNavItem: React.FC<SidebarNavItemProps> = ({
       isCollapsed ? 'justify-center px-1.5' : ''
     } ${
       isActive
-        ? 'bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300'
-        : 'text-fg-secondary hover:bg-bg-muted dark:hover:bg-white/[0.06]'
+        ? 'bg-lavender text-ink shadow-sm'
+        : 'text-ink-foreground/70 hover:bg-white/10 hover:text-white'
     }`}
   >
     <span
       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
         isActive
-          ? 'bg-primary-600 text-white shadow-sm dark:bg-primary-500'
-          : 'text-fg-muted group-hover:bg-surface group-hover:text-fg-primary'
+          ? 'bg-primary text-white shadow-sm'
+          : 'text-ink-foreground/70 group-hover:bg-white/10 group-hover:text-white'
       }`}
     >
       <Icon className="h-5 w-5 transition-transform duration-200 group-hover:scale-105" strokeWidth={1.8} aria-hidden="true" />

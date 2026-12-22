@@ -10,6 +10,7 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
   rightElement?: React.ReactNode;
   inputSize?:  InputSize;
   fullWidth?:  boolean;
+  soft?: boolean;
 }
 
 const sizeClasses: Record<InputSize, string> = {
@@ -32,6 +33,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(({
   rightElement,
   inputSize = 'md',
   fullWidth = true,
+  soft = false,
   className = '',
   id,
   'aria-describedby': ariaDescribedBy,
@@ -62,7 +64,9 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(({
           aria-invalid={error ? true : ariaInvalid}
           aria-describedby={[ariaDescribedBy, error || hint ? helpId : undefined].filter(Boolean).join(' ') || undefined}
           className={[
-            'bg-surface border transition-colors duration-150 outline-none font-medium text-fg-primary',
+            soft
+              ? 'border-transparent bg-bg-subtle outline-none font-medium text-fg-primary'
+              : 'bg-surface border transition-colors duration-150 outline-none font-medium text-fg-primary',
             'placeholder:text-fg-muted',
             'focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500',
             error

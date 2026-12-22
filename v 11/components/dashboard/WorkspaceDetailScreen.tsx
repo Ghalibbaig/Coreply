@@ -168,7 +168,7 @@ const WorkspaceDetailScreen: React.FC<WorkspaceDetailScreenProps> = ({
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.28, ease: 'easeOut' }}
                     >
-                        <Card as="div" variant="default" padding="lg" className="relative">
+                        <Card as="div" variant="default" padding="lg" className="relative border-0 bg-lavender shadow-card">
                             <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
                             <div className="max-w-2xl">
                                 <p className="mb-2 text-xs font-medium text-primary-700 dark:text-primary-300">Workspace overview</p>

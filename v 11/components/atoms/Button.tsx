@@ -1,8 +1,8 @@
 import React from 'react';
 import LoadingSpinner from '../LoadingSpinner';
 
-type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'success';
-type ButtonSize    = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'success' | 'ink';
+type ButtonSize    = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'pill';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?:  ButtonVariant;
@@ -20,6 +20,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   ghost:     'bg-transparent text-fg-secondary hover:bg-bg-muted hover:text-fg-primary active:bg-neutral-200 dark:hover:bg-white/5 dark:active:bg-white/10 disabled:opacity-50',
   danger:    'bg-state-error text-white hover:bg-state-error/90 active:bg-state-error/80 shadow-sm disabled:opacity-50',
   success:   'bg-state-success text-white hover:bg-state-success/90 active:bg-state-success/80 shadow-sm disabled:opacity-50',
+  ink:       'bg-ink text-ink-foreground hover:bg-ink/90 active:bg-ink/80 shadow-sm rounded-full disabled:opacity-50',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -28,6 +29,7 @@ const sizeClasses: Record<ButtonSize, string> = {
   md:  'h-10 px-4   text-sm   font-semibold rounded-lg gap-2',
   lg:  'h-11 px-5   text-sm   font-semibold rounded-xl gap-2',
   xl:  'h-12 px-6   text-base font-semibold rounded-xl gap-2.5',
+  pill:'h-8  px-4   text-xs   font-medium rounded-full gap-1.5',
 };
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({

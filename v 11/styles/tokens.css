@@ -143,6 +143,25 @@
   --color-text-muted: #64748b;
   --color-text-inverse: #ffffff;
 
+  /* Lovable-compatible visual accents */
+  --color-lavender-rgb: 232 218 245;
+  --color-lavender-strong-rgb: 192 164 236;
+  --color-violet-rgb: 111 74 194;
+  --color-blush-rgb: 249 208 218;
+  --color-mint-rgb: 198 232 214;
+  --color-sky-rgb: 205 225 251;
+  --color-ink-rgb: 35 33 47;
+  --color-ink-foreground-rgb: 248 246 252;
+  --color-lavender: rgb(var(--color-lavender-rgb));
+  --color-lavender-strong: rgb(var(--color-lavender-strong-rgb));
+  --color-violet: rgb(var(--color-violet-rgb));
+  --color-blush: rgb(var(--color-blush-rgb));
+  --color-mint: rgb(var(--color-mint-rgb));
+  --color-sky: rgb(var(--color-sky-rgb));
+  --color-ink: rgb(var(--color-ink-rgb));
+  --color-ink-foreground: rgb(var(--color-ink-foreground-rgb));
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(15 23 42 / 0.04);
+
   /* Typography */
   --font-sans: 'Plus Jakarta Sans', Inter, system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;

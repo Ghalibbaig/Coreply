@@ -74,15 +74,15 @@ const DesktopWorkspaceLayout: React.FC<DesktopWorkspaceLayoutProps> = ({
       <div
         className="grid h-full bg-app"
         style={{
-          gridTemplateColumns: `var(${isSidebarCollapsed ? '--shell-sidebar-collapsed-width' : '--shell-sidebar-width'}) minmax(0, 1fr)`,
+          gridTemplateColumns: `${isSidebarCollapsed ? '72px' : '224px'} minmax(0, 1fr)`,
         }}
       >
-        <aside className="flex flex-col overflow-y-auto border-r border-border-default bg-bg-subtle py-4">
+        <aside className="m-3 mr-0 flex flex-col overflow-y-auto rounded-2xl bg-ink py-4 text-ink-foreground shadow-elev-2">
           <button
             type="button"
             onClick={onBack}
             aria-label="Back to workspaces"
-            className={`${isSidebarCollapsed ? 'mx-2 w-[calc(100%-1rem)] justify-center px-1' : 'mx-3 w-[calc(100%-1.5rem)] px-3'} mb-3 flex min-h-12 items-center gap-3 border-b border-border-default bg-transparent pb-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus`}
+            className={`${isSidebarCollapsed ? 'mx-2 w-[calc(100%-1rem)] justify-center px-1' : 'mx-3 w-[calc(100%-1.5rem)] px-3'} mb-3 flex min-h-12 items-center gap-3 border-b border-white/10 bg-transparent pb-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus`}
             title="Back to workspaces"
           >
             <span
@@ -92,8 +92,8 @@ const DesktopWorkspaceLayout: React.FC<DesktopWorkspaceLayoutProps> = ({
               {workspaceName.slice(0, 1).toUpperCase()}
             </span>
             {!isSidebarCollapsed && <span className="min-w-0">
-              <span className="block text-xs font-medium text-fg-muted">Workspace</span>
-              <span className="block truncate text-sm font-semibold">{workspaceName}</span>
+              <span className="block text-xs font-medium text-ink-foreground/60">Workspace</span>
+              <span className="block truncate text-sm font-semibold text-ink-foreground">{workspaceName}</span>
             </span>}
           </button>
 
@@ -101,7 +101,7 @@ const DesktopWorkspaceLayout: React.FC<DesktopWorkspaceLayoutProps> = ({
             <button
               type="button"
               onClick={() => setIsSidebarCollapsed((collapsed) => !collapsed)}
-              className="mb-2 flex min-h-10 w-full items-center justify-center rounded-xl px-3 py-2 text-fg-muted transition-colors hover:bg-bg-muted hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              className="mb-2 flex min-h-10 w-full items-center justify-center rounded-xl px-3 py-2 text-ink-foreground/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
               title={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               aria-label={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               aria-expanded={!isSidebarCollapsed}
@@ -118,15 +118,15 @@ const DesktopWorkspaceLayout: React.FC<DesktopWorkspaceLayoutProps> = ({
                 isSidebarCollapsed ? 'justify-center px-1.5' : ''
               } ${
                 activeTab === null
-                  ? 'bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300'
-                  : 'text-fg-secondary hover:bg-bg-muted dark:hover:bg-white/[0.06]'
+                  ? 'bg-lavender text-ink shadow-sm'
+                  : 'text-ink-foreground/70 hover:bg-white/10 hover:text-white'
               }`}
             >
               <span
                 className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
                   activeTab === null
-                    ? 'bg-primary-600 text-white shadow-sm dark:bg-primary-500'
-                    : 'text-fg-muted group-hover:bg-surface group-hover:text-fg-primary'
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'text-ink-foreground/70 group-hover:bg-white/10 group-hover:text-white'
                 }`}
               >
                 <Home className="h-5 w-5 transition-transform duration-200 group-hover:scale-105" strokeWidth={1.8} aria-hidden="true" />
